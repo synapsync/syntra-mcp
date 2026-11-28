@@ -304,9 +304,11 @@ message SetMessageReactionRequest {
   string workspace_id = 1;
   string thread_id = 2;
   string message_id = 3;
-  // Omit to remove the caller's current reaction.
+  // Omit with remove=false to clear the caller's reactions (legacy request).
   optional MessageReactionEmoji emoji = 4;
   string request_id = 5;
+  // Remove the specified emoji; otherwise add it without replacing others.
+  bool remove = 6;
 }
 
 message SetMessageReactionResponse {

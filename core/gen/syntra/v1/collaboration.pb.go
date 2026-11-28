@@ -1474,9 +1474,11 @@ type SetMessageReactionRequest struct {
 	WorkspaceId string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
 	ThreadId    string                 `protobuf:"bytes,2,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
 	MessageId   string                 `protobuf:"bytes,3,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
-	// Omit to remove the caller's current reaction.
-	Emoji         *MessageReactionEmoji `protobuf:"varint,4,opt,name=emoji,proto3,enum=syntra.v1.MessageReactionEmoji,oneof" json:"emoji,omitempty"`
-	RequestId     string                `protobuf:"bytes,5,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	// Omit with remove=false to clear the caller's reactions (legacy request).
+	Emoji     *MessageReactionEmoji `protobuf:"varint,4,opt,name=emoji,proto3,enum=syntra.v1.MessageReactionEmoji,oneof" json:"emoji,omitempty"`
+	RequestId string                `protobuf:"bytes,5,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	// Remove the specified emoji; otherwise add it without replacing others.
+	Remove        bool `protobuf:"varint,6,opt,name=remove,proto3" json:"remove,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1544,6 +1546,13 @@ func (x *SetMessageReactionRequest) GetRequestId() string {
 		return x.RequestId
 	}
 	return ""
+}
+
+func (x *SetMessageReactionRequest) GetRemove() bool {
+	if x != nil {
+		return x.Remove
+	}
+	return false
 }
 
 type SetMessageReactionResponse struct {
@@ -5740,7 +5749,7 @@ const file_syntra_v1_collaboration_proto_rawDesc = "" +
 	"\x16MessageReactionSummary\x125\n" +
 	"\x05emoji\x18\x01 \x01(\x0e2\x1f.syntra.v1.MessageReactionEmojiR\x05emoji\x12\x14\n" +
 	"\x05count\x18\x02 \x01(\x05R\x05count\x12\"\n" +
-	"\rreacted_by_me\x18\x03 \x01(\bR\vreactedByMe\"\xdf\x01\n" +
+	"\rreacted_by_me\x18\x03 \x01(\bR\vreactedByMe\"\xf7\x01\n" +
 	"\x19SetMessageReactionRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1b\n" +
 	"\tthread_id\x18\x02 \x01(\tR\bthreadId\x12\x1d\n" +
@@ -5748,7 +5757,8 @@ const file_syntra_v1_collaboration_proto_rawDesc = "" +
 	"message_id\x18\x03 \x01(\tR\tmessageId\x12:\n" +
 	"\x05emoji\x18\x04 \x01(\x0e2\x1f.syntra.v1.MessageReactionEmojiH\x00R\x05emoji\x88\x01\x01\x12\x1d\n" +
 	"\n" +
-	"request_id\x18\x05 \x01(\tR\trequestIdB\b\n" +
+	"request_id\x18\x05 \x01(\tR\trequestId\x12\x16\n" +
+	"\x06remove\x18\x06 \x01(\bR\x06removeB\b\n" +
 	"\x06_emoji\"]\n" +
 	"\x1aSetMessageReactionResponse\x12?\n" +
 	"\treactions\x18\x01 \x03(\v2!.syntra.v1.MessageReactionSummaryR\treactions\"w\n" +
