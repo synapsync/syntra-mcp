@@ -304,9 +304,11 @@ message SetMessageReactionRequest {
   string workspace_id = 1;
   string thread_id = 2;
   string message_id = 3;
-  // Omit to remove the caller's current reaction.
+  // Omit with remove=false to clear the caller's reactions (legacy request).
   optional MessageReactionEmoji emoji = 4;
   string request_id = 5;
+  // Remove the specified emoji; otherwise add it without replacing others.
+  bool remove = 6;
 }
 
 message SetMessageReactionResponse {
@@ -505,6 +507,12 @@ message RemoveProjectTeamRequest {
 message RemoveProjectTeamResponse {}
 
 // Explicit visibility required; PUBLISHED never includes prepared messages. OWN_PREPARED is creator-only. Empty query means no title search; state zero means any in that view.
+enum ThreadListOrder {
+  THREAD_LIST_ORDER_UNSPECIFIED = 0;
+  THREAD_LIST_ORDER_ACTIVITY_ASCENDING = 1;
+  THREAD_LIST_ORDER_ACTIVITY_DESCENDING = 2;
+}
+
 message ListThreadsRequest {
   // Canonical lowercase non-nil UUID; all resource references must bind to this current workspace.
   string workspace_id = 1;
@@ -519,6 +527,9 @@ message ListThreadsRequest {
   int32 page_size = 8;
   // Opaque ASCII <=2048 bytes; binds actor/workspace/method/filters/limit, expires after 900 seconds.
   string page_token = 9;
+  // Published threads use their latest visible message, then thread publication.
+  // Pending threads use creation time. Unspecified preserves the legacy order.
+  ThreadListOrder order = 10;
 }
 
 message ListThreadsResponse {
