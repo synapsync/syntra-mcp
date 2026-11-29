@@ -27,6 +27,8 @@ type ContentIntegrityOrigin int32
 const (
 	ContentIntegrityOrigin_CONTENT_INTEGRITY_ORIGIN_UNSPECIFIED     ContentIntegrityOrigin = 0
 	ContentIntegrityOrigin_CONTENT_INTEGRITY_ORIGIN_CLIENT_EXPECTED ContentIntegrityOrigin = 1
+	// Server-derived private snapshot after a thread project move.
+	ContentIntegrityOrigin_CONTENT_INTEGRITY_ORIGIN_SERVER_RESEALED ContentIntegrityOrigin = 2
 )
 
 // Enum value maps for ContentIntegrityOrigin.
@@ -34,10 +36,12 @@ var (
 	ContentIntegrityOrigin_name = map[int32]string{
 		0: "CONTENT_INTEGRITY_ORIGIN_UNSPECIFIED",
 		1: "CONTENT_INTEGRITY_ORIGIN_CLIENT_EXPECTED",
+		2: "CONTENT_INTEGRITY_ORIGIN_SERVER_RESEALED",
 	}
 	ContentIntegrityOrigin_value = map[string]int32{
 		"CONTENT_INTEGRITY_ORIGIN_UNSPECIFIED":     0,
 		"CONTENT_INTEGRITY_ORIGIN_CLIENT_EXPECTED": 1,
+		"CONTENT_INTEGRITY_ORIGIN_SERVER_RESEALED": 2,
 	}
 )
 
@@ -613,10 +617,11 @@ const file_syntra_v1_authored_content_proto_rawDesc = "" +
 	"recordedAt\x12L\n" +
 	"\x0fclient_reported\x18\b \x01(\v2#.syntra.v1.ClientReportedProvenanceR\x0eclientReported\x12L\n" +
 	"\x10integrity_origin\x18\t \x01(\x0e2!.syntra.v1.ContentIntegrityOriginR\x0fintegrityOriginB\x10\n" +
-	"\x0e_connection_id*p\n" +
+	"\x0e_connection_id*\x9e\x01\n" +
 	"\x16ContentIntegrityOrigin\x12(\n" +
 	"$CONTENT_INTEGRITY_ORIGIN_UNSPECIFIED\x10\x00\x12,\n" +
-	"(CONTENT_INTEGRITY_ORIGIN_CLIENT_EXPECTED\x10\x01B)Z'syntra.local/mcp/gen/syntra/v1;syntrav1b\x06proto3"
+	"(CONTENT_INTEGRITY_ORIGIN_CLIENT_EXPECTED\x10\x01\x12,\n" +
+	"(CONTENT_INTEGRITY_ORIGIN_SERVER_RESEALED\x10\x02B)Z'syntra.local/mcp/gen/syntra/v1;syntrav1b\x06proto3"
 
 var (
 	file_syntra_v1_authored_content_proto_rawDescOnce sync.Once

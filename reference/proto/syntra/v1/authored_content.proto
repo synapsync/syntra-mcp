@@ -49,6 +49,8 @@ message ClientReportedProvenance {
 enum ContentIntegrityOrigin {
   CONTENT_INTEGRITY_ORIGIN_UNSPECIFIED = 0;
   CONTENT_INTEGRITY_ORIGIN_CLIENT_EXPECTED = 1;
+  // Server-derived private snapshot after a thread project move.
+  CONTENT_INTEGRITY_ORIGIN_SERVER_RESEALED = 2;
 }
 // Server-verified attribution is separate from content and client assertions.
 // CLIENT_EXPECTED records a checked expectation, not remote authenticity.
