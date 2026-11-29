@@ -92,6 +92,9 @@ const (
 	// ThreadServiceForkThreadProcedure is the fully-qualified name of the ThreadService's ForkThread
 	// RPC.
 	ThreadServiceForkThreadProcedure = "/syntra.v1.ThreadService/ForkThread"
+	// ThreadServiceSetThreadProjectProcedure is the fully-qualified name of the ThreadService's
+	// SetThreadProject RPC.
+	ThreadServiceSetThreadProjectProcedure = "/syntra.v1.ThreadService/SetThreadProject"
 	// MessageServiceListMessagesProcedure is the fully-qualified name of the MessageService's
 	// ListMessages RPC.
 	MessageServiceListMessagesProcedure = "/syntra.v1.MessageService/ListMessages"
@@ -436,6 +439,7 @@ type ThreadServiceClient interface {
 	ReopenThread(context.Context, *connect.Request[v1.ReopenThreadRequest]) (*connect.Response[v1.ReopenThreadResponse], error)
 	AddThreadParticipant(context.Context, *connect.Request[v1.AddThreadParticipantRequest]) (*connect.Response[v1.AddThreadParticipantResponse], error)
 	ForkThread(context.Context, *connect.Request[v1.ForkThreadRequest]) (*connect.Response[v1.ForkThreadResponse], error)
+	SetThreadProject(context.Context, *connect.Request[v1.SetThreadProjectRequest]) (*connect.Response[v1.SetThreadProjectResponse], error)
 }
 
 // NewThreadServiceClient constructs a client for the syntra.v1.ThreadService service. By default,
@@ -497,6 +501,12 @@ func NewThreadServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(threadServiceMethods.ByName("ForkThread")),
 			connect.WithClientOptions(opts...),
 		),
+		setThreadProject: connect.NewClient[v1.SetThreadProjectRequest, v1.SetThreadProjectResponse](
+			httpClient,
+			baseURL+ThreadServiceSetThreadProjectProcedure,
+			connect.WithSchema(threadServiceMethods.ByName("SetThreadProject")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -510,6 +520,7 @@ type threadServiceClient struct {
 	reopenThread         *connect.Client[v1.ReopenThreadRequest, v1.ReopenThreadResponse]
 	addThreadParticipant *connect.Client[v1.AddThreadParticipantRequest, v1.AddThreadParticipantResponse]
 	forkThread           *connect.Client[v1.ForkThreadRequest, v1.ForkThreadResponse]
+	setThreadProject     *connect.Client[v1.SetThreadProjectRequest, v1.SetThreadProjectResponse]
 }
 
 // ListThreads calls syntra.v1.ThreadService.ListThreads.
@@ -552,6 +563,11 @@ func (c *threadServiceClient) ForkThread(ctx context.Context, req *connect.Reque
 	return c.forkThread.CallUnary(ctx, req)
 }
 
+// SetThreadProject calls syntra.v1.ThreadService.SetThreadProject.
+func (c *threadServiceClient) SetThreadProject(ctx context.Context, req *connect.Request[v1.SetThreadProjectRequest]) (*connect.Response[v1.SetThreadProjectResponse], error) {
+	return c.setThreadProject.CallUnary(ctx, req)
+}
+
 // ThreadServiceHandler is an implementation of the syntra.v1.ThreadService service.
 type ThreadServiceHandler interface {
 	ListThreads(context.Context, *connect.Request[v1.ListThreadsRequest]) (*connect.Response[v1.ListThreadsResponse], error)
@@ -562,6 +578,7 @@ type ThreadServiceHandler interface {
 	ReopenThread(context.Context, *connect.Request[v1.ReopenThreadRequest]) (*connect.Response[v1.ReopenThreadResponse], error)
 	AddThreadParticipant(context.Context, *connect.Request[v1.AddThreadParticipantRequest]) (*connect.Response[v1.AddThreadParticipantResponse], error)
 	ForkThread(context.Context, *connect.Request[v1.ForkThreadRequest]) (*connect.Response[v1.ForkThreadResponse], error)
+	SetThreadProject(context.Context, *connect.Request[v1.SetThreadProjectRequest]) (*connect.Response[v1.SetThreadProjectResponse], error)
 }
 
 // NewThreadServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -619,6 +636,12 @@ func NewThreadServiceHandler(svc ThreadServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(threadServiceMethods.ByName("ForkThread")),
 		connect.WithHandlerOptions(opts...),
 	)
+	threadServiceSetThreadProjectHandler := connect.NewUnaryHandler(
+		ThreadServiceSetThreadProjectProcedure,
+		svc.SetThreadProject,
+		connect.WithSchema(threadServiceMethods.ByName("SetThreadProject")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/syntra.v1.ThreadService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ThreadServiceListThreadsProcedure:
@@ -637,6 +660,8 @@ func NewThreadServiceHandler(svc ThreadServiceHandler, opts ...connect.HandlerOp
 			threadServiceAddThreadParticipantHandler.ServeHTTP(w, r)
 		case ThreadServiceForkThreadProcedure:
 			threadServiceForkThreadHandler.ServeHTTP(w, r)
+		case ThreadServiceSetThreadProjectProcedure:
+			threadServiceSetThreadProjectHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -676,6 +701,10 @@ func (UnimplementedThreadServiceHandler) AddThreadParticipant(context.Context, *
 
 func (UnimplementedThreadServiceHandler) ForkThread(context.Context, *connect.Request[v1.ForkThreadRequest]) (*connect.Response[v1.ForkThreadResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.ThreadService.ForkThread is not implemented"))
+}
+
+func (UnimplementedThreadServiceHandler) SetThreadProject(context.Context, *connect.Request[v1.SetThreadProjectRequest]) (*connect.Response[v1.SetThreadProjectResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.ThreadService.SetThreadProject is not implemented"))
 }
 
 // MessageServiceClient is a client for the syntra.v1.MessageService service.

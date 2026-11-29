@@ -252,7 +252,7 @@ func (f *contentFixture) GetContentSnapshot(context.Context, *connect.Request[v1
 	}
 	return connect.NewResponse(snapshotRecord(f.snapshot)), nil
 }
-func setupContent(t *testing.T) (*App, *contentFixture, string, *x509.Certificate) {
+func setupContent(t *testing.T, attachments ...http.Handler) (*App, *contentFixture, string, *x509.Certificate) {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), "profile")
 	s, e := OpenStore(context.Background(), dir)
@@ -267,6 +267,9 @@ func setupContent(t *testing.T) (*App, *contentFixture, string, *x509.Certificat
 	mux.Handle(syntrav1connect.NewProjectServiceHandler(f))
 	mux.Handle(syntrav1connect.NewProjectTeamServiceHandler(f))
 	mux.Handle(syntrav1connect.NewWorkspaceServiceHandler(f))
+	if len(attachments) > 0 {
+		mux.Handle("/attachments/", attachments[0])
+	}
 	mux.Handle(syntrav1connect.NewMessageServiceHandler(f))
 	mux.Handle(syntrav1connect.NewThreadServiceHandler(f))
 	srv := httptest.NewTLSServer(mux)

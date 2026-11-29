@@ -58,9 +58,9 @@ func (s *VerifiedSnapshot) Output() (*SnapshotOutput, error) {
 	var raw []byte
 	var e error
 	if s.Snapshot != nil {
-		raw, e = MarshalPublicResult(s.Snapshot)
+		raw, e = marshalAttachmentRead(s.Snapshot)
 	} else {
-		raw, e = protojson.Marshal(s.Record)
+		raw, e = marshalAttachmentRead(s.Record)
 	}
 	if e != nil {
 		return nil, e
@@ -275,7 +275,7 @@ func (a *App) validateReplacement(r *v1.PrepareContentRequest, base *v1.Authored
 	if err != nil {
 		return ci.ErrIntegrity
 	}
-	if base.Content.FormatVersion < ci.CurrentFormat && r.Content.FormatVersion == ci.CurrentFormat {
+	if base.Content.FormatVersion < ci.CurrentFormat && ci.IsCurrentFormat(r.Content.FormatVersion) {
 		// The signed preparation's historical thread token can predate other
 		// replies. The service checks the caller's current token transactionally.
 		expected.ExpectedThreadRevision = r.Update.ExpectedThreadRevision
@@ -341,7 +341,7 @@ func (a *App) Publish(ctx context.Context, in *v1.PublishContentRequest, baseID 
 	if e != nil || !proto.Equal(x, r.Current) || ci.ValidatePublishBinding(r, s.Content, a.profile.AccountID) != nil {
 		return nil, ci.ErrIntegrity
 	}
-	if s.Content.FormatVersion != ci.CurrentFormat {
+	if !ci.IsCurrentFormat(s.Content.FormatVersion) {
 		return nil, actionable.New(actionable.LegacyContentFormat)
 	}
 	if !ci.LinkedDestination(s.Content.Destination) {

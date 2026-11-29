@@ -22,6 +22,15 @@ message ContentDestination {
 message LinkedMemberSet {
   repeated string member_ids = 1;
 }
+// Immutable metadata from the stored upload. sha256 contains exactly 32 bytes.
+message AttachmentDescriptor {
+  string id = 1;
+  bytes sha256 = 2;
+  uint32 size_bytes = 3;
+  string detected_mime = 4;
+  string filename = 5;
+}
+
 // Authored envelope with exact client-supplied UTF-8 content.
 // Digest encoding is specified in CONTENT-INTEGRITY.md, never protobuf bytes.
 message AuthoredContent {
@@ -33,11 +42,13 @@ message AuthoredContent {
   string title = 7;
   string original_destination_intent = 8;
   ContentDestination destination = 9;
-  // Legacy digest and retry compatibility only. Must be empty in format v3.
+  // Legacy digest and retry compatibility only. Must be empty in formats v3 and v4.
   string summary = 10 [deprecated = true];
   string context_markdown = 11;
-  // Required in format v2 and optional in v3. An anchor must identify a published message in existing_thread_id.
+  // Required in format v2 and optional in v3 and v4. An anchor must identify a published message in existing_thread_id.
   optional string reply_to_message_id = 12;
+  // Display order is part of the digest. Required in v4 and empty in earlier formats.
+  repeated AttachmentDescriptor attachments = 13;
 }
 // Optional immutable client assertions; no model/provider attestation.
 message ClientReportedProvenance {
@@ -49,6 +60,8 @@ message ClientReportedProvenance {
 enum ContentIntegrityOrigin {
   CONTENT_INTEGRITY_ORIGIN_UNSPECIFIED = 0;
   CONTENT_INTEGRITY_ORIGIN_CLIENT_EXPECTED = 1;
+  // Server-derived private snapshot after a thread project move.
+  CONTENT_INTEGRITY_ORIGIN_SERVER_RESEALED = 2;
 }
 // Server-verified attribution is separate from content and client assertions.
 // CLIENT_EXPECTED records a checked expectation, not remote authenticity.

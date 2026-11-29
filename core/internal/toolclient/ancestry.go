@@ -6,7 +6,6 @@ import (
 	"errors"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
 	v1 "syntra.local/mcp/gen/syntra/v1"
@@ -33,7 +32,7 @@ type AncestryThread struct {
 }
 
 // AncestryMessage is one inherited published message in the existing wire
-// contract (Message is canonical Protobuf JSON of PublishedMessage), labeled with
+// contract (Message is the tool JSON of PublishedMessage), labeled with
 // the thread where it was written.
 type AncestryMessage struct {
 	OriginThreadID    string          `json:"originThreadId"`
@@ -100,7 +99,7 @@ func (a *App) Ancestry(ctx context.Context, w, t string) (*Ancestry, error) {
 		s := segments[i]
 		out.Threads = append(out.Threads, s.thread)
 		for j := len(s.messages) - 1; j >= 0; j-- {
-			raw, e := protojson.Marshal(s.messages[j])
+			raw, e := marshalAttachmentRead(s.messages[j])
 			if e != nil {
 				return nil, errAncestry
 			}

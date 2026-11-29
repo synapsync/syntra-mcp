@@ -53,7 +53,7 @@ type guidance struct {
 }
 
 var reasons = map[Reason]guidance{
-	LegacyContentFormat:                    {connect.CodeFailedPrecondition, "New writes require authored content format v3. Upgrade your client and re-prepare the message from the current private preparation before linking or sending."},
+	LegacyContentFormat:                    {connect.CodeFailedPrecondition, "New writes require authored content format v3 without attachments or v4 with attachments. Upgrade your client and re-prepare the message from the current private preparation before linking or sending."},
 	MessageHasNoTitle:                      {connect.CodeInvalidArgument, "Messages have no title. Put your text in contextMarkdown."},
 	MessageBodyRequired:                    {connect.CodeInvalidArgument, "Enter a nonblank message body in contextMarkdown."},
 	ForkParticipantLimit:                   {connect.CodeInvalidArgument, "The fork participant limit is 11 including the creator; select a smaller explicit list of source participants with --source-member or sourceMemberIds, or use --no-source-members or an empty sourceMemberIds array. Reduce extra members if needed."},
@@ -73,7 +73,7 @@ var reasons = map[Reason]guidance{
 	RecipientNotEligible:                   {connect.CodeNotFound, "The recorded recipient is no longer eligible for this workspace. Check syntra members, then prepare a new prepared for an eligible recipient."},
 	InitialPreparedMessageAlreadyPublished: {connect.CodeFailedPrecondition, "This initial prepared cannot be published on an already published thread. Use syntra thread to refresh the state, then prepare a reply with syntra prepare --template reply."},
 	RecipientNotLinked:                     {connect.CodeInvalidArgument, "The prepared has no linked recipient. Resolve an active recipient with syntra members and link the prepared with syntra link before publishing."},
-	PreparedRoutingChange:                  {connect.CodeInvalidArgument, "A prepared update may change only the Markdown body. Keep its thread, title, project and recipient unchanged, or prepare a new prepared."},
+	PreparedRoutingChange:                  {connect.CodeInvalidArgument, "A prepared reply update may change its Markdown body and attachments. Keep its thread, title, project and recipient unchanged, or prepare a new prepared."},
 	PreparedAlreadyLinked:                  {connect.CodeInvalidArgument, "The private prepared already has a linked recipient. Publish the current prepared if it has the intended recipient, or prepare a new prepared for a different person."},
 	LinkContentChange:                      {connect.CodeInvalidArgument, "Linking may change only the prepared's destination. Copy the verified base content exactly and replace the destination with the selected linked member."},
 	RecipientLimitExceeded:                 {connect.CodeInvalidArgument, "The destination names more recipients than the configured per-message recipient limit allows. Address fewer people, or send separate messages. Nothing was written."},

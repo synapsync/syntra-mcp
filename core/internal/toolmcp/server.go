@@ -86,11 +86,10 @@ func toolError(message string) *mcp.CallToolResult {
 	return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: message}}}
 }
 
-// readOnlyTool reports whether a tool only reads. Read tools never write, so
-// their failures must not mention retained requests, rollback or retrying.
+// readOnlyTool reports whether a tool leaves the remote workspace unchanged.
 func readOnlyTool(name string) bool {
 	switch name {
-	case "prepare", "link", "publish", "discard", "retry", "add-participant", "fork":
+	case "prepare", "reply", "link", "publish", "discard", "retry", "add-participant", "fork", "upload_attachment", "delete_staged_attachment":
 		return false
 	}
 	return true
@@ -120,14 +119,20 @@ func result(value any, isError bool, oversize string) *mcp.CallToolResult {
 	var raw []byte
 	var e error
 	if m, ok := value.(proto.Message); ok {
-		raw, e = toolclient.MarshalPublicResult(m)
+		raw, e = toolclient.MarshalToolResult(m)
 	} else {
 		raw, e = json.Marshal(value)
 	}
 	if e != nil {
 		return toolError("result encoding failed; retain the original requestId for exact retry")
 	}
-	out := &mcp.CallToolResult{IsError: isError, Content: []mcp.Content{&mcp.TextContent{Text: string(raw)}}, StructuredContent: json.RawMessage(raw)}
+	display := string(raw)
+	if text, ok := value.(*toolclient.AttachmentText); ok {
+		// Keep the untrusted text in structuredContent. Escaped control
+		// characters could otherwise exceed the result bound when duplicated.
+		display = text.Notice
+	}
+	out := &mcp.CallToolResult{IsError: isError, Content: []mcp.Content{&mcp.TextContent{Text: display}}, StructuredContent: json.RawMessage(raw)}
 	encoded, e := json.Marshal(out)
 	if e != nil || len(encoded) > MaxResultBytes {
 		return toolError(oversize)
@@ -195,7 +200,21 @@ func handle(parent context.Context, cfg Config, name string, raw json.RawMessage
 		out, e = app.Messages(ctx, args.workspace, args.thread, view)
 	case "ancestry":
 		out, e = app.Ancestry(ctx, args.workspace, args.thread)
-	case "prepare":
+	case "upload_attachment":
+		out, e = app.UploadAttachment(ctx, args.workspace, args.requestID, args.path)
+	case "delete_staged_attachment":
+		e = app.DeleteStagedAttachment(ctx, args.descriptor.ID)
+		out = map[string]any{"attachment_id": args.descriptor.ID, "deleted": true}
+	case "download_attachment":
+		e = app.DownloadAttachment(ctx, args.descriptor, args.path)
+		out = map[string]any{"saved_path": args.path, "descriptor": args.descriptor}
+	case "read_attachment_text":
+		out, e = app.ReadTextAttachment(ctx, args.descriptor, args.maxBytes)
+		if errors.Is(e, toolclient.ErrAttachmentBinary) {
+			out = map[string]any{"descriptor": args.descriptor, "guidance": e.Error()}
+			e = nil
+		}
+	case "prepare", "reply":
 		out, e = app.Prepare(ctx, args.request.(*v1.PrepareContentRequest), args.base)
 	case "link":
 		out, e = app.Link(ctx, args.request.(*v1.LinkContentRequest), args.base)
@@ -230,7 +249,7 @@ func handle(parent context.Context, cfg Config, name string, raw json.RawMessage
 			return toolError(e.Error())
 		}
 		var reason *actionable.Error
-		if errors.As(e, &reason) || errors.Is(e, ci.ErrWire) || errors.Is(e, ci.ErrIntegrity) {
+		if errors.As(e, &reason) || errors.Is(e, ci.ErrWire) || errors.Is(e, ci.ErrIntegrity) || errors.Is(e, toolclient.ErrAttachment) || errors.Is(e, toolclient.ErrAttachmentIntegrity) {
 			return toolError(e.Error())
 		}
 		if readOnlyTool(name) {
@@ -262,6 +281,9 @@ func identityStatus(connection *v1.ToolConnection, status toolclient.ConnectionS
 }
 
 type arguments struct {
+	descriptor                                                                 toolclient.AttachmentDescriptor
+	path                                                                       string
+	maxBytes                                                                   int
 	fork                                                                       *v1.ForkThreadRequest
 	workspace, project, team, recipient, thread, member, view, base, requestID string
 	recipients                                                                 []string
@@ -294,9 +316,23 @@ func decodeArgs(name string, raw json.RawMessage) (arguments, error) {
 		optional = []string{"view"}
 	case "ancestry":
 		required = []string{"workspaceId", "threadId"}
-	case "prepare", "snapshot":
+	case "prepare", "reply":
+		required = []string{"request"}
+		optional = []string{"base", "attachments"}
+	case "snapshot":
 		required = []string{"request"}
 		optional = []string{"base"}
+	case "upload_attachment":
+		required = []string{"workspace_id", "path", "request_id"}
+	case "delete_staged_attachment":
+		required = []string{"attachment_id"}
+	case "download_attachment", "read_attachment_text":
+		required = []string{"attachment_id", "sha256", "size_bytes", "detected_mime", "filename"}
+		if name == "download_attachment" {
+			required = append(required, "output_path")
+		} else {
+			optional = []string{"max_bytes"}
+		}
 	case "discard":
 		required = []string{"request"}
 	case "link", "publish":
@@ -318,7 +354,7 @@ func decodeArgs(name string, raw json.RawMessage) (arguments, error) {
 		if json.Unmarshal(raw, &outer) == nil {
 			var target proto.Message
 			switch name {
-			case "prepare":
+			case "prepare", "reply":
 				target = &v1.PrepareContentRequest{}
 			case "link":
 				target = &v1.LinkContentRequest{}
@@ -345,6 +381,34 @@ func decodeArgs(name string, raw json.RawMessage) (arguments, error) {
 	m, e := object(raw, required, optional)
 	if e != nil {
 		return a, e
+	}
+	switch name {
+	case "upload_attachment":
+		for key, dest := range map[string]*string{"workspace_id": &a.workspace, "request_id": &a.requestID, "path": &a.path} {
+			*dest, e = text(m, key, true)
+			if e != nil {
+				return a, e
+			}
+		}
+		return a, nil
+	case "delete_staged_attachment":
+		a.descriptor.ID, e = text(m, "attachment_id", true)
+		return a, e
+	case "download_attachment", "read_attachment_text":
+		a.descriptor, e = attachmentReadArgs(m)
+		if e != nil {
+			return a, e
+		}
+		if name == "download_attachment" {
+			a.path, e = text(m, "output_path", true)
+			return a, e
+		}
+		if limit, ok := m["max_bytes"]; ok {
+			if json.Unmarshal(limit, &a.maxBytes) != nil || a.maxBytes < 1 || a.maxBytes > toolclient.MaxAttachmentTextBytes {
+				return a, errArguments
+			}
+		}
+		return a, nil
 	}
 	if name == "fork" {
 		q := &v1.ForkThreadRequest{}
@@ -395,7 +459,7 @@ func decodeArgs(name string, raw json.RawMessage) (arguments, error) {
 	}
 	if r, ok := m["request"]; ok {
 		switch name {
-		case "prepare":
+		case "prepare", "reply":
 			a.request = &v1.PrepareContentRequest{}
 		case "link":
 			a.request = &v1.LinkContentRequest{}
@@ -408,6 +472,20 @@ func decodeArgs(name string, raw json.RawMessage) (arguments, error) {
 		}
 		if err := toolclient.ReadContentInput(bytes.NewReader(r), a.request); err != nil {
 			return a, err
+		}
+	}
+	if q, ok := a.request.(*v1.PrepareContentRequest); ok {
+		if name == "reply" && q.GetContent().GetExistingThreadId() == "" {
+			return a, errors.New("reply requires request.content.existingThreadId and the current request.expectedThreadRevision")
+		}
+		if raw, ok := m["attachments"]; ok {
+			uploads, err := attachmentUploads(raw)
+			if err != nil {
+				return a, err
+			}
+			if err = toolclient.BindAttachments(q.Content, uploads); err != nil {
+				return a, err
+			}
 		}
 	}
 	return a, nil

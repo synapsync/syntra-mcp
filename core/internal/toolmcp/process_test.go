@@ -88,6 +88,7 @@ type apiFixture struct {
 	forks         []*v1.ForkThreadRequest
 	// ancestryMessages > 0 makes the through-anchor read of threadID return that many messages of ancestryBody bytes.
 	ancestryMessages, ancestryBody int
+	attachments                    []*v1.AttachmentDescriptor
 }
 
 func (f *apiFixture) ForkThread(_ context.Context, r *connect.Request[v1.ForkThreadRequest]) (*connect.Response[v1.ForkThreadResponse], error) {
@@ -206,7 +207,7 @@ func (f *apiFixture) ListThreads(_ context.Context, r *connect.Request[v1.ListTh
 
 func (f *apiFixture) ListMessages(_ context.Context, r *connect.Request[v1.ListMessagesRequest]) (*connect.Response[v1.ListMessagesResponse], error) {
 	f.mu.Lock()
-	total, body := f.ancestryMessages, f.ancestryBody
+	total, body, attachments := f.ancestryMessages, f.ancestryBody, f.attachments
 	f.mu.Unlock()
 	if total > 0 && r.Msg.ThroughMessageId != nil {
 		// Newest first, page by page: the token is the number of messages already returned.
@@ -227,7 +228,7 @@ func (f *apiFixture) ListMessages(_ context.Context, r *connect.Request[v1.ListM
 		return connect.NewResponse(out), nil
 	}
 	return connect.NewResponse(&v1.ListMessagesResponse{Messages: []*v1.PublishedMessage{
-		{Id: messageID, WorkspaceId: r.Msg.WorkspaceId, ThreadId: r.Msg.ThreadId},
+		{Id: messageID, WorkspaceId: r.Msg.WorkspaceId, ThreadId: r.Msg.ThreadId, Attachments: attachments},
 		{Id: preparedID, WorkspaceId: r.Msg.WorkspaceId, ThreadId: r.Msg.ThreadId, ReplyToMessageId: str(messageID),
 			ReplyParentPreview: &v1.ReplyParentPreview{AuthorUserId: ownerID, BodyExcerpt: "Parent summary"}},
 	}}), nil
@@ -251,6 +252,9 @@ func (f *apiFixture) apply(id string, req proto.Message, c *v1.AuthoredContent, 
 		owner, connection = f.p.AccountID, f.p.ConnectionID
 	}
 	s := &v1.AuthoredContentSnapshot{Content: proto.Clone(c).(*v1.AuthoredContent), Receipt: &v1.ContentProvenanceReceipt{ContentDigest: contentDigest(c), OwnerUserId: owner, ConnectionId: str(connection), RequestId: id, ThreadId: threadID, RecordedAt: timestamppb.Now(), ClientReported: p, IntegrityOrigin: v1.ContentIntegrityOrigin_CONTENT_INTEGRITY_ORIGIN_CLIENT_EXPECTED}, ThreadRevision: revision(byte(len(f.snapshots) + 1)), Record: &v1.AuthoredContentSnapshot_PreparedMessage{PreparedMessage: &v1.PrivateContentRevision{PreparedMessageId: preparedID, Revision: revision(byte(len(f.snapshots) + 1))}}}
+	if q, ok := req.(*v1.PrepareContentRequest); ok && q.ExpectedThreadRevision != nil {
+		s.ThreadRevision = *q.ExpectedThreadRevision
+	}
 	if publish {
 		s.Receipt.MessageId = messageID
 		s.Record = &v1.AuthoredContentSnapshot_PublishedMessageId{PublishedMessageId: messageID}
@@ -486,7 +490,7 @@ func awaitCommand(t *testing.T, cmd *exec.Cmd, result <-chan commandResult, time
 	return commandResult{err: errors.New("unreachable command timeout")}
 }
 
-func fixture(t *testing.T) *setup {
+func fixture(t *testing.T, attachments ...http.Handler) *setup {
 	t.Helper()
 	root := t.TempDir()
 	f := &apiFixture{attempts: map[string]proto.Message{}, snapshots: map[string]*v1.AuthoredContentSnapshot{}, held: make(chan struct{})}
@@ -497,6 +501,9 @@ func fixture(t *testing.T) *setup {
 	mux.Handle(syntrav1connect.NewWorkspaceServiceHandler(f))
 	mux.Handle(syntrav1connect.NewThreadServiceHandler(f))
 	mux.Handle(syntrav1connect.NewMessageServiceHandler(f))
+	if len(attachments) > 0 {
+		mux.Handle("/attachments/", attachments[0])
+	}
 	server := httptest.NewTLSServer(mux)
 	t.Cleanup(server.Close)
 	cfg := toolclient.Config{APIOrigin: server.URL, ProviderOrigin: "https://provider.invalid", PublishableKey: "sb_publishable_fixture_public", Label: "Shared fixture", Capabilities: []v1.ToolCapability{1, 2, 3}, LifetimeSeconds: 300}
@@ -953,7 +960,7 @@ func TestForkProcessCLIParity(t *testing.T) {
 }
 
 func TestMCPActualProcessCLIParity(t *testing.T) {
-	expectedTools := []string{"identity", "workspaces", "projects", "teams", "members", "resolve", "threads", "thread", "messages", "ancestry", "snapshot", "prepare", "link", "publish", "discard", "retry", "add-participant", "fork"}
+	expectedTools := []string{"identity", "workspaces", "projects", "teams", "members", "resolve", "threads", "thread", "messages", "ancestry", "snapshot", "prepare", "link", "publish", "discard", "retry", "add-participant", "fork", "reply", "upload_attachment", "delete_staged_attachment", "download_attachment", "read_attachment_text"}
 	f := fixture(t)
 	p := spawn(t, f)
 	p.init(t)
@@ -1157,7 +1164,7 @@ func TestBrowserCLIRecoveryThenMCPProcess(t *testing.T) {
 	process.next++
 	process.send(t, []byte(fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"method":"tools/list","params":{}}`, process.next)))
 	listed := process.receive(t)
-	expectedTools := []string{"identity", "workspaces", "projects", "teams", "members", "resolve", "threads", "thread", "messages", "ancestry", "snapshot", "prepare", "link", "publish", "discard", "retry", "add-participant", "fork"}
+	expectedTools := []string{"identity", "workspaces", "projects", "teams", "members", "resolve", "threads", "thread", "messages", "ancestry", "snapshot", "prepare", "link", "publish", "discard", "retry", "add-participant", "fork", "reply", "upload_attachment", "delete_staged_attachment", "download_attachment", "read_attachment_text"}
 	var catalog struct {
 		Tools []struct {
 			Name string `json:"name"`
@@ -1500,7 +1507,7 @@ func snapshotRecord(s *v1.AuthoredContentSnapshot) *v1.GetContentSnapshotRespons
 	if d := s.GetPreparedMessage(); d != nil {
 		out.Record = &v1.GetContentSnapshotResponse_CurrentPreparedMessage{CurrentPreparedMessage: &v1.PreparedMessage{Id: d.PreparedMessageId, Revision: d.Revision, WorkspaceId: s.Content.WorkspaceId, ThreadId: s.Receipt.ThreadId, AuthorUserId: s.Content.ExpectedAuthorUserId, ContextMarkdown: s.Content.ContextMarkdown}}
 	} else {
-		out.Record = &v1.GetContentSnapshotResponse_PublishedMessage{PublishedMessage: &v1.PublishedMessage{Id: s.GetPublishedMessageId(), WorkspaceId: s.Content.WorkspaceId, ThreadId: s.Receipt.ThreadId, AuthorUserId: s.Content.ExpectedAuthorUserId, ContextMarkdown: s.Content.ContextMarkdown, Recipients: fixtureRecipients(s.Content.Destination)}}
+		out.Record = &v1.GetContentSnapshotResponse_PublishedMessage{PublishedMessage: &v1.PublishedMessage{Id: s.GetPublishedMessageId(), WorkspaceId: s.Content.WorkspaceId, ThreadId: s.Receipt.ThreadId, AuthorUserId: s.Content.ExpectedAuthorUserId, ContextMarkdown: s.Content.ContextMarkdown, Attachments: s.Content.Attachments, Recipients: fixtureRecipients(s.Content.Destination)}}
 	}
 	return out
 }

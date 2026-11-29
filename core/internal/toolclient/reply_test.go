@@ -41,7 +41,7 @@ func TestAuthoredRPCGuidance(t *testing.T) {
 		{actionable.RecipientNotEligible, "Check syntra members"},
 		{actionable.RecipientNotLinked, "syntra link"},
 		{actionable.InitialPreparedMessageAlreadyPublished, "prepare a reply"},
-		{actionable.PreparedRoutingChange, "may change only the Markdown body"},
+		{actionable.PreparedRoutingChange, "may change its Markdown body and attachments"},
 		{actionable.PreparedAlreadyLinked, "prepare a new prepared for a different person"},
 		{actionable.LinkContentChange, "may change only the prepared's destination"},
 		{actionable.RequestIDConflict, "use a fresh requestId"},

@@ -84,13 +84,16 @@ func diagnoseObject(raw []byte, desc protoreflect.MessageDescriptor, path string
 			return fmt.Errorf("%w: %s.%s cannot be null", ci.ErrWire, path, name)
 		}
 		if f.IsList() {
-			// Only repeated strings (a recipient set) exist; each item must be a string.
-			var items []any
+			var items []json.RawMessage
 			if json.Unmarshal(value, &items) != nil {
 				return fmt.Errorf("%w: %s.%s has the wrong JSON type (expected an array of %s)", ci.ErrWire, path, name, f.Kind())
 			}
-			for _, item := range items {
-				if _, ok := item.(string); !ok {
+			for i, item := range items {
+				if f.Kind() == protoreflect.MessageKind {
+					if err := diagnoseObject(item, f.Message(), fmt.Sprintf("%s.%s[%d]", path, name, i), locations); err != nil {
+						return err
+					}
+				} else if len(item) == 0 || item[0] != '"' {
 					return fmt.Errorf("%w: %s.%s must contain only strings", ci.ErrWire, path, name)
 				}
 			}
@@ -265,7 +268,9 @@ func checkPreparePlaceholders(q *v1.PrepareContentRequest) error {
 		fields := m.Descriptor().Fields()
 		for i := 0; i < fields.Len(); i++ {
 			f := fields.Get(i)
-			if !m.Has(f) {
+			// Repeated UUIDs and attachment descriptors are supplied data,
+			// not fields emitted with placeholders by the request template.
+			if f.IsList() || !m.Has(f) {
 				continue
 			}
 			v := m.Get(f)

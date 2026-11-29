@@ -27,6 +27,8 @@ type ContentIntegrityOrigin int32
 const (
 	ContentIntegrityOrigin_CONTENT_INTEGRITY_ORIGIN_UNSPECIFIED     ContentIntegrityOrigin = 0
 	ContentIntegrityOrigin_CONTENT_INTEGRITY_ORIGIN_CLIENT_EXPECTED ContentIntegrityOrigin = 1
+	// Server-derived private snapshot after a thread project move.
+	ContentIntegrityOrigin_CONTENT_INTEGRITY_ORIGIN_SERVER_RESEALED ContentIntegrityOrigin = 2
 )
 
 // Enum value maps for ContentIntegrityOrigin.
@@ -34,10 +36,12 @@ var (
 	ContentIntegrityOrigin_name = map[int32]string{
 		0: "CONTENT_INTEGRITY_ORIGIN_UNSPECIFIED",
 		1: "CONTENT_INTEGRITY_ORIGIN_CLIENT_EXPECTED",
+		2: "CONTENT_INTEGRITY_ORIGIN_SERVER_RESEALED",
 	}
 	ContentIntegrityOrigin_value = map[string]int32{
 		"CONTENT_INTEGRITY_ORIGIN_UNSPECIFIED":     0,
 		"CONTENT_INTEGRITY_ORIGIN_CLIENT_EXPECTED": 1,
+		"CONTENT_INTEGRITY_ORIGIN_SERVER_RESEALED": 2,
 	}
 )
 
@@ -249,6 +253,83 @@ func (x *LinkedMemberSet) GetMemberIds() []string {
 	return nil
 }
 
+// Immutable metadata from the stored upload. sha256 contains exactly 32 bytes.
+type AttachmentDescriptor struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Sha256        []byte                 `protobuf:"bytes,2,opt,name=sha256,proto3" json:"sha256,omitempty"`
+	SizeBytes     uint32                 `protobuf:"varint,3,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
+	DetectedMime  string                 `protobuf:"bytes,4,opt,name=detected_mime,json=detectedMime,proto3" json:"detected_mime,omitempty"`
+	Filename      string                 `protobuf:"bytes,5,opt,name=filename,proto3" json:"filename,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AttachmentDescriptor) Reset() {
+	*x = AttachmentDescriptor{}
+	mi := &file_syntra_v1_authored_content_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AttachmentDescriptor) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AttachmentDescriptor) ProtoMessage() {}
+
+func (x *AttachmentDescriptor) ProtoReflect() protoreflect.Message {
+	mi := &file_syntra_v1_authored_content_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AttachmentDescriptor.ProtoReflect.Descriptor instead.
+func (*AttachmentDescriptor) Descriptor() ([]byte, []int) {
+	return file_syntra_v1_authored_content_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *AttachmentDescriptor) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *AttachmentDescriptor) GetSha256() []byte {
+	if x != nil {
+		return x.Sha256
+	}
+	return nil
+}
+
+func (x *AttachmentDescriptor) GetSizeBytes() uint32 {
+	if x != nil {
+		return x.SizeBytes
+	}
+	return 0
+}
+
+func (x *AttachmentDescriptor) GetDetectedMime() string {
+	if x != nil {
+		return x.DetectedMime
+	}
+	return ""
+}
+
+func (x *AttachmentDescriptor) GetFilename() string {
+	if x != nil {
+		return x.Filename
+	}
+	return ""
+}
+
 // Authored envelope with exact client-supplied UTF-8 content.
 // Digest encoding is specified in CONTENT-INTEGRITY.md, never protobuf bytes.
 type AuthoredContent struct {
@@ -261,20 +342,22 @@ type AuthoredContent struct {
 	Title                     string                 `protobuf:"bytes,7,opt,name=title,proto3" json:"title,omitempty"`
 	OriginalDestinationIntent string                 `protobuf:"bytes,8,opt,name=original_destination_intent,json=originalDestinationIntent,proto3" json:"original_destination_intent,omitempty"`
 	Destination               *ContentDestination    `protobuf:"bytes,9,opt,name=destination,proto3" json:"destination,omitempty"`
-	// Legacy digest and retry compatibility only. Must be empty in format v3.
+	// Legacy digest and retry compatibility only. Must be empty in formats v3 and v4.
 	//
 	// Deprecated: Marked as deprecated in syntra/v1/authored_content.proto.
 	Summary         string `protobuf:"bytes,10,opt,name=summary,proto3" json:"summary,omitempty"`
 	ContextMarkdown string `protobuf:"bytes,11,opt,name=context_markdown,json=contextMarkdown,proto3" json:"context_markdown,omitempty"`
-	// Required in format v2 and optional in v3. An anchor must identify a published message in existing_thread_id.
+	// Required in format v2 and optional in v3 and v4. An anchor must identify a published message in existing_thread_id.
 	ReplyToMessageId *string `protobuf:"bytes,12,opt,name=reply_to_message_id,json=replyToMessageId,proto3,oneof" json:"reply_to_message_id,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Display order is part of the digest. Required in v4 and empty in earlier formats.
+	Attachments   []*AttachmentDescriptor `protobuf:"bytes,13,rep,name=attachments,proto3" json:"attachments,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *AuthoredContent) Reset() {
 	*x = AuthoredContent{}
-	mi := &file_syntra_v1_authored_content_proto_msgTypes[2]
+	mi := &file_syntra_v1_authored_content_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -286,7 +369,7 @@ func (x *AuthoredContent) String() string {
 func (*AuthoredContent) ProtoMessage() {}
 
 func (x *AuthoredContent) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_authored_content_proto_msgTypes[2]
+	mi := &file_syntra_v1_authored_content_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -299,7 +382,7 @@ func (x *AuthoredContent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AuthoredContent.ProtoReflect.Descriptor instead.
 func (*AuthoredContent) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_authored_content_proto_rawDescGZIP(), []int{2}
+	return file_syntra_v1_authored_content_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *AuthoredContent) GetFormatVersion() uint32 {
@@ -380,6 +463,13 @@ func (x *AuthoredContent) GetReplyToMessageId() string {
 	return ""
 }
 
+func (x *AuthoredContent) GetAttachments() []*AttachmentDescriptor {
+	if x != nil {
+		return x.Attachments
+	}
+	return nil
+}
+
 // Optional immutable client assertions; no model/provider attestation.
 type ClientReportedProvenance struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -393,7 +483,7 @@ type ClientReportedProvenance struct {
 
 func (x *ClientReportedProvenance) Reset() {
 	*x = ClientReportedProvenance{}
-	mi := &file_syntra_v1_authored_content_proto_msgTypes[3]
+	mi := &file_syntra_v1_authored_content_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -405,7 +495,7 @@ func (x *ClientReportedProvenance) String() string {
 func (*ClientReportedProvenance) ProtoMessage() {}
 
 func (x *ClientReportedProvenance) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_authored_content_proto_msgTypes[3]
+	mi := &file_syntra_v1_authored_content_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -418,7 +508,7 @@ func (x *ClientReportedProvenance) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClientReportedProvenance.ProtoReflect.Descriptor instead.
 func (*ClientReportedProvenance) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_authored_content_proto_rawDescGZIP(), []int{3}
+	return file_syntra_v1_authored_content_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ClientReportedProvenance) GetProvider() string {
@@ -468,7 +558,7 @@ type ContentProvenanceReceipt struct {
 
 func (x *ContentProvenanceReceipt) Reset() {
 	*x = ContentProvenanceReceipt{}
-	mi := &file_syntra_v1_authored_content_proto_msgTypes[4]
+	mi := &file_syntra_v1_authored_content_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -480,7 +570,7 @@ func (x *ContentProvenanceReceipt) String() string {
 func (*ContentProvenanceReceipt) ProtoMessage() {}
 
 func (x *ContentProvenanceReceipt) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_authored_content_proto_msgTypes[4]
+	mi := &file_syntra_v1_authored_content_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -493,7 +583,7 @@ func (x *ContentProvenanceReceipt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContentProvenanceReceipt.ProtoReflect.Descriptor instead.
 func (*ContentProvenanceReceipt) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_authored_content_proto_rawDescGZIP(), []int{4}
+	return file_syntra_v1_authored_content_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ContentProvenanceReceipt) GetContentDigest() []byte {
@@ -573,7 +663,14 @@ const file_syntra_v1_authored_content_proto_rawDesc = "" +
 	"\x06target\"0\n" +
 	"\x0fLinkedMemberSet\x12\x1d\n" +
 	"\n" +
-	"member_ids\x18\x01 \x03(\tR\tmemberIds\"\xbb\x04\n" +
+	"member_ids\x18\x01 \x03(\tR\tmemberIds\"\x9e\x01\n" +
+	"\x14AttachmentDescriptor\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
+	"\x06sha256\x18\x02 \x01(\fR\x06sha256\x12\x1d\n" +
+	"\n" +
+	"size_bytes\x18\x03 \x01(\rR\tsizeBytes\x12#\n" +
+	"\rdetected_mime\x18\x04 \x01(\tR\fdetectedMime\x12\x1a\n" +
+	"\bfilename\x18\x05 \x01(\tR\bfilename\"\xfe\x04\n" +
 	"\x0fAuthoredContent\x12%\n" +
 	"\x0eformat_version\x18\x01 \x01(\rR\rformatVersion\x125\n" +
 	"\x17expected_author_user_id\x18\x02 \x01(\tR\x14expectedAuthorUserId\x12!\n" +
@@ -587,7 +684,8 @@ const file_syntra_v1_authored_content_proto_rawDesc = "" +
 	"\asummary\x18\n" +
 	" \x01(\tB\x02\x18\x01R\asummary\x12)\n" +
 	"\x10context_markdown\x18\v \x01(\tR\x0fcontextMarkdown\x122\n" +
-	"\x13reply_to_message_id\x18\f \x01(\tH\x02R\x10replyToMessageId\x88\x01\x01B\r\n" +
+	"\x13reply_to_message_id\x18\f \x01(\tH\x02R\x10replyToMessageId\x88\x01\x01\x12A\n" +
+	"\vattachments\x18\r \x03(\v2\x1f.syntra.v1.AttachmentDescriptorR\vattachmentsB\r\n" +
 	"\v_project_idB\x15\n" +
 	"\x13_existing_thread_idB\x16\n" +
 	"\x14_reply_to_message_id\"\xae\x01\n" +
@@ -613,10 +711,11 @@ const file_syntra_v1_authored_content_proto_rawDesc = "" +
 	"recordedAt\x12L\n" +
 	"\x0fclient_reported\x18\b \x01(\v2#.syntra.v1.ClientReportedProvenanceR\x0eclientReported\x12L\n" +
 	"\x10integrity_origin\x18\t \x01(\x0e2!.syntra.v1.ContentIntegrityOriginR\x0fintegrityOriginB\x10\n" +
-	"\x0e_connection_id*p\n" +
+	"\x0e_connection_id*\x9e\x01\n" +
 	"\x16ContentIntegrityOrigin\x12(\n" +
 	"$CONTENT_INTEGRITY_ORIGIN_UNSPECIFIED\x10\x00\x12,\n" +
-	"(CONTENT_INTEGRITY_ORIGIN_CLIENT_EXPECTED\x10\x01B)Z'syntra.local/mcp/gen/syntra/v1;syntrav1b\x06proto3"
+	"(CONTENT_INTEGRITY_ORIGIN_CLIENT_EXPECTED\x10\x01\x12,\n" +
+	"(CONTENT_INTEGRITY_ORIGIN_SERVER_RESEALED\x10\x02B)Z'syntra.local/mcp/gen/syntra/v1;syntrav1b\x06proto3"
 
 var (
 	file_syntra_v1_authored_content_proto_rawDescOnce sync.Once
@@ -631,27 +730,29 @@ func file_syntra_v1_authored_content_proto_rawDescGZIP() []byte {
 }
 
 var file_syntra_v1_authored_content_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_syntra_v1_authored_content_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_syntra_v1_authored_content_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_syntra_v1_authored_content_proto_goTypes = []any{
 	(ContentIntegrityOrigin)(0),      // 0: syntra.v1.ContentIntegrityOrigin
 	(*ContentDestination)(nil),       // 1: syntra.v1.ContentDestination
 	(*LinkedMemberSet)(nil),          // 2: syntra.v1.LinkedMemberSet
-	(*AuthoredContent)(nil),          // 3: syntra.v1.AuthoredContent
-	(*ClientReportedProvenance)(nil), // 4: syntra.v1.ClientReportedProvenance
-	(*ContentProvenanceReceipt)(nil), // 5: syntra.v1.ContentProvenanceReceipt
-	(*timestamppb.Timestamp)(nil),    // 6: google.protobuf.Timestamp
+	(*AttachmentDescriptor)(nil),     // 3: syntra.v1.AttachmentDescriptor
+	(*AuthoredContent)(nil),          // 4: syntra.v1.AuthoredContent
+	(*ClientReportedProvenance)(nil), // 5: syntra.v1.ClientReportedProvenance
+	(*ContentProvenanceReceipt)(nil), // 6: syntra.v1.ContentProvenanceReceipt
+	(*timestamppb.Timestamp)(nil),    // 7: google.protobuf.Timestamp
 }
 var file_syntra_v1_authored_content_proto_depIdxs = []int32{
 	2, // 0: syntra.v1.ContentDestination.linked_member_set:type_name -> syntra.v1.LinkedMemberSet
 	1, // 1: syntra.v1.AuthoredContent.destination:type_name -> syntra.v1.ContentDestination
-	6, // 2: syntra.v1.ContentProvenanceReceipt.recorded_at:type_name -> google.protobuf.Timestamp
-	4, // 3: syntra.v1.ContentProvenanceReceipt.client_reported:type_name -> syntra.v1.ClientReportedProvenance
-	0, // 4: syntra.v1.ContentProvenanceReceipt.integrity_origin:type_name -> syntra.v1.ContentIntegrityOrigin
-	5, // [5:5] is the sub-list for method output_type
-	5, // [5:5] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	3, // 2: syntra.v1.AuthoredContent.attachments:type_name -> syntra.v1.AttachmentDescriptor
+	7, // 3: syntra.v1.ContentProvenanceReceipt.recorded_at:type_name -> google.protobuf.Timestamp
+	5, // 4: syntra.v1.ContentProvenanceReceipt.client_reported:type_name -> syntra.v1.ClientReportedProvenance
+	0, // 5: syntra.v1.ContentProvenanceReceipt.integrity_origin:type_name -> syntra.v1.ContentIntegrityOrigin
+	6, // [6:6] is the sub-list for method output_type
+	6, // [6:6] is the sub-list for method input_type
+	6, // [6:6] is the sub-list for extension type_name
+	6, // [6:6] is the sub-list for extension extendee
+	0, // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_syntra_v1_authored_content_proto_init() }
@@ -666,16 +767,16 @@ func file_syntra_v1_authored_content_proto_init() {
 		(*ContentDestination_TeamId)(nil),
 		(*ContentDestination_ReplyAll)(nil),
 	}
-	file_syntra_v1_authored_content_proto_msgTypes[2].OneofWrappers = []any{}
 	file_syntra_v1_authored_content_proto_msgTypes[3].OneofWrappers = []any{}
 	file_syntra_v1_authored_content_proto_msgTypes[4].OneofWrappers = []any{}
+	file_syntra_v1_authored_content_proto_msgTypes[5].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_syntra_v1_authored_content_proto_rawDesc), len(file_syntra_v1_authored_content_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   5,
+			NumMessages:   6,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
