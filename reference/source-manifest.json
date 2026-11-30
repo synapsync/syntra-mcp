@@ -75,7 +75,7 @@
       "exportSha256": "78c1aa7989ab9ac8d74ea3b822537a74719fc204cbc42d88c2c929f7a9418fe6"
     }
   ],
-  "sourceCommit": "dff11e18ddd27f9626fd4fe6d51e5789004145cd",
+  "sourceCommit": "54436a2e71a3662b0d5ecd8e919aa2cba44a9060",
   "currentFiles": [
     {
       "destination": "core/fixtures/content-integrity-message-anchors.json",
@@ -88,6 +88,10 @@
     {
       "destination": "core/fixtures/content-integrity-v3.json",
       "exportSha256": "815e1678e94dd9d7d986fea23ed583250090c7d2b2c15ff067106327eaae8088"
+    },
+    {
+      "destination": "core/fixtures/content-integrity-v4.json",
+      "exportSha256": "1df8531eb8dadfd1feb66d9139c4191066508972de1a373bd1065b5b208f1ecc"
     },
     {
       "destination": "core/gen/syntra/v1/administration.pb.go",
