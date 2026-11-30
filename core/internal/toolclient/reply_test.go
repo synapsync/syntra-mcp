@@ -41,7 +41,7 @@ func TestAuthoredRPCGuidance(t *testing.T) {
 		{actionable.RecipientNotEligible, "Check syntra members"},
 		{actionable.RecipientNotLinked, "syntra link"},
 		{actionable.InitialPreparedMessageAlreadyPublished, "prepare a reply"},
-		{actionable.PreparedRoutingChange, "may change only the Markdown body"},
+		{actionable.PreparedRoutingChange, "may change its Markdown body and attachments"},
 		{actionable.PreparedAlreadyLinked, "prepare a new prepared for a different person"},
 		{actionable.LinkContentChange, "may change only the prepared's destination"},
 		{actionable.RequestIDConflict, "use a fresh requestId"},
@@ -263,5 +263,16 @@ func TestClientReplyAnchorValidation(t *testing.T) {
 				t.Fatal("invalid version or anchor was accepted")
 			}
 		})
+	}
+}
+
+func TestPrepareReplyPreservesLegacyThreadTitle(t *testing.T) {
+	app, _, _, _ := setupContent(t)
+	r := fixtureReply()
+	r.Content.Title = strings.Repeat("🚀", 61) + "\nOriginal"
+	thread := &v1.Thread{Id: threadID, WorkspaceId: workspaceID, ProjectId: projectID, Title: r.Content.Title, State: v1.ThreadState_THREAD_STATE_OPEN, Revision: rev(88)}
+	snapshot, err := app.PrepareReply(context.Background(), r, thread)
+	if err != nil || snapshot.GetContent().GetTitle() != r.Content.Title {
+		t.Fatalf("reply lost its original thread title: %v", err)
 	}
 }

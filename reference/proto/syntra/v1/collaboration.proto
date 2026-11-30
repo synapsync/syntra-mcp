@@ -3,6 +3,7 @@ syntax = "proto3";
 package syntra.v1;
 
 import "google/protobuf/timestamp.proto";
+import "syntra/v1/authored_content.proto";
 
 option go_package = "syntra.local/mcp/gen/syntra/v1;syntrav1";
 
@@ -38,6 +39,7 @@ service ThreadService {
   rpc ReopenThread(ReopenThreadRequest) returns (ReopenThreadResponse);
   rpc AddThreadParticipant(AddThreadParticipantRequest) returns (AddThreadParticipantResponse);
   rpc ForkThread(ForkThreadRequest) returns (ForkThreadResponse);
+  rpc SetThreadProject(SetThreadProjectRequest) returns (SetThreadProjectResponse);
 }
 
 // MessageService uses current workspace authorization on every request and retry.
@@ -117,9 +119,11 @@ enum ThreadEventKind {
   THREAD_EVENT_KIND_THREAD_FORKED = 11;
   THREAD_EVENT_KIND_MESSAGE_EDITED = 12;
   THREAD_EVENT_KIND_MESSAGE_DELETED = 13;
+  THREAD_EVENT_KIND_THREAD_PROJECT_CHANGED = 14;
 }
 
-// Workspace catalog metadata; writes require current ADMIN. Names are 1..120 scalars/480 bytes, descriptions 0..2000 scalars/8000 bytes.
+// Active workspace members can create projects. Updates and deletion require current ADMIN.
+// Names are 1..120 scalars/480 bytes, descriptions 0..2000 scalars/8000 bytes.
 message Project {
   string id = 1;
   // Canonical lowercase non-nil UUID; all resource references must bind to this current workspace.
@@ -248,6 +252,7 @@ message PreparedMessage {
   // True when current_team_user_ids is not the same set as recipients (the roster changed after preparation).
   bool team_recipients_differ = 15;
   optional string reply_to_message_id = 16;
+  repeated AttachmentDescriptor attachments = 17;
 }
 
 // Current version of the published content and server-derived author. Receipt is separate per message/recipient; no global reviewed flag.
@@ -282,6 +287,7 @@ message PublishedMessage {
   bool can_edit = 17;
   bool can_delete = 18;
   repeated MessageReactionSummary reactions = 19;
+  repeated AttachmentDescriptor attachments = 20;
 }
 
 enum MessageReactionEmoji {
@@ -363,6 +369,11 @@ message ThreadEvent {
   optional string target_user_id = 15;
   // Direct origin of the new thread, set only for THREAD_FORKED.
   ThreadForkOrigin forked_from = 16;
+  // Set for THREAD_PROJECT_CHANGED when the respective project exists.
+  optional string previous_project_id = 17;
+  optional string project_id = 18;
+  optional string previous_project_name = 19;
+  optional string project_name = 20;
 }
 
 // Exactly one published message OR own prepared message, selected by the required inbox view.
@@ -570,7 +581,7 @@ message CreateThreadResponse {
   PreparedMessage initial_prepared_message = 2;
 }
 
-// Full replacement of title only. The project is immutable; Pending creator-only; open creator/admin.
+// Full replacement of title only. Pending creator-only; open creator/admin.
 message UpdateThreadRequest {
   // Canonical lowercase non-nil UUID; all resource references must bind to this current workspace.
   string workspace_id = 1;
@@ -583,6 +594,22 @@ message UpdateThreadRequest {
 }
 
 message UpdateThreadResponse {
+  Thread thread = 1;
+}
+
+message SetThreadProjectRequest {
+  // Canonical lowercase non-nil UUID; all resource references must bind to this current workspace.
+  string workspace_id = 1;
+  string thread_id = 2;
+  // Omit to move the thread out of its current project.
+  optional string project_id = 3;
+  // Required exact current resource revision; stale values fail Aborted without overwriting.
+  string expected_revision = 4;
+  // Canonical UUID; retry key binds method/actor/workspace and exact canonical payload for resource lifetime.
+  string request_id = 5;
+}
+
+message SetThreadProjectResponse {
   Thread thread = 1;
 }
 

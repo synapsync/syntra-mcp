@@ -65,7 +65,7 @@ func jsonObject(data []byte, desc protoreflect.MessageDescriptor) error {
 				break
 			}
 		}
-		if f == nil || f.IsMap() || (f.IsList() && f.Kind() != protoreflect.StringKind) {
+		if f == nil || f.IsMap() || (f.IsList() && f.Kind() != protoreflect.StringKind && !descriptorList(f)) {
 			return ErrWire
 		}
 		if o := f.ContainingOneof(); o != nil && !o.IsSynthetic() {
@@ -79,12 +79,21 @@ func jsonObject(data []byte, desc protoreflect.MessageDescriptor) error {
 			return ErrWire
 		}
 		if f.IsList() {
-			// Only an array of non-null strings: a recipient set. Anything else is ambiguous.
+			// Check elements before protobuf can normalize their input.
 			var items []json.RawMessage
 			if json.Unmarshal(raw, &items) != nil {
 				return ErrWire
 			}
 			for _, item := range items {
+				if descriptorList(f) {
+					if e := jsonObject(item, f.Message()); e != nil {
+						return e
+					}
+					continue
+				}
+				if bytes.Equal(bytes.TrimSpace(item), []byte("null")) {
+					return ErrWire
+				}
 				var text string
 				if json.Unmarshal(item, &text) != nil {
 					return ErrWire

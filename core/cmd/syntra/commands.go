@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"google.golang.org/protobuf/proto"
+	ci "syntra.local/mcp/internal/contentintegrity"
 
 	v1 "syntra.local/mcp/gen/syntra/v1"
 	"syntra.local/mcp/internal/toolclient"
@@ -19,7 +20,7 @@ import (
 
 func isContentCommand(c string) bool {
 	switch c {
-	case "workspaces", "projects", "teams", "members", "resolve", "prepare", "reply", "link", "publish", "discard", "retry", "snapshot", "threads", "thread", "messages", "ancestry", "add-participant", "fork":
+	case "workspaces", "projects", "teams", "members", "resolve", "prepare", "reply", "link", "publish", "discard", "retry", "snapshot", "threads", "thread", "messages", "ancestry", "add-participant", "fork", "upload-attachment", "delete-attachment", "download-attachment":
 		return true
 	}
 	return false
@@ -29,7 +30,11 @@ func runContent(parent context.Context, args []string) error {
 	f.SetOutput(io.Discard)
 	dir := f.String("profile-dir", "", "private shared profile directory")
 	api := f.String("api", "", "exact retained API origin")
-	timeout := f.Duration("timeout", time.Minute, "operation deadline")
+	deadline := time.Minute
+	if args[0] == "upload-attachment" || args[0] == "download-attachment" {
+		deadline = 2 * time.Minute
+	}
+	timeout := f.Duration("timeout", deadline, "operation deadline")
 	template := f.String("template", "", "new or reply template")
 	contextFile := f.String("context-file", "", "Markdown file or - for stdin")
 	file := f.String("file", "", "strict bounded request JSON file, or - for stdin")
@@ -56,7 +61,20 @@ func runContent(parent context.Context, args []string) error {
 		sourceMembers = append(sourceMembers, value)
 		return nil
 	})
-	requestID := f.String("request-id", "", "add-participant: fresh canonical UUID; resend it to retry")
+	requestID := f.String("request-id", "", "fresh canonical UUID; resend it to retry")
+	attachmentID := f.String("attachment", "", "attachment UUID")
+	sha := f.String("sha256", "", "expected lowercase SHA-256 from attachment metadata")
+	size := f.Uint("size", 0, "expected stored size in bytes")
+	output := f.String("output", "", "explicit new output file path")
+	var uploads []toolclient.AttachmentDescriptor
+	f.Func("attachment-json", "upload-attachment descriptor JSON (repeat in desired order)", func(value string) error {
+		d, err := toolclient.DecodeUploadDescriptor([]byte(value))
+		if err != nil || len(uploads) >= ci.MaxMessageAttachments {
+			return errors.New("expected up to four staged descriptors")
+		}
+		uploads = append(uploads, d)
+		return nil
+	})
 	if err := f.Parse(args[1:]); err != nil {
 		if err.Error() == "flag provided but not defined: -summary" {
 			return errors.New("messages have no title; put the message body in --context-file")
@@ -99,12 +117,20 @@ func runContent(parent context.Context, args []string) error {
 		for _, s := range []string{"workspace", "thread", "member", "request-id"} {
 			allowed[s] = true
 		}
+	case "upload-attachment":
+		allowed["workspace"], allowed["file"], allowed["request-id"] = true, true, true
+	case "delete-attachment":
+		allowed["attachment"] = true
+	case "download-attachment":
+		for _, s := range []string{"attachment", "sha256", "size", "output"} {
+			allowed[s] = true
+		}
 	case "reply":
-		for _, s := range []string{"workspace", "thread", "message", "context-file"} {
+		for _, s := range []string{"workspace", "thread", "message", "context-file", "attachment-json"} {
 			allowed[s] = true
 		}
 	case "prepare":
-		for _, s := range []string{"file", "base", "template", "workspace", "project", "thread", "message"} {
+		for _, s := range []string{"file", "base", "template", "workspace", "project", "thread", "message", "attachment-json"} {
 			allowed[s] = true
 		}
 	default:
@@ -139,6 +165,20 @@ func runContent(parent context.Context, args []string) error {
 			return err
 		}
 	}
+	switch args[0] {
+	case "upload-attachment":
+		if *workspace == "" || *file == "" || *file == "-" || *requestID == "" {
+			return optionError(args[0], nil)
+		}
+	case "delete-attachment":
+		if *attachmentID == "" {
+			return optionError(args[0], nil)
+		}
+	case "download-attachment":
+		if *attachmentID == "" || *sha == "" || *size == 0 || *size > ci.MaxAttachmentSize || *output == "" {
+			return optionError(args[0], nil)
+		}
+	}
 	ctx, cancel := context.WithTimeout(parent, *timeout)
 	defer cancel()
 	var target proto.Message
@@ -146,8 +186,8 @@ func runContent(parent context.Context, args []string) error {
 	case "prepare":
 		if *template == "" {
 			target = &v1.PrepareContentRequest{}
-		} else if *file != "" || *base != "" {
-			return errors.New("--template cannot be combined with --file or --base")
+		} else if *file != "" || *base != "" || len(uploads) != 0 {
+			return errors.New("--template cannot be combined with --file, --base or --attachment-json")
 		} else if err := toolclient.ValidateTemplateInput(*template, *workspace, *project, *thread); err != nil {
 			return err
 		}
@@ -172,6 +212,11 @@ func runContent(parent context.Context, args []string) error {
 		if err = readContentWithContext(ctx, input, target); err != nil {
 			return err
 		}
+		if q, ok := target.(*v1.PrepareContentRequest); ok && len(uploads) > 0 {
+			if err = toolclient.BindAttachments(q.Content, uploads); err != nil {
+				return err
+			}
+		}
 		if err = toolclient.ValidateLocalContentRequest(target, *base); err != nil {
 			return err
 		}
@@ -190,6 +235,7 @@ func runContent(parent context.Context, args []string) error {
 			return err
 		}
 		replyOpts.ContextMarkdown = string(data)
+		replyOpts.Uploads = uploads
 		if err = toolclient.ValidateReplyInput(*workspace, *thread, replyOpts.ContextMarkdown); err != nil {
 			return err
 		}
@@ -242,6 +288,15 @@ func runContent(parent context.Context, args []string) error {
 	var result any
 	var message proto.Message
 	switch args[0] {
+	case "upload-attachment":
+		result, e = app.UploadAttachment(ctx, *workspace, *requestID, *file)
+	case "delete-attachment":
+		e = app.DeleteStagedAttachment(ctx, *attachmentID)
+		result = map[string]any{"attachment_id": *attachmentID, "deleted": true}
+	case "download-attachment":
+		d := toolclient.AttachmentDescriptor{ID: *attachmentID, SHA256: *sha, SizeBytes: uint32(*size)}
+		e = app.DownloadAttachment(ctx, d, *output)
+		result = map[string]any{"descriptor": d, "saved_path": *output}
 	case "workspaces":
 		rows, err := app.Workspaces(ctx)
 		e = err
@@ -337,7 +392,7 @@ func runContent(parent context.Context, args []string) error {
 		return e
 	}
 	if message != nil {
-		raw, err := toolclient.MarshalPublicResult(message)
+		raw, err := toolclient.MarshalToolResult(message)
 		if err != nil {
 			return errors.New("response encoding failed")
 		}

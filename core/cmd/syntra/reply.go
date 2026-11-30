@@ -15,6 +15,7 @@ import (
 
 type replyOptions struct {
 	Account, Workspace, ThreadID, MessageID, ContextMarkdown, ProfileDir string
+	Uploads                                                              []toolclient.AttachmentDescriptor
 }
 
 func reply(ctx context.Context, app *toolclient.App, opts replyOptions) error {
@@ -34,6 +35,11 @@ func reply(ctx context.Context, app *toolclient.App, opts replyOptions) error {
 		return e
 	}
 	content := &v1.AuthoredContent{FormatVersion: 3, ExpectedAuthorUserId: opts.Account, WorkspaceId: opts.Workspace, ExistingThreadId: &t.Id, Title: t.Title, OriginalDestinationIntent: "everyone in the thread", Destination: &v1.ContentDestination{Target: &v1.ContentDestination_ReplyAll{ReplyAll: true}}, ContextMarkdown: opts.ContextMarkdown}
+	if len(opts.Uploads) > 0 {
+		if err := toolclient.BindAttachments(content, opts.Uploads); err != nil {
+			return err
+		}
+	}
 	if opts.MessageID != "" {
 		content.ReplyToMessageId = &opts.MessageID
 	}

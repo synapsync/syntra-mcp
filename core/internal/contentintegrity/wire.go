@@ -29,8 +29,11 @@ func validRevision(s string) bool {
 	return e == nil && len(b) == 32 && base64.RawURLEncoding.EncodeToString(b) == s
 }
 
-// Scoped to the singular, non-map request graph frozen in content_service.proto.
-// Reject future collection fields until the adapter deliberately supports them.
+// Reject future collections until the adapter deliberately supports them.
+func descriptorList(f protoreflect.FieldDescriptor) bool {
+	return f.FullName() == "syntra.v1.AuthoredContent.attachments"
+}
+
 func noUnknown(m proto.Message) bool {
 	if m == nil || !m.ProtoReflect().IsValid() {
 		return false
@@ -41,12 +44,20 @@ func noUnknown(m proto.Message) bool {
 	}
 	ok := true
 	r.Range(func(f protoreflect.FieldDescriptor, v protoreflect.Value) bool {
-		// Only repeated strings (a recipient set) are a deliberately supported collection.
-		if f.IsMap() || (f.IsList() && f.Kind() != protoreflect.StringKind) {
+		// Only recipient sets and ordered authored attachment descriptors are supported collections.
+		if f.IsMap() || (f.IsList() && f.Kind() != protoreflect.StringKind && !descriptorList(f)) {
 			ok = false
 			return false
 		}
 		if f.IsList() {
+			if descriptorList(f) {
+				for i := 0; i < v.List().Len(); i++ {
+					if !noUnknown(v.List().Get(i).Message().Interface()) {
+						ok = false
+						return false
+					}
+				}
+			}
 			return true
 		}
 		if f.Kind() == protoreflect.MessageKind {
@@ -64,10 +75,10 @@ func FromProto(m *v1.AuthoredContent) (Content, error) {
 		return Content{}, ErrWire
 	}
 	c := Content{FormatVersion: m.FormatVersion, ExpectedAuthorUserID: m.ExpectedAuthorUserId, WorkspaceID: m.WorkspaceId, ProjectID: m.ProjectId, ExistingThreadID: m.ExistingThreadId, Title: m.Title, OriginalDestinationIntent: m.OriginalDestinationIntent, Summary: m.Summary, ContextMarkdown: m.ContextMarkdown, ReplyToMessageID: m.ReplyToMessageId}
-	if c.FormatVersion < 1 || c.FormatVersion > CurrentFormat {
+	if c.FormatVersion < 1 || c.FormatVersion > AttachmentFormat {
 		return Content{}, invalidField("content.formatVersion")
 	}
-	if c.FormatVersion == CurrentFormat {
+	if IsCurrentFormat(c.FormatVersion) {
 		if c.Summary != "" {
 			return Content{}, actionable.New(actionable.MessageHasNoTitle)
 		}
@@ -82,7 +93,7 @@ func FromProto(m *v1.AuthoredContent) (Content, error) {
 	}{
 		{"content.title", c.Title, 1024, false},
 		{"content.originalDestinationIntent", c.OriginalDestinationIntent, 1024, false},
-		{"content.summary", c.Summary, 8192, c.FormatVersion == CurrentFormat},
+		{"content.summary", c.Summary, 8192, IsCurrentFormat(c.FormatVersion)},
 		{"content.contextMarkdown", c.ContextMarkdown, 131072, true},
 	} {
 		if len(f.value) > f.max || (!f.empty && len(f.value) == 0) || !utf8.ValidString(f.value) || strings.ContainsRune(f.value, 0) {
@@ -147,6 +158,12 @@ func FromProto(m *v1.AuthoredContent) (Content, error) {
 		if strings.ContainsRune(text, 0) {
 			return Content{}, ErrWire
 		}
+	}
+	for _, a := range m.Attachments {
+		if a == nil || !validID(a.Id) {
+			return Content{}, invalidField("content.attachments.id")
+		}
+		c.Attachments = append(c.Attachments, Attachment{ID: a.Id, SHA256: a.Sha256, SizeBytes: a.SizeBytes, DetectedMIME: a.DetectedMime, Filename: a.Filename})
 	}
 	if _, e := Encode(c); e != nil {
 		return Content{}, ErrWire
@@ -255,7 +272,7 @@ func ValidateDraftReplacement(prior, next *v1.AuthoredContent) error {
 	return nil
 }
 
-// ValidateReplacement restricts Prepare updates to exact Markdown edits.
+// ValidateReplacement restricts reply Prepare updates to Markdown and attachments.
 // Changing routing, subject, intent or recipient is not an incidental prepared edit.
 func ValidateReplacement(prior, next *v1.AuthoredContent) error {
 	if _, e := FromProto(prior); e != nil {
@@ -276,8 +293,9 @@ func ValidateReplacement(prior, next *v1.AuthoredContent) error {
 // A legacy preparation can be replaced with the current format. Its original
 // digest is verified separately and its stored preimage remains untouched.
 func upgradeLegacyReplacement(copy, next *v1.AuthoredContent) {
-	if copy.FormatVersion < CurrentFormat && next.FormatVersion == CurrentFormat {
-		copy.FormatVersion = CurrentFormat
+	if IsCurrentFormat(next.FormatVersion) {
+		copy.FormatVersion = next.FormatVersion
+		copy.Attachments = next.Attachments
 		copy.Summary = ""
 	} else if next.FormatVersion < CurrentFormat {
 		copy.Summary = next.Summary
@@ -306,7 +324,7 @@ func ValidateLink(r *v1.LinkContentRequest, prior *v1.AuthoredContent, owner str
 		return ErrWire
 	}
 	copy := proto.Clone(prior).(*v1.AuthoredContent)
-	if prior.FormatVersion < CurrentFormat && r.LinkedContent.FormatVersion == CurrentFormat {
+	if !IsCurrentFormat(prior.FormatVersion) && IsCurrentFormat(r.LinkedContent.FormatVersion) {
 		return actionable.New(actionable.LegacyContentFormat)
 	}
 	copy.Destination = proto.Clone(r.LinkedContent.Destination).(*v1.ContentDestination)

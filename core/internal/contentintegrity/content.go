@@ -6,11 +6,54 @@ import (
 	"encoding/binary"
 	"errors"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
-// CurrentFormat is the only version accepted for new mutations.
-const CurrentFormat = 3
+const (
+	CurrentFormat         = 3 // Current attachment-free format.
+	AttachmentFormat      = 4
+	MaxAttachments        = 10 // Wire maximum for existing v4 snapshots.
+	MaxMessageAttachments = 4
+	MaxThreadTitle        = 60
+	MaxAttachmentSize     = 10 << 20
+)
+
+func ValidThreadTitle(title string) bool {
+	return utf8.ValidString(title) && strings.TrimSpace(title) != "" && utf8.RuneCountInString(title) <= MaxThreadTitle &&
+		strings.IndexFunc(title, func(r rune) bool { return unicode.IsControl(r) || r == '\u2028' || r == '\u2029' }) == -1
+}
+
+func IsCurrentFormat(version uint32) bool {
+	return version == CurrentFormat || version == AttachmentFormat
+}
+
+type Attachment struct {
+	ID           string `json:"id"`
+	SHA256       []byte `json:"sha256"`
+	SizeBytes    uint32 `json:"sizeBytes"`
+	DetectedMIME string `json:"detectedMime"`
+	Filename     string `json:"filename"`
+}
+
+func ValidFilename(name string) bool {
+	return utf8.ValidString(name) && utf8.RuneCountInString(name) <= 255 &&
+		strings.TrimSpace(name) != "" && !strings.ContainsAny(name, "/\\") &&
+		strings.IndexFunc(name, func(r rune) bool {
+			return unicode.IsControl(r) || r == 0x061c || r == 0x200e || r == 0x200f ||
+				r >= 0x202a && r <= 0x202e || r >= 0x2066 && r <= 0x2069
+		}) == -1
+}
+
+func validMIME(mime string) bool {
+	switch mime {
+	case "image/png", "image/jpeg", "image/webp", "application/pdf", "text/markdown",
+		"text/plain", "application/json", "text/csv", "application/yaml":
+		return true
+	default:
+		return false
+	}
+}
 
 // MaxRecipients is the structural ceiling of one message's recipient set (also enforced by the database).
 // The configured limit may only lower it.
@@ -29,20 +72,26 @@ type Destination struct {
 	ReplyAll bool `json:"replyAll,omitempty"`
 }
 type Content struct {
-	FormatVersion             uint32      `json:"formatVersion"`
-	ExpectedAuthorUserID      string      `json:"expectedAuthorUserId"`
-	WorkspaceID               string      `json:"workspaceId"`
-	ProjectID                 *string     `json:"projectId"`
-	ExistingThreadID          *string     `json:"existingThreadId,omitempty"`
-	Title                     string      `json:"title"`
-	OriginalDestinationIntent string      `json:"originalDestinationIntent"`
-	Destination               Destination `json:"destination"`
-	Summary                   string      `json:"summary"`
-	ContextMarkdown           string      `json:"contextMarkdown"`
-	ReplyToMessageID          *string     `json:"replyToMessageId,omitempty"`
+	Attachments               []Attachment `json:"attachments,omitempty"`
+	FormatVersion             uint32       `json:"formatVersion"`
+	ExpectedAuthorUserID      string       `json:"expectedAuthorUserId"`
+	WorkspaceID               string       `json:"workspaceId"`
+	ProjectID                 *string      `json:"projectId"`
+	ExistingThreadID          *string      `json:"existingThreadId,omitempty"`
+	Title                     string       `json:"title"`
+	OriginalDestinationIntent string       `json:"originalDestinationIntent"`
+	Destination               Destination  `json:"destination"`
+	Summary                   string       `json:"summary"`
+	ContextMarkdown           string       `json:"contextMarkdown"`
+	ReplyToMessageID          *string      `json:"replyToMessageId,omitempty"`
 }
 
 func Encode(c Content) ([]byte, error) {
+	count := len(c.Attachments)
+	if (c.FormatVersion == AttachmentFormat && (count == 0 || count > MaxAttachments)) ||
+		(c.FormatVersion != AttachmentFormat && count != 0) {
+		return nil, errors.New("invalid attachment count for content version")
+	}
 	switch c.FormatVersion {
 	case 1:
 		if c.ReplyToMessageID != nil {
@@ -52,7 +101,7 @@ func Encode(c Content) ([]byte, error) {
 		if c.ExistingThreadID == nil || c.ReplyToMessageID == nil {
 			return nil, errors.New("format v2 requires an anchored reply")
 		}
-	case CurrentFormat:
+	case CurrentFormat, AttachmentFormat:
 		if c.ReplyToMessageID != nil && c.ExistingThreadID == nil {
 			return nil, errors.New("a reply anchor requires an existing thread")
 		}
@@ -142,6 +191,22 @@ func Encode(c Content) ([]byte, error) {
 	field(c.ContextMarkdown, 131072, c.FormatVersion < CurrentFormat)
 	if c.FormatVersion >= 2 {
 		optional(c.ReplyToMessageID)
+	}
+	if c.FormatVersion == AttachmentFormat {
+		out = binary.BigEndian.AppendUint32(out, uint32(count))
+		seen := make(map[string]bool, count)
+		for _, a := range c.Attachments {
+			if seen[a.ID] || len(a.SHA256) != sha256.Size || a.SizeBytes == 0 || a.SizeBytes > MaxAttachmentSize ||
+				!validMIME(a.DetectedMIME) || !ValidFilename(a.Filename) {
+				return nil, errors.New("invalid attachment descriptor")
+			}
+			seen[a.ID] = true
+			field(a.ID, 128, false)
+			out = append(out, a.SHA256...)
+			out = binary.BigEndian.AppendUint32(out, a.SizeBytes)
+			field(a.DetectedMIME, 128, false)
+			field(a.Filename, 255*utf8.UTFMax, false)
+		}
 	}
 	if failure != nil {
 		return nil, failure

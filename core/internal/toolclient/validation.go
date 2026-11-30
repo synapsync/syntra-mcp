@@ -67,7 +67,7 @@ func clientContent(name string, c *v1.AuthoredContent, owner string) error {
 	if c.Summary != "" {
 		return actionable.New(actionable.MessageHasNoTitle)
 	}
-	if c.FormatVersion != ci.CurrentFormat {
+	if !ci.IsCurrentFormat(c.FormatVersion) {
 		return actionable.New(actionable.LegacyContentFormat)
 	}
 	if c.ReplyToMessageId != nil {
