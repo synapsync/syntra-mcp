@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check frozen protocol bytes against the reviewed standalone handoff."""
 
+import base64
 import hashlib
 import json
 import pathlib
@@ -13,9 +14,9 @@ import uuid
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 BASELINE_ID = "syntra-mcp-wire-v1"
 MANIFEST_REL = "reference/source-manifest.json"
-MANIFEST_SHA256 = "e9ae35b195055cb17d7f6c96365129c743541c8a1c050d1ad1ade8c793f58dd5"
+MANIFEST_SHA256 = "9d31e6bb1a81efe00c121971c50d610ae720f7e094b1bc7fa01193a4d8e94e5b"
 TRANSITIONS_REL = "reference/contract-transitions.json"
-TRANSITIONS_SHA256 = "8690563fafbb8d5e86d914462eeca18966d7c3f9a8047d11c2cc181d2e4a8f68"
+TRANSITIONS_SHA256 = "cd25a994c1a4a958f31341e29670d7e6f040d97416b7fecef60c68b7b18dba35"
 FINGERPRINT_REL = "reference/device-fingerprint-v1.json"
 FINGERPRINT_SHA256 = "d47c6d43307122886e60300607ffb5f4109199837c00a300143df6378f0b104e"
 CONTENT_VECTOR_REL = "core/fixtures/content-integrity-v1.json"
@@ -146,7 +147,7 @@ def apply_transitions(digests):
         for transition in transitions:
             for entry in transition["files"]:
                 relative, old, new = entry["path"], entry["fromSha256"], entry["toSha256"]
-                if relative not in digests and (old is not None or (relative not in ("core/fixtures/content-integrity-message-anchors.json", "core/fixtures/content-integrity-v3.json") and not relative.startswith(("reference/proto/", "core/gen/")))):
+                if relative not in digests and (old is not None or (relative not in ("core/fixtures/content-integrity-message-anchors.json", "core/fixtures/content-integrity-v3.json", "core/fixtures/content-integrity-v4.json") and not relative.startswith(("reference/proto/", "core/gen/")))):
                     raise ParityError(f"{TRANSITIONS_REL}: {relative} is not a valid new wire path")
                 if new is None:
                     if relative == CONTENT_VECTOR_REL or relative not in digests or digests[relative] != old:
@@ -194,13 +195,13 @@ def encode_content(content):
     version = content["formatVersion"]
     thread = content.get("existingThreadId")
     anchor = content.get("replyToMessageId")
-    if type(version) is not int or version not in (1, 2, 3):
+    if type(version) is not int or version not in (1, 2, 3, 4):
         raise ValueError("unsupported content version")
     if version == 1 and "replyToMessageId" in content:
         raise ValueError("format v1 cannot carry a reply anchor")
     if version == 2 and (thread is None or anchor is None):
         raise ValueError("format v2 requires an anchored reply")
-    if version == 3:
+    if version >= 3:
         if anchor is not None and thread is None:
             raise ValueError("a reply anchor requires an existing thread")
         if content.get("summary", "") != "":
@@ -241,6 +242,22 @@ def encode_content(content):
     else:
         raise ValueError("invalid destination")
 
+    attachment_bytes = bytearray()
+    if version == 4:
+        attachments = content["attachments"]
+        if not 1 <= len(attachments) <= 10:
+            raise ValueError("invalid attachment count")
+        attachment_bytes.extend(struct.pack(">I", len(attachments)))
+        for attachment in attachments:
+            digest = base64.b64decode(attachment["sha256"], validate=True)
+            if len(digest) != 32:
+                raise ValueError("invalid attachment digest")
+            attachment_bytes.extend(field(attachment["id"], 128))
+            attachment_bytes.extend(digest)
+            attachment_bytes.extend(struct.pack(">I", attachment["sizeBytes"]))
+            attachment_bytes.extend(field(attachment["detectedMime"], 128))
+            attachment_bytes.extend(field(attachment["filename"], 1020))
+
     return b"".join((
         b"syntra.authored-content\0", bytes([version]),
         field(content["expectedAuthorUserId"], 128), field(content["workspaceId"], 128),
@@ -250,6 +267,7 @@ def encode_content(content):
         field(content["summary"], 8192) if version < 3 else b"",
         field(content["contextMarkdown"], 131072, version < 3),
         optional(anchor) if version >= 2 else b"",
+        attachment_bytes if version == 4 else b"",
     ))
 
 
@@ -286,6 +304,8 @@ def check():
         check_content_vectors("core/fixtures/content-integrity-message-anchors.json")
     if "core/fixtures/content-integrity-v3.json" in digests:
         check_content_vectors("core/fixtures/content-integrity-v3.json")
+    if "core/fixtures/content-integrity-v4.json" in digests:
+        check_content_vectors("core/fixtures/content-integrity-v4.json")
     return proto_count, generated_count
 
 

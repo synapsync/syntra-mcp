@@ -548,6 +548,16 @@
           "toSha256": "a806b3dae0a808a8d88dfbbe9bade5837d157955917b8c7d8448ab2c375d9350"
         }
       ]
+    },
+    {
+      "sourceCommit": "54436a2e71a3662b0d5ecd8e919aa2cba44a9060",
+      "files": [
+        {
+          "path": "core/fixtures/content-integrity-v4.json",
+          "fromSha256": null,
+          "toSha256": "1df8531eb8dadfd1feb66d9139c4191066508972de1a373bd1065b5b208f1ecc"
+        }
+      ]
     }
   ]
 }
