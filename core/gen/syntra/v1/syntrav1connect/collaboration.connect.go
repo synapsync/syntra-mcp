@@ -95,6 +95,9 @@ const (
 	// ThreadServiceSetThreadProjectProcedure is the fully-qualified name of the ThreadService's
 	// SetThreadProject RPC.
 	ThreadServiceSetThreadProjectProcedure = "/syntra.v1.ThreadService/SetThreadProject"
+	// ThreadServiceDeleteSlackCaptureProcedure is the fully-qualified name of the ThreadService's
+	// DeleteSlackCapture RPC.
+	ThreadServiceDeleteSlackCaptureProcedure = "/syntra.v1.ThreadService/DeleteSlackCapture"
 	// MessageServiceListMessagesProcedure is the fully-qualified name of the MessageService's
 	// ListMessages RPC.
 	MessageServiceListMessagesProcedure = "/syntra.v1.MessageService/ListMessages"
@@ -440,6 +443,7 @@ type ThreadServiceClient interface {
 	AddThreadParticipant(context.Context, *connect.Request[v1.AddThreadParticipantRequest]) (*connect.Response[v1.AddThreadParticipantResponse], error)
 	ForkThread(context.Context, *connect.Request[v1.ForkThreadRequest]) (*connect.Response[v1.ForkThreadResponse], error)
 	SetThreadProject(context.Context, *connect.Request[v1.SetThreadProjectRequest]) (*connect.Response[v1.SetThreadProjectResponse], error)
+	DeleteSlackCapture(context.Context, *connect.Request[v1.DeleteSlackCaptureRequest]) (*connect.Response[v1.DeleteSlackCaptureResponse], error)
 }
 
 // NewThreadServiceClient constructs a client for the syntra.v1.ThreadService service. By default,
@@ -507,6 +511,12 @@ func NewThreadServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(threadServiceMethods.ByName("SetThreadProject")),
 			connect.WithClientOptions(opts...),
 		),
+		deleteSlackCapture: connect.NewClient[v1.DeleteSlackCaptureRequest, v1.DeleteSlackCaptureResponse](
+			httpClient,
+			baseURL+ThreadServiceDeleteSlackCaptureProcedure,
+			connect.WithSchema(threadServiceMethods.ByName("DeleteSlackCapture")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -521,6 +531,7 @@ type threadServiceClient struct {
 	addThreadParticipant *connect.Client[v1.AddThreadParticipantRequest, v1.AddThreadParticipantResponse]
 	forkThread           *connect.Client[v1.ForkThreadRequest, v1.ForkThreadResponse]
 	setThreadProject     *connect.Client[v1.SetThreadProjectRequest, v1.SetThreadProjectResponse]
+	deleteSlackCapture   *connect.Client[v1.DeleteSlackCaptureRequest, v1.DeleteSlackCaptureResponse]
 }
 
 // ListThreads calls syntra.v1.ThreadService.ListThreads.
@@ -568,6 +579,11 @@ func (c *threadServiceClient) SetThreadProject(ctx context.Context, req *connect
 	return c.setThreadProject.CallUnary(ctx, req)
 }
 
+// DeleteSlackCapture calls syntra.v1.ThreadService.DeleteSlackCapture.
+func (c *threadServiceClient) DeleteSlackCapture(ctx context.Context, req *connect.Request[v1.DeleteSlackCaptureRequest]) (*connect.Response[v1.DeleteSlackCaptureResponse], error) {
+	return c.deleteSlackCapture.CallUnary(ctx, req)
+}
+
 // ThreadServiceHandler is an implementation of the syntra.v1.ThreadService service.
 type ThreadServiceHandler interface {
 	ListThreads(context.Context, *connect.Request[v1.ListThreadsRequest]) (*connect.Response[v1.ListThreadsResponse], error)
@@ -579,6 +595,7 @@ type ThreadServiceHandler interface {
 	AddThreadParticipant(context.Context, *connect.Request[v1.AddThreadParticipantRequest]) (*connect.Response[v1.AddThreadParticipantResponse], error)
 	ForkThread(context.Context, *connect.Request[v1.ForkThreadRequest]) (*connect.Response[v1.ForkThreadResponse], error)
 	SetThreadProject(context.Context, *connect.Request[v1.SetThreadProjectRequest]) (*connect.Response[v1.SetThreadProjectResponse], error)
+	DeleteSlackCapture(context.Context, *connect.Request[v1.DeleteSlackCaptureRequest]) (*connect.Response[v1.DeleteSlackCaptureResponse], error)
 }
 
 // NewThreadServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -642,6 +659,12 @@ func NewThreadServiceHandler(svc ThreadServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(threadServiceMethods.ByName("SetThreadProject")),
 		connect.WithHandlerOptions(opts...),
 	)
+	threadServiceDeleteSlackCaptureHandler := connect.NewUnaryHandler(
+		ThreadServiceDeleteSlackCaptureProcedure,
+		svc.DeleteSlackCapture,
+		connect.WithSchema(threadServiceMethods.ByName("DeleteSlackCapture")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/syntra.v1.ThreadService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ThreadServiceListThreadsProcedure:
@@ -662,6 +685,8 @@ func NewThreadServiceHandler(svc ThreadServiceHandler, opts ...connect.HandlerOp
 			threadServiceForkThreadHandler.ServeHTTP(w, r)
 		case ThreadServiceSetThreadProjectProcedure:
 			threadServiceSetThreadProjectHandler.ServeHTTP(w, r)
+		case ThreadServiceDeleteSlackCaptureProcedure:
+			threadServiceDeleteSlackCaptureHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -705,6 +730,10 @@ func (UnimplementedThreadServiceHandler) ForkThread(context.Context, *connect.Re
 
 func (UnimplementedThreadServiceHandler) SetThreadProject(context.Context, *connect.Request[v1.SetThreadProjectRequest]) (*connect.Response[v1.SetThreadProjectResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.ThreadService.SetThreadProject is not implemented"))
+}
+
+func (UnimplementedThreadServiceHandler) DeleteSlackCapture(context.Context, *connect.Request[v1.DeleteSlackCaptureRequest]) (*connect.Response[v1.DeleteSlackCaptureResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.ThreadService.DeleteSlackCapture is not implemented"))
 }
 
 // MessageServiceClient is a client for the syntra.v1.MessageService service.

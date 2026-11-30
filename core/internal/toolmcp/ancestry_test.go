@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	v1 "syntra.local/mcp/gen/syntra/v1"
 	"syntra.local/mcp/internal/testsupport"
 )
 
@@ -48,6 +49,12 @@ func TestAncestryArgumentsAreExactAndReadOnly(t *testing.T) {
 
 func TestAncestryAndThreadAgeCLIAndMCPOutputs(t *testing.T) {
 	f := fixture(t)
+	const rootBody = "Literal <!channel>\n**Slack**"
+	f.api.mu.Lock()
+	f.api.externalSource = &v1.ExternalThreadSource{Provider: "slack", SenderName: "Syntra",
+		OriginalAuthorName: "Original Author", SourceUrl: "https://fixture.slack.com/archives/CCHAN/p456000001",
+		BodyPlain: rootBody, BodyExcerpt: "Literal <!channel>"}
+	f.api.mu.Unlock()
 	p := spawn(t, f)
 	p.init(t)
 	cli := func(args ...string) string {
@@ -65,7 +72,10 @@ func TestAncestryAndThreadAgeCLIAndMCPOutputs(t *testing.T) {
 	out := cli("ancestry", "--workspace", workspaceID, "--thread", forkReadID)
 	var fromCLI, fromMCP struct {
 		ThreadID string `json:"threadId"`
-		Threads  []struct{ ThreadID, Title, AnchorMessageID string }
+		Threads  []struct {
+			ThreadID, Title, AnchorMessageID string
+			ExternalSource                   map[string]string
+		}
 		Messages []struct {
 			OriginThreadID, OriginThreadTitle string
 			Message                           map[string]any
@@ -82,6 +92,21 @@ func TestAncestryAndThreadAgeCLIAndMCPOutputs(t *testing.T) {
 	}
 	if fromMCP.Threads[0].ThreadID != threadID || fromMCP.Threads[0].AnchorMessageID != messageID {
 		t.Fatalf("ancestor chain lost the anchor: %s", mcp)
+	}
+	source := fromMCP.Threads[0].ExternalSource
+	if source["bodyPlain"] != rootBody || source["senderName"] != "Syntra" || source["originalAuthorName"] != "Original Author" {
+		t.Fatalf("missing source projection: %+v", source)
+	}
+	detailArgs := map[string]any{"workspaceId": workspaceID, "threadId": threadID}
+	details := map[string][]byte{
+		"MCP": toolResult(t, p.call(t, "thread", detailArgs), false),
+		"CLI": []byte(cli("thread", "--workspace", workspaceID, "--thread", threadID)),
+	}
+	for name, raw := range details {
+		var detail struct{ ExternalSource map[string]string }
+		if err := json.Unmarshal(raw, &detail); err != nil || detail.ExternalSource["bodyPlain"] != rootBody {
+			t.Fatalf("%s thread detail lost capture: %s (%v)", name, raw, err)
+		}
 	}
 	for _, m := range fromMCP.Messages {
 		if m.OriginThreadID != threadID || m.OriginThreadTitle != "Visible title" || m.Message["threadId"] != threadID {
@@ -101,12 +126,15 @@ func TestAncestryAndThreadAgeCLIAndMCPOutputs(t *testing.T) {
 	list := toolResult(t, p.call(t, "threads", map[string]any{"workspaceId": workspaceID}), false)
 	cliJSON := cli("threads", "--workspace", workspaceID)
 	for name, raw := range map[string][]byte{"MCP": list, "CLI": []byte(cliJSON)} {
+		if bytes.Contains(raw, []byte(`"bodyPlain"`)) || !bytes.Contains(raw, []byte(`"originalAuthorName":"Original Author"`)) {
+			t.Fatalf("%s thread listing has the wrong source projection: %s", name, raw)
+		}
 		if bytes.Count(raw, []byte(`"lastMessagePublishedAt":"`+iso+`"`)) != 1 {
 			t.Fatalf("%s thread listing lost lastMessagePublishedAt: %s", name, raw)
 		}
 	}
 	text := cli("threads", "--workspace", workspaceID, "--format", "text")
-	if !strings.Contains(text, "3h ago") || !strings.Contains(text, threadID) || !strings.Contains(text, "-") {
+	if !strings.Contains(text, "Syntra · Slack · Original Author") || !strings.Contains(text, "3h ago") || !strings.Contains(text, threadID) || !strings.Contains(text, "-") {
 		t.Fatalf("text listing: %q", text)
 	}
 }

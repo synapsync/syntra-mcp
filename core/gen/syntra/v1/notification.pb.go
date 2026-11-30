@@ -35,6 +35,7 @@ const (
 	NotificationKind_NOTIFICATION_KIND_INTEGRATION_NEEDS_REVIEW NotificationKind = 8
 	NotificationKind_NOTIFICATION_KIND_INVITATION_ACCEPTED      NotificationKind = 9
 	NotificationKind_NOTIFICATION_KIND_ADDED_TO_THREAD          NotificationKind = 10
+	NotificationKind_NOTIFICATION_KIND_SLACK_CAPTURE_DELETED    NotificationKind = 11
 )
 
 // Enum value maps for NotificationKind.
@@ -50,6 +51,7 @@ var (
 		8:  "NOTIFICATION_KIND_INTEGRATION_NEEDS_REVIEW",
 		9:  "NOTIFICATION_KIND_INVITATION_ACCEPTED",
 		10: "NOTIFICATION_KIND_ADDED_TO_THREAD",
+		11: "NOTIFICATION_KIND_SLACK_CAPTURE_DELETED",
 	}
 	NotificationKind_value = map[string]int32{
 		"NOTIFICATION_KIND_UNSPECIFIED":              0,
@@ -62,6 +64,7 @@ var (
 		"NOTIFICATION_KIND_INTEGRATION_NEEDS_REVIEW": 8,
 		"NOTIFICATION_KIND_INVITATION_ACCEPTED":      9,
 		"NOTIFICATION_KIND_ADDED_TO_THREAD":          10,
+		"NOTIFICATION_KIND_SLACK_CAPTURE_DELETED":    11,
 	}
 )
 
@@ -724,7 +727,7 @@ const file_syntra_v1_notification_proto_rawDesc = "" +
 	"\x0eup_to_sequence\x18\x02 \x01(\x04R\fupToSequence\"j\n" +
 	" MarkAllNotificationsReadResponse\x12!\n" +
 	"\funread_count\x18\x01 \x01(\x04R\vunreadCount\x12#\n" +
-	"\rlast_sequence\x18\x02 \x01(\x04R\flastSequence*\xc4\x03\n" +
+	"\rlast_sequence\x18\x02 \x01(\x04R\flastSequence*\xf1\x03\n" +
 	"\x10NotificationKind\x12!\n" +
 	"\x1dNOTIFICATION_KIND_UNSPECIFIED\x10\x00\x12&\n" +
 	"\"NOTIFICATION_KIND_MESSAGE_RECEIVED\x10\x01\x12#\n" +
@@ -736,7 +739,8 @@ const file_syntra_v1_notification_proto_rawDesc = "" +
 	"*NOTIFICATION_KIND_INTEGRATION_NEEDS_REVIEW\x10\b\x12)\n" +
 	"%NOTIFICATION_KIND_INVITATION_ACCEPTED\x10\t\x12%\n" +
 	"!NOTIFICATION_KIND_ADDED_TO_THREAD\x10\n" +
-	"\"\x04\b\a\x10\a* NOTIFICATION_KIND_ACCESS_REVOKED2\xc5\x03\n" +
+	"\x12+\n" +
+	"'NOTIFICATION_KIND_SLACK_CAPTURE_DELETED\x10\v\"\x04\b\a\x10\a* NOTIFICATION_KIND_ACCESS_REVOKED2\xc5\x03\n" +
 	"\x13NotificationService\x12m\n" +
 	"\x16GetNotificationSummary\x12(.syntra.v1.GetNotificationSummaryRequest\x1a).syntra.v1.GetNotificationSummaryResponse\x12^\n" +
 	"\x11ListNotifications\x12#.syntra.v1.ListNotificationsRequest\x1a$.syntra.v1.ListNotificationsResponse\x12j\n" +

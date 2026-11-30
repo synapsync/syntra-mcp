@@ -88,6 +88,7 @@ type apiFixture struct {
 	forks         []*v1.ForkThreadRequest
 	// ancestryMessages > 0 makes the through-anchor read of threadID return that many messages of ancestryBody bytes.
 	ancestryMessages, ancestryBody int
+	externalSource                 *v1.ExternalThreadSource
 	attachments                    []*v1.AttachmentDescriptor
 }
 
@@ -186,6 +187,8 @@ func (f *apiFixture) GetThread(_ context.Context, r *connect.Request[v1.GetThrea
 	thread := &v1.Thread{Id: r.Msg.ThreadId, WorkspaceId: r.Msg.WorkspaceId, Title: "Visible title", State: state, Revision: revision(1)}
 	if thread.Id == forkReadID {
 		thread.ForkedFrom = forkOrigin()
+	} else if thread.Id == threadID {
+		thread.ExternalSource = f.externalSource
 	}
 	return connect.NewResponse(&v1.GetThreadResponse{Thread: thread}), nil
 }
@@ -199,9 +202,16 @@ func forkOrigin() *v1.ThreadForkOrigin {
 }
 
 func (f *apiFixture) ListThreads(_ context.Context, r *connect.Request[v1.ListThreadsRequest]) (*connect.Response[v1.ListThreadsResponse], error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var source *v1.ExternalThreadSource
+	if x := f.externalSource; x != nil {
+		source = &v1.ExternalThreadSource{Provider: x.Provider, SenderName: x.SenderName,
+			OriginalAuthorName: x.OriginalAuthorName, SourceUrl: x.SourceUrl, BodyExcerpt: x.BodyExcerpt}
+	}
 	return connect.NewResponse(&v1.ListThreadsResponse{Threads: []*v1.Thread{
 		{Id: forkReadID, WorkspaceId: r.Msg.WorkspaceId, ForkedFrom: forkOrigin()},
-		{Id: threadID, WorkspaceId: r.Msg.WorkspaceId, LastMessagePublishedAt: timestamppb.New(lastMessageAt)},
+		{Id: threadID, WorkspaceId: r.Msg.WorkspaceId, LastMessagePublishedAt: timestamppb.New(lastMessageAt), ExternalSource: source},
 	}}), nil
 }
 

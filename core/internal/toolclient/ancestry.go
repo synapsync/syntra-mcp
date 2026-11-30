@@ -6,6 +6,7 @@ import (
 	"errors"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
 	v1 "syntra.local/mcp/gen/syntra/v1"
@@ -26,9 +27,10 @@ var errAncestry = errors.New("fork ancestry unavailable or inconsistent; no part
 // AncestryThread names one thread of a fork's ancestry and the published message
 // where the next thread of the chain was forked from it.
 type AncestryThread struct {
-	ThreadID        string `json:"threadId"`
-	Title           string `json:"title"`
-	AnchorMessageID string `json:"anchorMessageId"`
+	ThreadID        string          `json:"threadId"`
+	Title           string          `json:"title"`
+	AnchorMessageID string          `json:"anchorMessageId"`
+	ExternalSource  json.RawMessage `json:"externalSource,omitempty"`
 }
 
 // AncestryMessage is one inherited published message in the existing wire
@@ -91,7 +93,18 @@ func (a *App) Ancestry(ctx context.Context, w, t string) (*Ancestry, error) {
 		if total > maxAncestryMessages || bytes > 8*maxResponseBytes {
 			return nil, errors.New("fork ancestry exceeds the safe size bound; no partial history is returned")
 		}
-		segments = append(segments, segment{ancestryThreadOf(source, origin), rows})
+		thread := ancestryThreadOf(source, origin)
+		if source.ExternalSource != nil {
+			thread.ExternalSource, e = protojson.Marshal(source.ExternalSource)
+			if e != nil {
+				return nil, errAncestry
+			}
+			bytes += len(thread.ExternalSource)
+			if bytes > 8*maxResponseBytes {
+				return nil, errAncestry
+			}
+		}
+		segments = append(segments, segment{thread, rows})
 		origin = source.GetForkedFrom()
 	}
 	out := &Ancestry{WorkspaceID: w, ThreadID: t, Threads: []AncestryThread{}, Messages: []AncestryMessage{}}
