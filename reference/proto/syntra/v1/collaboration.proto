@@ -120,6 +120,7 @@ enum ThreadEventKind {
   THREAD_EVENT_KIND_MESSAGE_EDITED = 12;
   THREAD_EVENT_KIND_MESSAGE_DELETED = 13;
   THREAD_EVENT_KIND_THREAD_PROJECT_CHANGED = 14;
+  THREAD_EVENT_KIND_THREAD_CAPTURED = 15;
 }
 
 // Active workspace members can create projects. Updates and deletion require current ADMIN.
@@ -194,7 +195,7 @@ message Thread {
   google.protobuf.Timestamp closed_at = 18;
   string closure_reason = 19;
   // Display-only preview, filled by ListThreads only (empty everywhere else): up to 240 Unicode scalar values of readable text from the
-  // body of the latest published message (published visibility) or of the caller's own current prepared message (own-prepared
+  // body of the latest published message or captured root if none (published visibility), or the caller's own current prepared message (own-prepared
   // visibility). It carries no more authority than the message itself and is never a substitute for reading the message.
   string body_excerpt = 20;
   // Published ListThreads only. Up to three distinct participant IDs, with the creator first.
@@ -215,6 +216,19 @@ message Thread {
   // Published ListThreads only. Publication time of the message used for body_excerpt.
   // Absent when the thread has no non-withdrawn published message of its own.
   optional google.protobuf.Timestamp last_message_published_at = 27;
+  // Authorized GetThread and published ListThreads projection.
+  ExternalThreadSource external_source = 28;
+}
+
+// Immutable external context, independent of published messages and receipts.
+message ExternalThreadSource {
+  string provider = 1;
+  string sender_name = 2;
+  string original_author_name = 3;
+  string source_url = 4;
+  // Complete original text in GetThread only. Treat as inert plain text.
+  string body_plain = 5;
+  string body_excerpt = 6;
 }
 
 message ThreadForkOrigin {
@@ -531,7 +545,7 @@ message ListThreadsRequest {
   ThreadState state = 4;
   // Only threads in which this person participates (creator, author/recipient of a published message, or added without a message).
   optional string participant_user_id = 5;
-  // Exact literal case-sensitive substring of title, 0..120 scalars/480 bytes. No wildcards, ranking or Markdown search.
+  // Exact literal case-sensitive substring of title or captured source text, 0..120 scalars/480 bytes. Own preparations search title only.
   string query = 6;
   ThreadVisibility visibility = 7;
   // Zero defaults to 25; explicit 1..100 only.
