@@ -114,6 +114,7 @@ func TestRejectInactiveDestinationVariant(t *testing.T) {
 func TestMessageAnchorVectors(t *testing.T) {
 	testPortableVectors(t, "../../fixtures/content-integrity-message-anchors.json")
 	testPortableVectors(t, "../../fixtures/content-integrity-v3.json")
+	testPortableVectors(t, "../../fixtures/content-integrity-v4.json")
 }
 
 func testPortableVectors(t *testing.T, path string) {

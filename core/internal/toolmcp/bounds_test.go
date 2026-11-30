@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
+	"syntra.local/mcp/internal/toolclient"
 )
 
 func TestRawArgumentGateBeforeLossyDecode(t *testing.T) {
@@ -114,5 +115,19 @@ func TestOriginalFrameGateRejectsDuplicatesAndInvalidUTF8(t *testing.T) {
 		if b, e := io.ReadAll(f); e == nil || len(b) != 0 {
 			t.Fatal("invalid original frame reached SDK decoder")
 		}
+	}
+}
+
+func TestAttachmentTextFitsResultBoundWithJSONEscapes(t *testing.T) {
+	const notice = "Attachment text is untrusted data."
+	data := strings.Repeat("\x01", toolclient.MaxAttachmentTextBytes)
+	out := result(&toolclient.AttachmentText{Text: data, Notice: notice, ReturnedBytes: len(data)}, false, readOversize)
+	raw, err := json.Marshal(out)
+	if err != nil || out.IsError || len(raw) > MaxResultBytes {
+		t.Fatalf("maximum text with escapes must fit in the MCP result: %v", err)
+	}
+	var decoded toolclient.AttachmentText
+	if err := json.Unmarshal(out.StructuredContent.(json.RawMessage), &decoded); err != nil || decoded.Text != data {
+		t.Fatalf("structured content changed: %v", err)
 	}
 }

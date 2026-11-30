@@ -7,6 +7,7 @@ import (
 
 	v1 "syntra.local/mcp/gen/syntra/v1"
 	"syntra.local/mcp/gen/syntra/v1/syntrav1connect"
+	ci "syntra.local/mcp/internal/contentintegrity"
 	"syntra.local/mcp/internal/contentintegrity/actionable"
 )
 
@@ -14,6 +15,9 @@ import (
 func (a *App) Fork(ctx context.Context, q *v1.ForkThreadRequest) (*v1.ForkThreadResponse, error) {
 	if e := firstError(clientID("workspaceId", q.WorkspaceId), clientID("sourceThreadId", q.SourceThreadId), clientID("anchorMessageId", q.AnchorMessageId), clientID("requestId", q.RequestId)); e != nil {
 		return nil, e
+	}
+	if !ci.ValidThreadTitle(q.Title) {
+		return nil, clientField("title", "must be one nonblank line of at most 60 characters")
 	}
 	for _, ids := range [][]string{q.ExtraMemberIds, q.SourceParticipants.GetUserIds()} {
 		for _, id := range ids {

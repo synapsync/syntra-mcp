@@ -42,6 +42,26 @@ func TestSelfDescribingTools(t *testing.T) {
 	}
 }
 
+func TestAttachmentToolReadOnlyHints(t *testing.T) {
+	for _, test := range []struct {
+		name     string
+		readOnly bool
+	}{
+		{name: "download_attachment", readOnly: false},
+		{name: "read_attachment_text", readOnly: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			annotations := toolDefinition(test.name).Annotations
+			if annotations == nil {
+				t.Fatal("missing tool annotations")
+			}
+			if annotations.ReadOnlyHint != test.readOnly {
+				t.Errorf("ReadOnlyHint = %t, want %t", annotations.ReadOnlyHint, test.readOnly)
+			}
+		})
+	}
+}
+
 func TestMCPNestedDiagnosticMatchesCLI(t *testing.T) {
 	const request = `{"requestId":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","content":{"summary":null}}`
 	var q v1.PrepareContentRequest

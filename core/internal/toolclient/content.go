@@ -58,9 +58,9 @@ func (s *VerifiedSnapshot) Output() (*SnapshotOutput, error) {
 	var raw []byte
 	var e error
 	if s.Snapshot != nil {
-		raw, e = MarshalPublicResult(s.Snapshot)
+		raw, e = marshalAttachmentRead(s.Snapshot)
 	} else {
-		raw, e = protojson.Marshal(s.Record)
+		raw, e = marshalAttachmentRead(s.Record)
 	}
 	if e != nil {
 		return nil, e
@@ -172,6 +172,12 @@ func (a *App) prepare(ctx context.Context, in *v1.PrepareContentRequest, baseID 
 		return nil, fmt.Errorf("%w: requestId must be a fresh canonical lowercase UUID at the top level", ci.ErrWire)
 	}
 	r := proto.Clone(in).(*v1.PrepareContentRequest)
+	if len(r.GetContent().GetAttachments()) > ci.MaxMessageAttachments {
+		return nil, clientField("attachments", "at most 4 files per message")
+	}
+	if r.GetContent() != nil && r.Update == nil && r.Content.ExistingThreadId == nil && !ci.ValidThreadTitle(r.Content.Title) {
+		return nil, clientField("content.title", "must be one nonblank line of at most 60 characters")
+	}
 	if e := clientContent("content", r.Content, a.profile.AccountID); e != nil {
 		return nil, e
 	}
@@ -275,13 +281,16 @@ func (a *App) validateReplacement(r *v1.PrepareContentRequest, base *v1.Authored
 	if err != nil {
 		return ci.ErrIntegrity
 	}
-	if base.Content.FormatVersion < ci.CurrentFormat && r.Content.FormatVersion == ci.CurrentFormat {
+	if base.Content.FormatVersion < ci.CurrentFormat && ci.IsCurrentFormat(r.Content.FormatVersion) {
 		// The signed preparation's historical thread token can predate other
 		// replies. The service checks the caller's current token transactionally.
 		expected.ExpectedThreadRevision = r.Update.ExpectedThreadRevision
 	}
 	if !proto.Equal(expected, r.Update) {
 		return ci.ErrIntegrity
+	}
+	if base.Content.ExistingThreadId == nil && base.Content.Title != r.Content.Title && !ci.ValidThreadTitle(r.Content.Title) {
+		return clientField("content.title", "must be one nonblank line of at most 60 characters")
 	}
 	if err = ci.ValidatePrepareUpdate(r, base.Content, a.profile.AccountID); err != nil {
 		return preparedValidationError(err)
@@ -341,7 +350,7 @@ func (a *App) Publish(ctx context.Context, in *v1.PublishContentRequest, baseID 
 	if e != nil || !proto.Equal(x, r.Current) || ci.ValidatePublishBinding(r, s.Content, a.profile.AccountID) != nil {
 		return nil, ci.ErrIntegrity
 	}
-	if s.Content.FormatVersion != ci.CurrentFormat {
+	if !ci.IsCurrentFormat(s.Content.FormatVersion) {
 		return nil, actionable.New(actionable.LegacyContentFormat)
 	}
 	if !ci.LinkedDestination(s.Content.Destination) {

@@ -32,7 +32,16 @@ func snapshotShape(s *v1.AuthoredContentSnapshot) error {
 		return ci.ErrIntegrity
 	}
 	h, e := digest(s.Content)
-	if e != nil || !bytes.Equal(h, r.ContentDigest) || r.OwnerUserId != s.Content.ExpectedAuthorUserId || !validUUID(r.RequestId) || !validUUID(r.ThreadId) || r.RecordedAt == nil || r.RecordedAt.CheckValid() != nil || r.IntegrityOrigin != v1.ContentIntegrityOrigin_CONTENT_INTEGRITY_ORIGIN_CLIENT_EXPECTED {
+	if e != nil || !bytes.Equal(h, r.ContentDigest) || r.OwnerUserId != s.Content.ExpectedAuthorUserId || !validUUID(r.RequestId) || !validUUID(r.ThreadId) || r.RecordedAt == nil || r.RecordedAt.CheckValid() != nil {
+		return ci.ErrIntegrity
+	}
+	switch r.IntegrityOrigin {
+	case v1.ContentIntegrityOrigin_CONTENT_INTEGRITY_ORIGIN_CLIENT_EXPECTED:
+	case v1.ContentIntegrityOrigin_CONTENT_INTEGRITY_ORIGIN_SERVER_RESEALED:
+		if s.GetPreparedMessage() == nil || r.ConnectionId != nil || r.ClientReported != nil {
+			return ci.ErrIntegrity
+		}
+	default:
 		return ci.ErrIntegrity
 	}
 	if r.ConnectionId != nil && !validUUID(*r.ConnectionId) {

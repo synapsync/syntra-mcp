@@ -262,7 +262,7 @@ func TestSnapshotSelector(t *testing.T) {
 	}
 }
 
-func TestV3ReplacementOfLegacyPrepared(t *testing.T) {
+func TestCurrentReplacementOfLegacyPrepared(t *testing.T) {
 	owner := "11111111-1111-4111-8111-111111111111"
 	thread := "33333333-3333-4333-8333-333333333333"
 	anchor := "44444444-4444-4444-8444-444444444444"
@@ -285,6 +285,14 @@ func TestV3ReplacementOfLegacyPrepared(t *testing.T) {
 		if err := ValidateDraftReplacement(prior, next); err != nil {
 			t.Fatalf("v%d pending replacement: %v", version, err)
 		}
+		next.FormatVersion, next.Attachments = AttachmentFormat, []*v1.AttachmentDescriptor{testDescriptor()}
+		if err := ValidateReplacement(prior, next); err != nil {
+			t.Fatalf("v%d -> v4 reply replacement: %v", version, err)
+		}
+		if err := ValidateDraftReplacement(prior, next); err != nil {
+			t.Fatalf("v%d -> v4 draft replacement: %v", version, err)
+		}
+		next.FormatVersion, next.Attachments = CurrentFormat, nil
 		if prior.Summary == "" || prior.FormatVersion != version || prior.ContextMarkdown != "" {
 			t.Fatal("replacement rewrote its legacy preimage")
 		}

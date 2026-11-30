@@ -5,6 +5,7 @@ package toolmcp
 import (
 	"encoding/json"
 	"errors"
+	ci "syntra.local/mcp/internal/contentintegrity"
 	"syntra.local/mcp/internal/toolclient"
 )
 
@@ -51,4 +52,36 @@ func text(m map[string]json.RawMessage, k string, required bool) (string, error)
 		return "", errArguments
 	}
 	return s, nil
+}
+
+func attachmentReadArgs(m map[string]json.RawMessage) (toolclient.AttachmentDescriptor, error) {
+	var d toolclient.AttachmentDescriptor
+	for key, dest := range map[string]*string{"attachment_id": &d.ID, "sha256": &d.SHA256, "detected_mime": &d.DetectedMIME, "filename": &d.Filename} {
+		value, err := text(m, key, true)
+		if err != nil {
+			return d, err
+		}
+		*dest = value
+	}
+	if json.Unmarshal(m["size_bytes"], &d.SizeBytes) != nil {
+		return d, errArguments
+	}
+	_, err := d.Proto()
+	return d, err
+}
+
+func attachmentUploads(raw json.RawMessage) ([]toolclient.AttachmentDescriptor, error) {
+	var entries []json.RawMessage
+	if json.Unmarshal(raw, &entries) != nil || len(entries) < 1 || len(entries) > ci.MaxMessageAttachments {
+		return nil, errArguments
+	}
+	descriptors := make([]toolclient.AttachmentDescriptor, 0, len(entries))
+	for _, entry := range entries {
+		d, err := toolclient.DecodeUploadDescriptor(entry)
+		if err != nil {
+			return nil, err
+		}
+		descriptors = append(descriptors, d)
+	}
+	return descriptors, nil
 }

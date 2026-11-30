@@ -1,0 +1,193 @@
+package toolclient
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"google.golang.org/protobuf/proto"
+	v1 "syntra.local/mcp/gen/syntra/v1"
+	ci "syntra.local/mcp/internal/contentintegrity"
+)
+
+func TestAttachmentFilesAndVerifiedTransfer(t *testing.T) {
+	data := bytes.Repeat([]byte("a€"), 1<<19)
+	sum := sha256.Sum256(data)
+	id := uid(28)
+	now := time.Now().UTC()
+	d := AttachmentDescriptor{ID: id, WorkspaceID: workspaceID, Filename: "café %.md", DetectedMIME: "text/markdown",
+		SizeBytes: uint32(len(data)), SHA256: hex.EncodeToString(sum[:]), State: "staged", ExpiresAt: &now}
+	var uploads, gets, deletes atomic.Int32
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ") {
+			t.Error("missing bearer")
+		}
+		switch r.Method + " " + r.URL.Path {
+		case "POST /attachments/upload":
+			uploads.Add(1)
+			filename, err := url.PathUnescape(r.Header.Get("X-Syntra-Filename"))
+			body, readErr := io.ReadAll(r.Body)
+			if err != nil || readErr != nil || filename != d.Filename || string(body) != "local bytes" ||
+				r.Header.Get("Content-Type") != "application/octet-stream" || r.Header.Get("X-Syntra-Workspace-Id") != workspaceID ||
+				r.Header.Get("X-Syntra-Request-Id") != uid(29) {
+				t.Error("upload contract mismatch")
+			}
+			w.WriteHeader(http.StatusCreated)
+			json.NewEncoder(w).Encode(d)
+		case "GET /attachments/" + id + "/download":
+			gets.Add(1)
+			w.Header().Set("Content-Type", d.DetectedMIME)
+			w.Write(data)
+		case "DELETE /attachments/" + id:
+			deletes.Add(1)
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
+		}
+	})
+	app, _, _, _ := setupContent(t, handler)
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, d.Filename)
+	if err := os.WriteFile(path, []byte("local bytes"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := app.UploadAttachment(t.Context(), workspaceID, uid(29), path)
+	if err != nil || got.SHA256 != d.SHA256 || got.SizeBytes != d.SizeBytes {
+		t.Fatalf("expected stored descriptor: %+v %v", got, err)
+	}
+	p, err := got.Proto()
+	if err != nil || !bytes.Equal(p.GetSha256(), sum[:]) {
+		t.Fatalf("raw digest: %v", err)
+	}
+
+	big := filepath.Join(dir, "big.txt")
+	if err := os.WriteFile(big, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Truncate(big, ci.MaxAttachmentSize+1); err != nil {
+		t.Fatal(err)
+	}
+	directory := filepath.Join(dir, "folder.md")
+	if err := os.Mkdir(directory, 0700); err != nil {
+		t.Fatal(err)
+	}
+	bad := []string{"", big, directory, filepath.Join(dir, "script.exe")}
+	link := filepath.Join(dir, "link.md")
+	linkDir := filepath.Join(dir, "link-dir")
+	if err := os.Symlink(path, link); err == nil {
+		bad = append(bad, link)
+	} else if runtime.GOOS != "windows" {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(dir, linkDir); err == nil {
+		bad = append(bad, filepath.Join(linkDir, d.Filename))
+	} else if runtime.GOOS != "windows" {
+		t.Fatal(err)
+	}
+	for _, candidate := range bad {
+		if _, err := app.UploadAttachment(t.Context(), workspaceID, uid(29), candidate); !errors.Is(err, ErrAttachment) {
+			t.Errorf("expected rejection of %q: %v", candidate, err)
+		}
+	}
+	if uploads.Load() != 1 {
+		t.Fatal("unsafe upload reached attachment endpoint")
+	}
+
+	dest := filepath.Join(dir, "saved.md")
+	if err := app.DownloadAttachment(t.Context(), got, dest); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := os.ReadFile(dest)
+	if err != nil || !bytes.Equal(saved, data) {
+		t.Fatal("saved data mismatch", err)
+	}
+	if info, err := os.Stat(dest); err != nil || runtime.GOOS != "windows" && info.Mode().Perm() != 0600 {
+		t.Fatal("output permissions", err)
+	}
+	for _, target := range []string{dest, directory, link, dir + "/../outside.md", filepath.Join(linkDir, "escape.md")} {
+		if err := app.DownloadAttachment(t.Context(), got, target); !errors.Is(err, ErrAttachment) {
+			t.Errorf("download must reject %q: %v", target, err)
+		}
+	}
+	if gets.Load() != 1 {
+		t.Fatal("unsafe destination reached attachment endpoint")
+	}
+
+	for _, bad := range []AttachmentDescriptor{
+		{ID: id, SizeBytes: got.SizeBytes, SHA256: strings.Repeat("0", 64)},
+		{ID: id, SizeBytes: got.SizeBytes - 1, SHA256: got.SHA256},
+		{ID: id, SizeBytes: got.SizeBytes + 1, SHA256: got.SHA256},
+	} {
+		target := filepath.Join(dir, "partial.md")
+		if err := app.DownloadAttachment(t.Context(), bad, target); !errors.Is(err, ErrAttachmentIntegrity) {
+			t.Fatalf("bad download accepted: %v", err)
+		}
+		if _, err := os.Stat(target); !os.IsNotExist(err) {
+			t.Fatalf("partial output retained: %v", err)
+		}
+	}
+	out, err := app.ReadTextAttachment(t.Context(), got, 3)
+	if err != nil || out.Text != "a" || !out.Truncated || out.ReturnedBytes != 1 || out.TotalBytes != got.SizeBytes {
+		t.Fatalf("UTF-8 truncation: %+v %v", out, err)
+	}
+	out, err = app.ReadTextAttachment(t.Context(), got, 0)
+	if err != nil || !out.Truncated || out.ReturnedBytes != DefaultAttachmentTextBytes ||
+		out.Text != string(data[:DefaultAttachmentTextBytes]) {
+		t.Fatalf("default text cap or UTF-8 boundary: %v", err)
+	}
+	if _, err := app.ReadTextAttachment(t.Context(), got, MaxAttachmentTextBytes+1); !errors.Is(err, ErrAttachment) {
+		t.Fatalf("text cap not enforced: %v", err)
+	}
+	if err := app.DeleteStagedAttachment(t.Context(), id); err != nil || deletes.Load() != 1 {
+		t.Fatalf("staged deletion: %v", err)
+	}
+}
+
+func TestAttachmentBindingAndRetainedRetry(t *testing.T) {
+	app, f, _, _ := setupContent(t)
+	q := request()
+	first := AttachmentDescriptor{ID: uid(12), WorkspaceID: workspaceID, Filename: "image.png", DetectedMIME: "image/png", SizeBytes: 42, SHA256: strings.Repeat("ab", 32)}
+	second := AttachmentDescriptor{ID: uid(13), WorkspaceID: workspaceID, Filename: "notes.md", DetectedMIME: "text/markdown", SizeBytes: 7, SHA256: strings.Repeat("bc", 32)}
+	if err := BindAttachments(q.Content, []AttachmentDescriptor{second, first}); err != nil {
+		t.Fatal(err)
+	}
+	s, err := app.Prepare(t.Context(), q, "")
+	if err != nil || s.GetContent().GetFormatVersion() != ci.AttachmentFormat || !proto.Equal(s.GetContent(), q.Content) {
+		t.Fatalf("v4 prepare: %v", err)
+	}
+	attachment := s.Content.Attachments[0]
+	if attachment.Id != second.ID || !bytes.Equal(attachment.Sha256, bytes.Repeat([]byte{0xbc}, 32)) {
+		t.Fatalf("ordered stored hash mismatch: %v", attachment)
+	}
+	f.mu.Lock()
+	captured := f.attempts[q.RequestId].(*v1.PrepareContentRequest)
+	f.mu.Unlock()
+	if !bytes.Equal(captured.ExpectedContentDigest, s.Receipt.ContentDigest) {
+		t.Fatal("digest not sent")
+	}
+	reversed := proto.Clone(q.Content).(*v1.AuthoredContent)
+	reversed.Attachments[0], reversed.Attachments[1] = reversed.Attachments[1], reversed.Attachments[0]
+	if hash, err := digest(reversed); err != nil || bytes.Equal(hash, s.Receipt.ContentDigest) {
+		t.Fatalf("order not bound: %v", err)
+	}
+	retried, err := app.Retry(t.Context(), q.RequestId)
+	if err != nil || !proto.Equal(retried, s) {
+		t.Fatalf("exact v4 retry: %v", err)
+	}
+}

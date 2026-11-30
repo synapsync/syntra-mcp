@@ -62,7 +62,7 @@ func TestForkToolIsAWriteWithTitleLimit(t *testing.T) {
 	}
 	schema := tool.InputSchema.(map[string]any)
 	title := schema["properties"].(map[string]any)["title"].(map[string]any)
-	if title["maxLength"] != 240 {
+	if title["maxLength"] != 60 {
 		t.Fatalf("wrong fork title limit: %v", title)
 	}
 }
