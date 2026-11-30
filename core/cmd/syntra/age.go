@@ -44,7 +44,11 @@ func writeThreadsText(w io.Writer, threads []*v1.Thread, now time.Time) error {
 			age = relativeAge(now, ts.AsTime())
 		}
 		state := strings.ToLower(strings.TrimPrefix(t.GetState().String(), "THREAD_STATE_"))
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", age, state, t.GetId(), plainLine(t.GetTitle()))
+		title := plainLine(t.GetTitle())
+		if source := t.GetExternalSource(); source.GetProvider() == "slack" {
+			title += " [Syntra · Slack · " + plainLine(source.GetOriginalAuthorName()) + "]"
+		}
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", age, state, t.GetId(), title)
 	}
 	return tw.Flush()
 }

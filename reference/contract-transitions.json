@@ -558,6 +558,36 @@
           "toSha256": "1df8531eb8dadfd1feb66d9139c4191066508972de1a373bd1065b5b208f1ecc"
         }
       ]
+    },
+    {
+      "sourceCommit": "40019e9d4531b792f703ff67064f6ca70c67fece",
+      "files": [
+        {
+          "path": "core/gen/syntra/v1/collaboration.pb.go",
+          "fromSha256": "e698defb376fdca7286dbb033cf64f51b374154dd32ec8f097f24aa0652e7332",
+          "toSha256": "6492752ff5d9d5f5a8077457c1dc402db615e3dd26b712f4e8b96b2df31c4f25"
+        },
+        {
+          "path": "core/gen/syntra/v1/notification.pb.go",
+          "fromSha256": "f6af33eb0623ce9d56dede8d594901cd1ec2d986c72ae90f0d508ef4ed22de7c",
+          "toSha256": "2fe20e4a5895150d638726ee557677837a967ec98b056d1179b7ed74101df8f9"
+        },
+        {
+          "path": "core/gen/syntra/v1/syntrav1connect/collaboration.connect.go",
+          "fromSha256": "8624ede1b5db91dfbfe6a2d8da3791f08c3ebe77f656d3d34e4a98caafedad4f",
+          "toSha256": "13990fc42dc4058478070a110d31943ba98503f41c217c73007e79532e984aca"
+        },
+        {
+          "path": "reference/proto/syntra/v1/collaboration.proto",
+          "fromSha256": "a806b3dae0a808a8d88dfbbe9bade5837d157955917b8c7d8448ab2c375d9350",
+          "toSha256": "556296fd712dfa9cc270425377a9a7ee13365bd2a8d3266cd264cfb06e512305"
+        },
+        {
+          "path": "reference/proto/syntra/v1/notification.proto",
+          "fromSha256": "1538b4ef34c4c78510fa12041cf45d6f67b3b4f56e1a93139e351cb357d7f0d5",
+          "toSha256": "323ba55a5130db88c433d32e5ed772a5c11bb2804a5873b231c1e5740c288bf7"
+        }
+      ]
     }
   ]
 }
