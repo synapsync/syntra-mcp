@@ -203,7 +203,7 @@ func run(parent context.Context, args []string) error {
 		if e != nil {
 			return e
 		}
-		fmt.Fprintf(os.Stdout, "Connected account %s; connection %s; expires %s.\n", profile.AccountID, profile.ConnectionID, profile.ExpiresAt)
+		printLoginSuccess(os.Stdout, profile)
 		return nil
 	}
 	if command == "forget" {
@@ -258,6 +258,12 @@ func run(parent context.Context, args []string) error {
 
 // printProfileStatus writes the profile diagnosis to out: stdout for a retained
 // profile, stderr when there is none (a failing command keeps stdout empty).
+func printLoginSuccess(out io.Writer, profile *toolclient.Profile) {
+	fmt.Fprintf(out, "Connected account %s; connection %s; expires %s.\n", profile.AccountID, profile.ConnectionID, profile.ExpiresAt)
+	fmt.Fprintln(out, "To connect your agent, run syntra setup --agent codex (or claude-code or opencode), then restart the agent host.")
+	fmt.Fprintln(out, "Run syntra setup --help for options. If you built the native binary, setup is available in @synapsync/syntra-mcp.")
+}
+
 func printProfileStatus(ctx context.Context, out io.Writer, dir string, p *toolclient.Profile) {
 	status := toolclient.DescribeProfile(ctx, dir, p)
 	fmt.Fprintln(out, status.ProfileLine())
@@ -357,7 +363,7 @@ func runBrowserLoginCommand(ctx context.Context, profileDir, apiOrigin, browserO
 		if _, clientErr = client.Identity(ctx, previous); clientErr != nil {
 			return toolclient.ConnectionError(profileDir, previous, clientErr)
 		}
-		fmt.Fprintf(os.Stdout, "Connected account %s; connection %s; expires %s.\n", previous.AccountID, previous.ConnectionID, previous.ExpiresAt)
+		printLoginSuccess(os.Stdout, previous)
 		return nil
 	}
 
@@ -456,7 +462,7 @@ func runBrowserLoginCommand(ctx context.Context, profileDir, apiOrigin, browserO
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(os.Stdout, "Connected account %s; connection %s; expires %s.\n", profile.AccountID, profile.ConnectionID, profile.ExpiresAt)
+	printLoginSuccess(os.Stdout, profile)
 	return nil
 }
 

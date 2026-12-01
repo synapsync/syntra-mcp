@@ -14,7 +14,7 @@ func TestPreparedReplyGuidanceRetainsBothIdentifiers(t *testing.T) {
 	const message = "prepared-message-id"
 	const request = "retained-request-id"
 	var output bytes.Buffer
-	if e := writePreparedReply(&output, message, request, []byte(`{}`), "profile's directory"); e != nil {
+	if e := writePreparedReply(&output, message, request, []byte(`{}`), "profile's directory", "reviewed"); e != nil {
 		t.Fatal(e)
 	}
 	for _, part := range []string{"Prepared message " + message, "retained request " + request, "every other participant of the thread", "syntra publish"} {
@@ -25,7 +25,7 @@ func TestPreparedReplyGuidanceRetainsBothIdentifiers(t *testing.T) {
 	if strings.Contains(output.String(), "prepared prepared") {
 		t.Fatal("duplicated vocabulary")
 	}
-	e := writePreparedReply(failedReplyWriter{}, message, request, nil, "private")
+	e := writePreparedReply(failedReplyWriter{}, message, request, nil, "private", "reviewed")
 	if e == nil || !strings.Contains(e.Error(), message) || !strings.Contains(e.Error(), request) || !strings.Contains(e.Error(), "prepared message") {
 		t.Fatal("output failure lost recovery identities", e)
 	}

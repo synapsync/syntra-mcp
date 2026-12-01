@@ -16,6 +16,7 @@ import (
 type replyOptions struct {
 	Account, Workspace, ThreadID, MessageID, ContextMarkdown, ProfileDir string
 	Uploads                                                              []toolclient.AttachmentDescriptor
+	Approval                                                             string
 }
 
 func reply(ctx context.Context, app *toolclient.App, opts replyOptions) error {
@@ -58,12 +59,12 @@ func reply(ctx context.Context, app *toolclient.App, opts replyOptions) error {
 	if e != nil {
 		return fmt.Errorf("prepared message %s retained; requestId %s for recovery: cannot encode publish command", snap.GetPreparedMessage().PreparedMessageId, id)
 	}
-	return writePreparedReply(os.Stdout, snap.GetPreparedMessage().PreparedMessageId, id, raw, opts.ProfileDir)
+	return writePreparedReply(os.Stdout, snap.GetPreparedMessage().PreparedMessageId, id, raw, opts.ProfileDir, opts.Approval)
 }
 
-func writePreparedReply(writer io.Writer, messageID, requestID string, raw []byte, profileDir string) error {
+func writePreparedReply(writer io.Writer, messageID, requestID string, raw []byte, profileDir, approval string) error {
 	quote := func(s string) string { return "'" + strings.ReplaceAll(s, "'", "'\\''") + "'" }
-	if _, e := fmt.Fprintf(writer, "Prepared message %s; retained request %s.\nThis reply is addressed to every other participant of the thread (reply to all).\nPublish explicitly with:\nprintf '%%s' %s | syntra publish --file - --base %s --profile-dir %s\n", messageID, requestID, quote(string(raw)), quote(requestID), quote(profileDir)); e != nil {
+	if _, e := fmt.Fprintf(writer, "Prepared message %s; retained request %s.\nThis reply is addressed to every other participant of the thread (reply to all).\nPublish explicitly with:\nprintf '%%s' %s | syntra publish --file - --base %s --profile-dir %s --approval %s\n", messageID, requestID, quote(string(raw)), quote(requestID), quote(profileDir), quote(approval)); e != nil {
 		return fmt.Errorf("prepared message %s retained; requestId %s for recovery: output failed", messageID, requestID)
 	}
 	return nil

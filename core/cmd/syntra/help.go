@@ -28,16 +28,16 @@ var helpEntries = map[string]helpEntry{
 	"thread":              {"Read one thread, its state and its opaque revision. Closed threads accept no replies.", "(--workspace UUID --thread UUID | --link URL)", "syntra thread --workspace WORKSPACE_UUID --thread THREAD_UUID", "Thread JSON, including state and revision. Open and closed threads include link in JSON with an HTTPS browser-login profile."},
 	"messages":            {"Read thread messages.", "(--workspace UUID --thread UUID | --link URL) [--view published|own-prepared]", "syntra messages --workspace WORKSPACE_UUID --thread THREAD_UUID", "Message JSON. Published messages include link with an HTTPS browser-login profile."},
 	"ancestry":            {"Read the complete read-only history a fork inherits, oldest to newest, through each anchor. Same messages the web shows above a fork; the fork's own messages come from messages. Never marks anything read or reviewed.", "(--workspace UUID --thread UUID | --link URL)", "syntra ancestry --workspace WORKSPACE_UUID --thread FORK_THREAD_UUID", "JSON with threads (the ancestor chain, oldest first, each with the anchor message) and messages (each with originThreadId, originThreadTitle and the published message JSON). Empty for a thread that is not a fork."},
-	"reply":               {"Prepare a reply to every other participant of a published, nonclosed thread (reply to all). Optionally quote a published message in that thread.", "(--workspace UUID --thread UUID [--message UUID] | --link URL) --context-file PATH|- [--attachment-json JSON]...", "syntra reply --workspace WORKSPACE_UUID --thread THREAD_UUID --context-file context.md", "Prepared ID and an exact command for explicit publication."},
-	"prepare":             {"Prepare private content without publishing. New thread titles must be one nonblank line of at most 60 characters.", "--file PATH|- [--base REQUEST_UUID] [--attachment-json JSON]... | --template new|reply --workspace UUID [--project UUID] [--thread UUID [--message UUID]]", "syntra prepare --template reply --workspace WORKSPACE_UUID --thread THREAD_UUID", "Template JSON for --template (reply requires a published, nonclosed thread); private prepared message snapshot JSON for --file."},
-	"link":                {"Link a private prepared message to a member without publishing.", "--file PATH|- --base REQUEST_UUID", "syntra link --file link.json --base REQUEST_UUID", "Private prepared snapshot JSON."},
-	"publish":             {"Publish an exact retained private prepared message.", "--file PATH|- --base REQUEST_UUID", "syntra publish --file publish.json --base REQUEST_UUID", "Published snapshot JSON."},
+	"reply":               {"Prepare a reply to every other participant of a published, nonclosed thread (reply to all). Optionally quote a published message in that thread.", "--approval reviewed|skip-review (--workspace UUID --thread UUID [--message UUID] | --link URL) --context-file PATH|- [--attachment-json JSON]...", "syntra reply --approval reviewed --workspace WORKSPACE_UUID --thread THREAD_UUID --context-file context.md", "Prepared ID and an exact command for explicit publication."},
+	"prepare":             {"Prepare private content without publishing. New thread titles must be one nonblank line of at most 60 characters.", "--approval reviewed|skip-review --file PATH|- [--base REQUEST_UUID] [--attachment-json JSON]... | --template new|reply --workspace UUID [--project UUID] [--thread UUID [--message UUID]]", "syntra prepare --template reply --workspace WORKSPACE_UUID --thread THREAD_UUID", "Template JSON for --template (reply requires a published, nonclosed thread); private prepared message snapshot JSON for --file."},
+	"link":                {"Link a private prepared message to a member without publishing.", "--approval reviewed|skip-review --file PATH|- --base REQUEST_UUID", "syntra link --approval reviewed --file link.json --base REQUEST_UUID", "Private prepared snapshot JSON."},
+	"publish":             {"Publish an exact retained private prepared message.", "--approval reviewed|skip-review --file PATH|- --base REQUEST_UUID", "syntra publish --approval reviewed --file publish.json --base REQUEST_UUID", "Published snapshot JSON."},
 	"discard":             {"Delete your own unsent prepared message (the initial one also removes its pending thread). Never publishes.", "--file PATH|-", "syntra discard --file discard.json", "Discard result JSON (preparedMessageId, threadDiscarded). Resend the same requestId to retry."},
 	"snapshot":            {"Read and verify a content snapshot.", "--file PATH|- [--base REQUEST_UUID]", "syntra snapshot --file snapshot.json", "Snapshot JSON and verification level."},
-	"retry":               {"Retry an exact retained request.", "--request UUID", "syntra retry --request REQUEST_UUID", "Original result JSON."},
+	"retry":               {"Retry an exact retained request.", "--approval reviewed|skip-review --request UUID", "syntra retry --approval reviewed --request REQUEST_UUID", "Original result JSON."},
 	"fork":                {"Create an open thread from a published message. Needs publish capability. Seeds active source participants by default, up to 11 total including you.", "(--workspace UUID --thread UUID --message UUID | --link MESSAGE_URL) --title TITLE --request-id UUID [--member UUID]... [--source-member UUID | --no-source-members]", "syntra fork --workspace WORKSPACE_UUID --thread THREAD_UUID --message MESSAGE_UUID --title Follow-up --request-id REQUEST_UUID", "New thread JSON with its origin. Title must be a single line of at most 60 characters. Repeat --member for extras or --source-member for an explicit source selection. Resend the same arguments and request ID to retry."},
 	"add-participant":     {"Add an active member as a full participant of a published thread (open or closed) without sending a message. Needs the publish capability and acts for you; never marks anything read or reviewed.", "(--workspace UUID --thread UUID | --link URL) --member UUID --request-id UUID", "syntra add-participant --workspace WORKSPACE_UUID --thread THREAD_UUID --member MEMBER_UUID --request-id REQUEST_UUID", "Thread JSON with participants and added (false when the person already took part). Resend the same --request-id to retry an unconfirmed result."},
-	"upload-attachment":   {"Stage an explicitly selected regular file (1 byte to 10 MiB). Requires prepare capability.", "--workspace UUID --file PATH --request-id UUID", "syntra upload-attachment --workspace WORKSPACE_UUID --file report.pdf --request-id REQUEST_UUID", "Stored descriptor JSON. Repeat the same UUID, filename and bytes after an uncertain result."},
+	"upload-attachment":   {"Stage an explicitly selected regular file (1 byte to 10 MiB). Requires prepare capability.", "--approval reviewed|skip-review --workspace UUID --file PATH --request-id UUID", "syntra upload-attachment --approval reviewed --workspace WORKSPACE_UUID --file report.pdf --request-id REQUEST_UUID", "Stored descriptor JSON. Repeat the same UUID, filename and bytes after an uncertain result."},
 	"delete-attachment":   {"Delete your own staged upload. Requires prepare capability.", "--attachment UUID", "syntra delete-attachment --attachment ATTACHMENT_UUID", "Deletion confirmation."},
 	"download-attachment": {"Verify the stored size and SHA-256 and save to a new explicit file. Requires read capability.", "--attachment UUID --sha256 HEX --size BYTES --output PATH", "syntra download-attachment --attachment ATTACHMENT_UUID --sha256 STORED_HASH --size STORED_BYTES --output report.pdf", "Verified descriptor and saved path. Copy the hash and size from trusted Syntra attachment metadata."},
 }
@@ -56,13 +56,16 @@ func printHelp(name string) {
 		for _, n := range helpOrder {
 			fmt.Fprintf(os.Stdout, "  %-12s %s\n", n, helpEntries[n].purpose)
 		}
-		fmt.Fprintln(os.Stdout, "\nTypical workflow: login/status -> workspaces/projects/threads -> thread -> resolve -> prepare -> publish\nRun syntra help <command> for flags and examples.\nExit codes: 0 success; 1 error.\nOTP and credentials are never accepted as arguments.")
+		fmt.Fprintln(os.Stdout, "\nTypical workflow: login -> setup (npm client) -> resolve -> review draft -> prepare -> publish\nRun syntra help <command> for flags and examples.\nExit codes: 0 success; 1 error.\nOTP and credentials are never accepted as arguments.")
 		return
 	}
 	e := helpEntries[name]
 	fmt.Fprintf(os.Stdout, "%s\n\n%s\n\nRequired flags are shown without brackets; bracketed flags are optional.\nCommon options: --profile-dir PATH, --api URL, --timeout DURATION (mcp uses --call-timeout).\n\nExample: %s\nPrints: %s\n", usage(name), e.purpose, e.example, e.output)
 	if name == "prepare" || name == "reply" {
 		fmt.Fprintln(os.Stdout, "Repeat --attachment-json with the exact JSON from upload-attachment for each file, in order (up to four).")
+	}
+	if toolclient.OutboundApproval(name) {
+		fmt.Fprintln(os.Stdout, toolclient.OutboundApprovalInstructions)
 	}
 	if name == "login" {
 		fmt.Fprintln(os.Stdout, `
@@ -76,6 +79,7 @@ Supply permission flags to request only the listed optional permissions.
 OTP login without permission flags grants read only.
   --prepare    Create threads and prepare or link private prepared messages.
   --publish    Publish explicitly. Requires --prepare.
+After login, run syntra setup --agent codex, claude-code, or opencode using the npm client.
 Use --reauthorize to request new permissions for the installed connection.
 Include any optional permissions you want to keep and approve in the browser.`)
 	}

@@ -52,6 +52,10 @@ func TestBadInputBeforeProfile(t *testing.T) {
 		t.Fatal(err)
 	}
 	out, err = exec.Command(binary, "prepare", "--profile-dir", profile, "--file", valid).CombinedOutput()
+	if err == nil || !strings.Contains(string(out), "outbound approval") || strings.Contains(string(out), "No Syntra connection") {
+		t.Fatalf("unapproved draft reached profile access: %v %s", err, out)
+	}
+	out, err = exec.Command(binary, "prepare", "--approval", "reviewed", "--profile-dir", profile, "--file", valid).CombinedOutput()
 	if err == nil || !strings.Contains(string(out), "No Syntra connection. Run: syntra login --profile-dir") || strings.Contains(string(out), "syntra identity") {
 		t.Fatalf("identity was checked before loading profile: %v %s", err, out)
 	}

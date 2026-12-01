@@ -38,6 +38,7 @@ func runContent(parent context.Context, args []string) error {
 	template := f.String("template", "", "new or reply template")
 	contextFile := f.String("context-file", "", "Markdown file or - for stdin")
 	file := f.String("file", "", "strict bounded request JSON file, or - for stdin")
+	approval := f.String("approval", "", "outbound authorization: reviewed or skip-review")
 	base := f.String("base", "", "retained request ID anchoring exact CAS/preimage")
 	request := f.String("request", "", "retained request UUID for retry")
 	workspace := f.String("workspace", "", "workspace ID or resolve name")
@@ -142,6 +143,10 @@ func runContent(parent context.Context, args []string) error {
 	case "thread", "messages", "ancestry", "add-participant", "fork", "reply":
 		allowed["link"] = true
 	}
+	requiresApproval := toolclient.OutboundApproval(args[0]) && *template == ""
+	if requiresApproval {
+		allowed["approval"] = true
+	}
 	invalid := ""
 	linkSet, idsSet := false, false
 	messageSet := false
@@ -241,7 +246,7 @@ func runContent(parent context.Context, args []string) error {
 		if err != nil {
 			return err
 		}
-		replyOpts = replyOptions{Workspace: *workspace, ThreadID: *thread, MessageID: *messageID, ContextMarkdown: string(data), Uploads: uploads}
+		replyOpts = replyOptions{Workspace: *workspace, ThreadID: *thread, MessageID: *messageID, ContextMarkdown: string(data), Uploads: uploads, Approval: *approval}
 		return toolclient.ValidateReplyInput(*workspace, *thread, replyOpts.ContextMarkdown)
 	}
 	if args[0] == "reply" {
@@ -252,6 +257,11 @@ func runContent(parent context.Context, args []string) error {
 			if err := loadReply(); err != nil {
 				return err
 			}
+		}
+	}
+	if requiresApproval {
+		if err := toolclient.ValidateOutboundApproval(*approval); err != nil {
+			return err
 		}
 	}
 	if *dir == "" {

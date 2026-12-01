@@ -1,0 +1,27 @@
+package toolclient
+
+import "errors"
+
+// OutboundApproval applies to operations that can transmit local content,
+// publish it, change its destination or retry an earlier transmission.
+func OutboundApproval(command string) bool {
+	switch command {
+	case "prepare", "reply", "link", "publish", "retry", "upload-attachment", "upload_attachment":
+		return true
+	default:
+		return false
+	}
+}
+
+const OutboundApprovalInstructions = "Show the user the full draft, destination and attachment list in the current conversation before any preparation, upload or publish call. Wait for explicit approval of that exact material. Use reviewed only after that approval, or skip-review only if the user explicitly asks to send without reviewing. Ask again after any change. For retry, retain the same approved request and content."
+
+// ValidateOutboundApproval checks the caller's explicit attestation. The local
+// client cannot independently authenticate a human instruction in a host chat.
+func ValidateOutboundApproval(value string) error {
+	switch value {
+	case "reviewed", "skip-review":
+		return nil
+	default:
+		return errors.New("outbound approval requires reviewed or skip-review. " + OutboundApprovalInstructions)
+	}
+}

@@ -157,7 +157,7 @@ func TestAnchoredReplyRejectionsCLIAndMCP(t *testing.T) {
 			if got := string(toolResult(t, p.call(t, "prepare", rpcArgs(t, r, "")), true)); got != want {
 				t.Fatalf("MCP prepare = %q, want %q", got, want)
 			}
-			cmd := exec.Command(f.binary, "reply", "--profile-dir", f.dir, "--workspace", workspaceID, "--thread", threadID,
+			cmd := exec.Command(f.binary, "reply", "--approval", "reviewed", "--profile-dir", f.dir, "--workspace", workspaceID, "--thread", threadID,
 				"--message", messageID, "--context-file", "-")
 			cmd.Env = testsupport.FixtureCLIEnv()
 			cmd.Stdin = strings.NewReader("Reply context")

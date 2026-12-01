@@ -702,6 +702,10 @@ func rpcArgs(t *testing.T, r proto.Message, base string) map[string]any {
 		t.Fatal(e)
 	}
 	out := map[string]any{"request": json.RawMessage(raw)}
+	switch r.(type) {
+	case *v1.PrepareContentRequest, *v1.LinkContentRequest, *v1.PublishContentRequest:
+		out["approval"] = "reviewed"
+	}
 	if base != "" {
 		out["base"] = base
 	}
@@ -709,6 +713,38 @@ func rpcArgs(t *testing.T, r proto.Message, base string) map[string]any {
 }
 func expect(s *v1.AuthoredContentSnapshot) *v1.PreparedContentExpectation {
 	return &v1.PreparedContentExpectation{ThreadId: s.Receipt.ThreadId, PreparedMessageId: s.GetPreparedMessage().PreparedMessageId, ExpectedThreadRevision: s.ThreadRevision, ExpectedPreparedMessageRevision: s.GetPreparedMessage().Revision, ExpectedContentDigest: s.Receipt.ContentDigest}
+}
+
+func TestOutboundApprovalPrecedesProfileAndRemoteMutation(t *testing.T) {
+	f := fixture(t)
+	p := spawn(t, f)
+	p.init(t)
+	request := newRequest()
+	args := rpcArgs(t, request, "")
+	delete(args, "approval")
+	refusal := toolResult(t, p.call(t, "prepare", args), true)
+	if !bytes.Contains(refusal, []byte("approval")) {
+		t.Fatalf("MCP returned unexpected refusal: %s", refusal)
+	}
+	raw, err := protojson.Marshal(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(f.binary, "prepare", "--profile-dir", f.dir, "--file", "-")
+	cmd.Env = testsupport.FixtureCLIEnv()
+	cmd.Stdin = bytes.NewReader(raw)
+	output, err := cmd.CombinedOutput()
+	if err == nil || !bytes.Contains(output, []byte("outbound approval")) {
+		t.Fatalf("CLI returned unexpected result: %v %s", err, output)
+	}
+	f.api.mu.Lock()
+	mutations := f.api.mutations
+	f.api.mu.Unlock()
+	if mutations != 0 {
+		t.Fatalf("unapproved draft reached Syntra: %d mutations", mutations)
+	}
+	args["approval"] = "skip-review"
+	toolResult(t, p.call(t, "prepare", args), false)
 }
 
 func TestMCPConnectionDiagnosticCLIParity(t *testing.T) {
@@ -735,7 +771,7 @@ func TestMCPConnectionDiagnosticCLIParity(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		assertParity("prepare", rpcArgs(t, r, ""), []string{"prepare", "--file", "-"}, data, want)
+		assertParity("prepare", rpcArgs(t, r, ""), []string{"prepare", "--approval", "reviewed", "--file", "-"}, data, want)
 	}
 	identity := toolResult(t, p.call(t, "identity", map[string]any{}), false)
 	var status struct {
@@ -798,7 +834,7 @@ func TestMCPActionableErrorCLIParity(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		cmd := exec.Command(f.binary, "prepare", "--profile-dir", f.dir, "--file", "-")
+		cmd := exec.Command(f.binary, "prepare", "--approval", "reviewed", "--profile-dir", f.dir, "--file", "-")
 		cmd.Env = testsupport.FixtureCLIEnv()
 		cmd.Stdin = bytes.NewReader(body)
 		out, err := cmd.CombinedOutput()
@@ -841,11 +877,11 @@ func TestMCPActionableErrorCLIParity(t *testing.T) {
 			t.Fatalf("MCP output differs: %q, wanted %q", got, want)
 		}
 		checkCLI(r, want)
-		retry := string(toolResult(t, p.call(t, "retry", map[string]any{"requestId": r.RequestId}), true))
+		retry := string(toolResult(t, p.call(t, "retry", map[string]any{"requestId": r.RequestId, "approval": "reviewed"}), true))
 		if retry != remote.Error() {
 			t.Fatalf("MCP retry error differs: %q", retry)
 		}
-		cmd := exec.Command(f.binary, "retry", "--profile-dir", f.dir, "--request", r.RequestId)
+		cmd := exec.Command(f.binary, "retry", "--approval", "reviewed", "--profile-dir", f.dir, "--request", r.RequestId)
 		cmd.Env = testsupport.FixtureCLIEnv()
 		out, err := cmd.CombinedOutput()
 		if err == nil || string(out) != retry+"\n" {
@@ -1022,7 +1058,7 @@ func TestMCPActualProcessCLIParity(t *testing.T) {
 	}
 	f.api.mu.Unlock()
 	// A distinct CLI process shares the exact profile, connection and retained request.
-	cmd := exec.Command(f.binary, "retry", "--profile-dir", f.dir, "--request", q.RequestId)
+	cmd := exec.Command(f.binary, "retry", "--approval", "reviewed", "--profile-dir", f.dir, "--request", q.RequestId)
 	cmd.Env = testsupport.FixtureCLIEnv()
 	cliRaw, e := cmd.CombinedOutput()
 	if e != nil {
@@ -1051,7 +1087,7 @@ func TestMCPActualProcessCLIParity(t *testing.T) {
 	if !bytes.Contains(raw, []byte("retained-client-expectation")) {
 		t.Fatal("retained snapshot verification absent")
 	}
-	raw = toolResult(t, p.call(t, "retry", map[string]any{"requestId": q.RequestId}), false)
+	raw = toolResult(t, p.call(t, "retry", map[string]any{"requestId": q.RequestId, "approval": "reviewed"}), false)
 	var original v1.AuthoredContentSnapshot
 	protojson.Unmarshal(raw, &original)
 	if original.Receipt.ClientReported.GetModel() != "first-model" {
@@ -1082,7 +1118,7 @@ func TestMCPActualProcessCLIParity(t *testing.T) {
 	f.api.p.Config.Capabilities = []v1.ToolCapability{1, 2}
 	before := f.api.mutations
 	f.api.mu.Unlock()
-	raw = toolResult(t, p.call(t, "retry", map[string]any{"requestId": pub.RequestId}), true)
+	raw = toolResult(t, p.call(t, "retry", map[string]any{"requestId": pub.RequestId, "approval": "reviewed"}), true)
 	if !bytes.Contains(raw, []byte("Missing capability PUBLISH")) || !bytes.Contains(raw, []byte("syntra login --reauthorize --prepare --publish")) {
 		t.Fatalf("missing recovery guidance for read-only connection: %s", raw)
 	}
@@ -1148,7 +1184,7 @@ func TestBrowserCLIRecoveryThenMCPProcess(t *testing.T) {
 		t.Fatalf("CLI restart did not replay the retained Begin: %v", result.err)
 	}
 	second := awaitCommand(t, secondCommand, secondResult, 20*time.Second)
-	if second.err != nil || !bytes.Contains(second.output, []byte("Connected account")) {
+	if second.err != nil || !bytes.Contains(second.output, []byte("Connected account")) || !bytes.Contains(second.output, []byte("syntra setup --agent codex")) {
 		t.Fatalf("approved exact retry did not activate: %v %s", second.err, safeBrowserOutput(second.output, pending))
 	}
 	if bytes.Contains(second.output, []byte(pending.ToolSecret)) || bytes.Contains(second.output, []byte(pending.PollProof)) {
@@ -1211,7 +1247,7 @@ func TestBrowserCLIRecoveryThenMCPProcess(t *testing.T) {
 		t.Fatal("browser grant did not create an exact private prepare")
 	}
 
-	cli := exec.Command(f.binary, "retry", "--profile-dir", f.dir, "--request", request.RequestId)
+	cli := exec.Command(f.binary, "retry", "--approval", "reviewed", "--profile-dir", f.dir, "--request", request.RequestId)
 	cli.Env = testsupport.FixtureCLIEnv()
 	cliOutput, err := cli.CombinedOutput()
 	var retried v1.AuthoredContentSnapshot

@@ -91,7 +91,7 @@ func TestAttachmentStdioAndCLI(t *testing.T) {
 	}
 	upload := func(path string, wantError bool) json.RawMessage {
 		t.Helper()
-		return toolResult(t, p.call(t, "upload_attachment", map[string]any{"path": path, "workspace_id": workspaceID, "request_id": id()}), wantError)
+		return toolResult(t, p.call(t, "upload_attachment", map[string]any{"approval": "reviewed", "path": path, "workspace_id": workspaceID, "request_id": id()}), wantError)
 	}
 	notePath := filepath.Join(dir, notes.Filename)
 	imagePath := filepath.Join(dir, image.Filename)
@@ -101,7 +101,7 @@ func TestAttachmentStdioAndCLI(t *testing.T) {
 		}
 	}
 	noteUpload := upload(notePath, false)
-	imageUpload := json.RawMessage(runCLI("upload-attachment", "--workspace", workspaceID, "--request-id", id(), "--file", imagePath))
+	imageUpload := json.RawMessage(runCLI("upload-attachment", "--approval", "reviewed", "--workspace", workspaceID, "--request-id", id(), "--file", imagePath))
 	n, nErr := toolclient.DecodeUploadDescriptor(noteUpload)
 	i, iErr := toolclient.DecodeUploadDescriptor(imageUpload)
 	if nErr != nil || iErr != nil || n.SHA256 != notes.SHA256 || i.SHA256 != image.SHA256 || i.SizeBytes != image.SizeBytes {
@@ -220,8 +220,8 @@ func TestAttachmentStdioAndCLI(t *testing.T) {
 	if err := os.WriteFile(cliRequestPath, requestRaw, 0600); err != nil {
 		t.Fatal(err)
 	}
-	checkBinding(runCLI("prepare", "--file", cliRequestPath, "--attachment-json", string(noteUpload), "--attachment-json", string(imageUpload)), notes, image)
-	if raw := runCLI("reply", "--workspace", workspaceID, "--thread", threadID, "--context-file", notePath, "--attachment-json", string(noteUpload)); !bytes.Contains(raw, []byte("Prepared message")) {
+	checkBinding(runCLI("prepare", "--approval", "reviewed", "--file", cliRequestPath, "--attachment-json", string(noteUpload), "--attachment-json", string(imageUpload)), notes, image)
+	if raw := runCLI("reply", "--approval", "reviewed", "--workspace", workspaceID, "--thread", threadID, "--context-file", notePath, "--attachment-json", string(noteUpload)); !bytes.Contains(raw, []byte("Prepared message")) {
 		t.Fatalf("CLI reply did not prepare: %s", raw)
 	}
 

@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -561,12 +562,18 @@ func TestStrictContentInput(t *testing.T) {
 }
 func cliCall(t *testing.T, binary string, args ...string) ([]byte, error) {
 	t.Helper()
+	if OutboundApproval(args[0]) && !slices.Contains(args, "--template") {
+		args = append([]string{args[0], "--approval", "reviewed"}, args[1:]...)
+	}
 	cmd := exec.Command(binary, args...)
 	cmd.Env = testsupport.FixtureCLIEnv()
 	return cmd.CombinedOutput()
 }
 func cliReadJSON(t *testing.T, binary string, args ...string) (stdout, stderr []byte, err error) {
 	t.Helper()
+	if OutboundApproval(args[0]) && !slices.Contains(args, "--template") {
+		args = append([]string{args[0], "--approval", "reviewed"}, args[1:]...)
+	}
 	cmd := exec.Command(binary, args...)
 	cmd.Env = testsupport.FixtureCLIEnv()
 	var out, diagnostics bytes.Buffer
@@ -592,7 +599,7 @@ func TestCompiledCLIProcessCrashRetryAndLocking(t *testing.T) {
 	f.mu.Lock()
 	f.hold = true
 	f.mu.Unlock()
-	cmd := exec.Command(binary, "prepare", "--profile-dir", dir, "--file", input)
+	cmd := exec.Command(binary, "prepare", "--approval", "reviewed", "--profile-dir", dir, "--file", input)
 	cmd.Env = testsupport.FixtureCLIEnv()
 	var output bytes.Buffer
 	cmd.Stdout = &output

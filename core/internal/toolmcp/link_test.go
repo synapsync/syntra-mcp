@@ -182,6 +182,9 @@ func TestLinkInputSchema(t *testing.T) {
 				ids = map[string]any{"request": map[string]any{"content": map[string]any{"workspaceId": workspaceID, "existingThreadId": threadID}}}
 				linked = map[string]any{"link": messageLink, "request": map[string]any{"content": map[string]any{}}}
 				mixed = map[string]any{"link": messageLink, "request": map[string]any{"content": map[string]any{"replyToMessageId": messageID}}}
+				for _, args := range []map[string]any{ids, linked, mixed} {
+					args["approval"] = "reviewed"
+				}
 			}
 			var schema jsonschema.Schema
 			raw, _ := json.Marshal(toolDefinition(name).InputSchema)
@@ -359,7 +362,7 @@ func TestLinkProcessParityAndCatalog(t *testing.T) {
 	replyArgs := rpcArgs(t, reply, "")
 	replyArgs["link"] = messageLink
 	toolResult(t, p.call(t, "reply", replyArgs), false)
-	replyCLI := exec.Command(f.binary, "reply", "--profile-dir", f.dir, "--link", messageLink, "--context-file", "-")
+	replyCLI := exec.Command(f.binary, "reply", "--approval", "reviewed", "--profile-dir", f.dir, "--link", messageLink, "--context-file", "-")
 	replyCLI.Env = testsupport.FixtureCLIEnv()
 	replyCLI.Stdin = strings.NewReader("Fixture reply")
 	if _, err := replyCLI.CombinedOutput(); err != nil {
