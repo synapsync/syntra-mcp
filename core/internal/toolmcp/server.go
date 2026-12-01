@@ -400,13 +400,27 @@ func decodeArgs(name string, raw json.RawMessage) (arguments, error) {
 		}
 	}
 	routeKeys := linkRouteKeys(name)
+	var missingRoute error
+	if len(routeKeys) > 0 {
+		missingRoute = errMissingLinkRoute
+		if name == "fork" {
+			missingRoute = errMissingForkRoute
+		}
+		if len(raw) == 0 {
+			raw = []byte(`{}`)
+		}
+	}
+
+	// Validate the argument object before diagnosing missing values so malformed
+	// objects and unknown keys still get the generic error.
+	var requiredAfterRoute []string
+	if missingRoute != nil {
+		optional = append(optional, routeKeys...)
+		optional = append(optional, required...)
+		requiredAfterRoute, required = required, nil
+	}
 	if routeKeys != nil {
 		optional = append(optional, "link")
-		if _, hasLink := supplied["link"]; hasLink {
-			optional = append(optional, routeKeys...)
-		} else {
-			required = append(required, routeKeys...)
-		}
 	}
 	m, e := object(raw, required, optional)
 	if e != nil {
@@ -415,11 +429,25 @@ func decodeArgs(name string, raw json.RawMessage) (arguments, error) {
 	if _, hasLink := m["link"]; hasLink {
 		a.link, e = text(m, "link", true)
 		if e != nil {
+			if missingRoute != nil {
+				return a, missingRoute
+			}
 			return a, e
 		}
-		if hasExplicitLinkRoute(name, m) {
-			return a, errMixedLinkRoute
+	} else {
+		for _, key := range routeKeys {
+			if _, e := text(m, key, true); e != nil {
+				return a, missingRoute
+			}
 		}
+	}
+	for _, key := range requiredAfterRoute {
+		if _, exists := m[key]; !exists {
+			return a, errArguments
+		}
+	}
+	if a.link != "" && hasExplicitLinkRoute(name, m) {
+		return a, errMixedLinkRoute
 	}
 	switch name {
 	case "upload_attachment":

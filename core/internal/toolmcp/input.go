@@ -88,6 +88,8 @@ func attachmentUploads(raw json.RawMessage) ([]toolclient.AttachmentDescriptor, 
 	return descriptors, nil
 }
 
+var errMissingLinkRoute = errors.New("provide link, or workspaceId and threadId (never both)")
+var errMissingForkRoute = errors.New("provide a message link, or workspaceId, sourceThreadId and anchorMessageId (never both)")
 var errMixedLinkRoute = errors.New("link is mutually exclusive with explicit workspace, thread and message IDs")
 var errForkLink = errors.New("fork requires a Syntra message link")
 

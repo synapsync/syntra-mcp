@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -31,17 +33,129 @@ func (f *apiFixture) AddThreadParticipant(_ context.Context, r *connect.Request[
 	}), nil
 }
 
+func forbiddenTopLevelKeyword(schema map[string]any) string {
+	for _, keyword := range []string{"oneOf", "allOf", "anyOf", "not", "enum", "$ref"} {
+		if _, exists := schema[keyword]; exists {
+			return keyword
+		}
+	}
+	return ""
+}
+
+func checkLinkToolSchema(t *testing.T, name string, schema map[string]any) {
+	t.Helper()
+	if keyword := forbiddenTopLevelKeyword(schema); keyword != "" {
+		t.Errorf("%s has top-level %s", name, keyword)
+	}
+	if schema["additionalProperties"] != false {
+		t.Errorf("%s does not reject unknown top-level properties", name)
+	}
+}
+
 func TestLinkToolSchemasHaveNoTopLevelCombinators(t *testing.T) {
 	for _, name := range toolNames {
-		schema := toolDefinition(name).InputSchema.(map[string]any)
-		for _, keyword := range []string{"oneOf", "allOf", "anyOf"} {
-			if _, exists := schema[keyword]; exists {
-				t.Errorf("%s has top-level %s", name, keyword)
+		checkLinkToolSchema(t, name, toolDefinition(name).InputSchema.(map[string]any))
+	}
+	for keyword, raw := range map[string]string{
+		"oneOf": `{"oneOf":[{"type":"object"}]}`,
+		"allOf": `{"allOf":[{"type":"object"}]}`,
+		"anyOf": `{"anyOf":[{"type":"object"}]}`,
+		"not":   `{"not":{"type":"string"}}`,
+		"enum":  `{"enum":[{}]}`,
+		"$ref":  `{"$ref":"#/$defs/route"}`,
+	} {
+		var schema map[string]any
+		if err := json.Unmarshal([]byte(raw), &schema); err != nil {
+			t.Fatal(err)
+		}
+		if got := forbiddenTopLevelKeyword(schema); got != keyword {
+			t.Errorf("guard returned %q for a schema with top-level %s", got, keyword)
+		}
+	}
+}
+
+func checkIncompleteLinkRoutes(t *testing.T, call func(*testing.T, string, map[string]any) string) {
+	t.Helper()
+	for _, name := range []string{"thread", "messages", "ancestry", "add-participant", "fork"} {
+		t.Run(name, func(t *testing.T) {
+			const generic = "invalid tool arguments"
+			want := "provide link, or workspaceId and threadId (never both)"
+			base := map[string]any{}
+			ids := map[string]any{"workspaceId": workspaceID, "threadId": threadID}
+			switch name {
+			case "add-participant":
+				base["userId"], base["requestId"] = recipientID, id()
+			case "fork":
+				base["title"], base["requestId"] = "Synthetic untrusted input", id()
+				ids = map[string]any{"workspaceId": workspaceID, "sourceThreadId": threadID, "anchorMessageId": messageID}
+				want = "provide a message link, or workspaceId, sourceThreadId and anchorMessageId (never both)"
 			}
+			check := func(label string, fields map[string]any, expected string) {
+				t.Run(label, func(t *testing.T) {
+					args := maps.Clone(base)
+					maps.Copy(args, fields)
+					if got := call(t, name, args); got != expected {
+						t.Errorf("tool error = %q, want %q", got, expected)
+					}
+				})
+			}
+			check("no route", nil, want)
+			for key, value := range ids {
+				check("only "+key, map[string]any{key: value}, want)
+				partial := maps.Clone(ids)
+				delete(partial, key)
+				check("missing "+key, partial, want)
+			}
+			for key := range ids {
+				for label, value := range map[string]any{"empty": "", "number": 42} {
+					invalid := maps.Clone(ids)
+					invalid[key] = value
+					check(label+" "+key, invalid, want)
+				}
+			}
+			check("empty link", map[string]any{"link": ""}, want)
+			check("numeric link", map[string]any{"link": 42}, want)
+			check("unknown field with link", map[string]any{"link": "x", "extra": 1}, generic)
+			check("unknown field without route", map[string]any{"extra": 1}, generic)
+			extra := maps.Clone(ids)
+			extra["extra"] = 1
+			check("unknown field with IDs", extra, generic)
+		})
+	}
+}
+
+func TestLinkDecodeIncompleteRoutes(t *testing.T) {
+	checkIncompleteLinkRoutes(t, func(t *testing.T, name string, args map[string]any) string {
+		raw, err := json.Marshal(args)
+		if err != nil {
+			t.Fatal(err)
 		}
-		if schema["additionalProperties"] != false {
-			t.Errorf("%s does not reject unknown top-level properties", name)
+		_, err = decodeArgs(name, raw)
+		if err == nil {
+			t.Fatal("decoded invalid arguments")
 		}
+		return err.Error()
+	})
+}
+
+func TestLinkDecodeRejectsMalformedArgumentObject(t *testing.T) {
+	// Duplicate route keys can decode as a map, but the raw object gate
+	// must reject them before reporting the missing threadId.
+	if _, err := decodeArgs("thread", json.RawMessage(`{"workspaceId":"","workspaceId":null}`)); err != errArguments {
+		t.Fatalf("duplicate-key object got %v, want %v", err, errArguments)
+	}
+}
+
+func TestLinkNullRouteKeepsStrictRejection(t *testing.T) {
+	const args = `{"link":null}`
+	if _, err := decodeArgs("thread", json.RawMessage(args)); err != errArguments {
+		t.Fatalf("null link got %v, want %v", err, errArguments)
+	}
+	line := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"thread","arguments":` + args + `}}` + "\n"
+	reader := newFrameReader(io.NopCloser(strings.NewReader(line)))
+	defer reader.Close()
+	if raw, err := io.ReadAll(reader); err == nil || err.Error() != "invalid MCP frame" || len(raw) != 0 {
+		t.Fatalf("null route frame returned %d bytes and error %v", len(raw), err)
 	}
 }
 
@@ -125,13 +239,19 @@ func TestLinkProcessParityAndCatalog(t *testing.T) {
 	}
 	p.next++
 	p.send(t, []byte(fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"method":"tools/list","params":{}}`, p.next)))
-	var catalog struct{ Tools []struct{ Name string } }
+	var catalog struct {
+		Tools []struct {
+			Name        string
+			InputSchema map[string]any `json:"inputSchema"`
+		}
+	}
 	if err := json.Unmarshal(p.receive(t)["result"], &catalog); err != nil {
 		t.Fatal(err)
 	}
 	var names []string
 	for _, tool := range catalog.Tools {
 		names = append(names, tool.Name)
+		checkLinkToolSchema(t, "tools/list "+tool.Name, tool.InputSchema)
 	}
 	expected := strings.Fields(registered)
 	slices.Sort(expected)
@@ -293,7 +413,9 @@ func TestLinkProcessParityAndCatalog(t *testing.T) {
 	if string(mixedError) != errMixedLinkRoute.Error() {
 		t.Fatal("expected an explicit mixed-route error")
 	}
-	toolResult(t, p.call(t, "thread", map[string]any{}), true)
+	checkIncompleteLinkRoutes(t, func(t *testing.T, name string, args map[string]any) string {
+		return string(toolResult(t, p.call(t, name, args), true))
+	})
 	toolResult(t, p.call(t, "fork", map[string]any{"link": threadLink, "title": "Follow-up", "requestId": id()}), true)
 	if _, err := cli("fork", "--link", threadLink, "--title", "Follow-up", "--request-id", id()); err == nil {
 		t.Fatal("CLI fork accepted a link without an anchor")
