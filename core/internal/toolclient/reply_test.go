@@ -198,8 +198,9 @@ func TestCompiledCLIActionableReplyErrors(t *testing.T) {
 	check(closed, "prepare", "--template", "reply", "--workspace", workspaceID, "--thread", threadID)
 	check(closed, "reply", "--workspace", workspaceID, "--thread", threadID, "--context-file", ctxPath)
 
-	out, err := cliCall(t, binary, "thread", "--workspace", workspaceID, "--thread", threadID, "--profile-dir", profile)
-	if err != nil || !bytes.Contains(out, []byte("THREAD_STATE_CLOSED")) || !bytes.Contains(out, []byte("Closed threads accept no replies")) {
+	out, stderr, err := cliReadJSON(t, binary, "thread", "--workspace", workspaceID, "--thread", threadID, "--profile-dir", profile)
+	var result v1.Thread
+	if err != nil || protojson.Unmarshal(out, &result) != nil || result.State != v1.ThreadState_THREAD_STATE_CLOSED || !bytes.Contains(stderr, []byte("Closed threads accept no replies")) || !bytes.Contains(stderr, []byte(ErrLinkOriginUnavailable.Error())) {
 		t.Fatalf("closed thread did not show state and restriction: %v %q", err, out)
 	}
 	f.mu.Lock()

@@ -1,6 +1,8 @@
 package toolmcp
 
 import (
+	"slices"
+
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -145,8 +147,53 @@ func toolDefinition(name string) *mcp.Tool {
 		description += " Example arguments (replace example IDs and retained values): " + example
 	}
 	readOnly := readOnlyTool(name) && name != "download_attachment"
-	return &mcp.Tool{Name: name, Description: description, InputSchema: map[string]any{"type": "object", "properties": properties, "required": required, "additionalProperties": false}, Annotations: &mcp.ToolAnnotations{ReadOnlyHint: readOnly, IdempotentHint: true}}
+	schema := map[string]any{"type": "object", "properties": properties, "required": required, "additionalProperties": false}
+	if keys := linkRouteKeys(name); keys != nil {
+		description += addLinkSchema(name, schema, keys)
+	}
+	switch name {
+	case "thread", "threads":
+		description += " Open and closed thread results include link with an HTTPS browser-login profile. Pending threads omit link."
+	case "messages":
+		description += " Published message results include link with an HTTPS browser-login profile. Private preparations omit link."
+	}
+	return &mcp.Tool{Name: name, Description: description, InputSchema: schema, Annotations: &mcp.ToolAnnotations{ReadOnlyHint: readOnly, IdempotentHint: true}}
 }
+func addLinkSchema(name string, schema map[string]any, routeKeys []string) string {
+	const workspace = "44444444-4444-4444-8444-444444444444"
+	const thread = "77777777-7777-4777-8777-777777777777"
+	const message = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+	link := "https://syntra.example/#thread/" + workspace + "/" + thread
+	route := "workspaceId and threadId"
+	switch name {
+	case "fork":
+		route = "workspaceId, sourceThreadId and anchorMessageId"
+	case "reply":
+		route = "request.content.workspaceId and request.content.existingThreadId, with optional request.content.replyToMessageId"
+	}
+	help := "Provide link or " + route + ". The two forms are mutually exclusive. The link must match the profile's exact HTTPS browser origin."
+	if name == "fork" || name == "reply" {
+		link += "/m/" + message
+	}
+	if name == "fork" {
+		help += " Use a message link for the source and anchor."
+	}
+	if name == "reply" {
+		help += " Omit request.content.workspaceId, existingThreadId and replyToMessageId and request.update.threadId with link. Keep the current thread revision and the rest of the authored request. A message link supplies the reply anchor."
+	}
+	properties := schema["properties"].(map[string]any)
+	properties["link"] = map[string]any{"type": "string", "description": help, "minLength": 1, "maxLength": 2048, "examples": []string{link}}
+
+	for _, key := range routeKeys {
+		property := properties[key].(map[string]any)
+		property["description"] = property["description"].(string) + " " + help
+	}
+	schema["required"] = slices.DeleteFunc(schema["required"].([]string), func(key string) bool {
+		return slices.Contains(routeKeys, key)
+	})
+	return " " + help
+}
+
 func messageSchema(d protoreflect.MessageDescriptor) map[string]any {
 	properties := map[string]any{}
 	for i := 0; i < d.Fields().Len(); i++ {

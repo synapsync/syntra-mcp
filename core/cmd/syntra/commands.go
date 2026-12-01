@@ -47,6 +47,7 @@ func runContent(parent context.Context, args []string) error {
 	recipients := f.String("recipients", "", "comma-separated people (names, @usernames or IDs; at most 10) for resolve")
 	asTeam := f.Bool("as-team", false, "resolve: address the whole selected --team")
 	thread := f.String("thread", "", "thread ID")
+	link := f.String("link", "", "Syntra thread or message link")
 	view := f.String("view", "published", "messages: published or own-prepared")
 	format := f.String("format", "json", "threads: json (default) or text with each thread's last-message age")
 	var members, sourceMembers []string
@@ -137,14 +138,24 @@ func runContent(parent context.Context, args []string) error {
 		allowed["file"] = true
 		allowed["base"] = true
 	}
+	switch args[0] {
+	case "thread", "messages", "ancestry", "add-participant", "fork", "reply":
+		allowed["link"] = true
+	}
 	invalid := ""
+	linkSet, idsSet := false, false
 	messageSet := false
 	f.Visit(func(x *flag.Flag) {
+		linkSet = linkSet || x.Name == "link"
+		idsSet = idsSet || x.Name == "workspace" || x.Name == "thread" || x.Name == "message"
 		messageSet = messageSet || x.Name == "message"
 		if !allowed[x.Name] {
 			invalid = x.Name
 		}
 	})
+	if allowed["link"] && linkSet && idsSet {
+		return fmt.Errorf("--link is mutually exclusive with --workspace, --thread and --message. %s", usage(args[0]))
+	}
 	if invalid != "" {
 		return fmt.Errorf("option unavailable for this command: --%s. %s", invalid, usage(args[0]))
 	}
@@ -154,7 +165,7 @@ func runContent(parent context.Context, args []string) error {
 	if args[0] == "add-participant" && len(members) != 1 {
 		return optionError(args[0], nil)
 	}
-	if args[0] == "fork" && (*title == "" || *messageID == "" || *requestID == "" || (*noSource && len(sourceMembers) != 0)) {
+	if args[0] == "fork" && (*title == "" || (!linkSet && *messageID == "") || *requestID == "" || (*noSource && len(sourceMembers) != 0)) {
 		return optionError(args[0], nil)
 	}
 	if messageSet && args[0] != "fork" {
@@ -221,12 +232,8 @@ func runContent(parent context.Context, args []string) error {
 			return err
 		}
 	}
-	replyOpts := replyOptions{Workspace: *workspace, ThreadID: *thread, MessageID: *messageID}
-	if args[0] == "reply" {
-		if *contextFile == "" {
-			return errors.New("reply requires --workspace, --thread and --context-file")
-		}
-
+	var replyOpts replyOptions
+	loadReply := func() error {
 		if err := toolclient.ValidateReplyRouting(*workspace, *thread); err != nil {
 			return err
 		}
@@ -234,10 +241,17 @@ func runContent(parent context.Context, args []string) error {
 		if err != nil {
 			return err
 		}
-		replyOpts.ContextMarkdown = string(data)
-		replyOpts.Uploads = uploads
-		if err = toolclient.ValidateReplyInput(*workspace, *thread, replyOpts.ContextMarkdown); err != nil {
-			return err
+		replyOpts = replyOptions{Workspace: *workspace, ThreadID: *thread, MessageID: *messageID, ContextMarkdown: string(data), Uploads: uploads}
+		return toolclient.ValidateReplyInput(*workspace, *thread, replyOpts.ContextMarkdown)
+	}
+	if args[0] == "reply" {
+		if *contextFile == "" {
+			return errors.New("reply requires --context-file and either --link or --workspace and --thread")
+		}
+		if !linkSet {
+			if err := loadReply(); err != nil {
+				return err
+			}
 		}
 	}
 	if *dir == "" {
@@ -258,6 +272,21 @@ func runContent(parent context.Context, args []string) error {
 	}
 	if *api != "" && *api != p.Config.APIOrigin {
 		return errors.New("API override does not match retained profile origin")
+	}
+	if linkSet {
+		ids, err := toolclient.ParseLink(*p, *link)
+		if err != nil {
+			return fmt.Errorf("%w. %s", err, usage(args[0]))
+		}
+		if args[0] == "fork" && ids.MessageID == "" {
+			return fmt.Errorf("fork requires a Syntra message link. %s", usage(args[0]))
+		}
+		*workspace, *thread, *messageID = ids.WorkspaceID, ids.ThreadID, ids.MessageID
+		if args[0] == "reply" {
+			if err := loadReply(); err != nil {
+				return err
+			}
+		}
 	}
 	client, e := toolclient.NewClient(p.Config.APIOrigin, nil)
 	if e != nil {
@@ -395,6 +424,16 @@ func runContent(parent context.Context, args []string) error {
 		raw, err := toolclient.MarshalToolResult(message)
 		if err != nil {
 			return errors.New("response encoding failed")
+		}
+		if args[0] == "thread" || args[0] == "threads" || args[0] == "messages" {
+			var notice string
+			raw, notice, err = toolclient.AddResultLinks(*p, message, raw)
+			if err != nil {
+				return errors.New("response encoding failed")
+			}
+			if notice != "" {
+				fmt.Fprintln(os.Stderr, notice)
+			}
 		}
 		_, e = fmt.Fprintln(os.Stdout, string(raw))
 		return e

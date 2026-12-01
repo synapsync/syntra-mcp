@@ -5,6 +5,8 @@ package toolmcp
 import (
 	"encoding/json"
 	"errors"
+
+	v1 "syntra.local/mcp/gen/syntra/v1"
 	ci "syntra.local/mcp/internal/contentintegrity"
 	"syntra.local/mcp/internal/toolclient"
 )
@@ -84,4 +86,74 @@ func attachmentUploads(raw json.RawMessage) ([]toolclient.AttachmentDescriptor, 
 		descriptors = append(descriptors, d)
 	}
 	return descriptors, nil
+}
+
+var errMixedLinkRoute = errors.New("link is mutually exclusive with explicit workspace, thread and message IDs")
+var errForkLink = errors.New("fork requires a Syntra message link")
+
+// linkRouteKeys lists the top-level routing keys. Reply keeps its routing IDs
+// inside the existing authored request.
+func linkRouteKeys(name string) []string {
+	switch name {
+	case "thread", "messages", "ancestry", "add-participant":
+		return []string{"workspaceId", "threadId"}
+	case "fork":
+		return []string{"workspaceId", "sourceThreadId", "anchorMessageId"}
+	case "reply":
+		return []string{}
+	}
+	return nil
+}
+
+var replyLinkContentKeys = []string{"workspaceId", "existingThreadId", "replyToMessageId"}
+
+func hasExplicitLinkRoute(name string, args map[string]json.RawMessage) bool {
+	for _, key := range linkRouteKeys(name) {
+		if _, has := args[key]; has {
+			return true
+		}
+	}
+	if name != "reply" {
+		return false
+	}
+	var request, content, update map[string]json.RawMessage
+	_ = json.Unmarshal(args["request"], &request)
+	_ = json.Unmarshal(request["content"], &content)
+	for _, key := range replyLinkContentKeys {
+		if _, has := content[key]; has {
+			return true
+		}
+	}
+	_ = json.Unmarshal(request["update"], &update)
+	_, has := update["threadId"]
+	return has
+}
+
+func (a *arguments) resolveLink(name string, profile toolclient.Profile) error {
+	if a.link == "" {
+		return nil
+	}
+	ids, err := toolclient.ParseLink(profile, a.link)
+	if err != nil {
+		return err
+	}
+	switch name {
+	case "fork":
+		if ids.MessageID == "" {
+			return errForkLink
+		}
+		a.fork.WorkspaceId, a.fork.SourceThreadId, a.fork.AnchorMessageId = ids.WorkspaceID, ids.ThreadID, ids.MessageID
+	case "reply":
+		q := a.request.(*v1.PrepareContentRequest)
+		q.Content.WorkspaceId, q.Content.ExistingThreadId = ids.WorkspaceID, &ids.ThreadID
+		if ids.MessageID != "" {
+			q.Content.ReplyToMessageId = &ids.MessageID
+		}
+		if q.Update != nil {
+			q.Update.ThreadId = ids.ThreadID
+		}
+	default:
+		a.workspace, a.thread = ids.WorkspaceID, ids.ThreadID
+	}
+	return nil
 }

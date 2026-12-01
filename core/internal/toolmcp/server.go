@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -59,18 +60,24 @@ func Run(ctx context.Context, cfg Config, input io.ReadCloser, output io.WriteCl
 	}
 	return nil
 }
-func openApp(ctx context.Context, cfg Config) (*toolclient.App, func(), error) {
+func openApp(ctx context.Context, cfg Config, name string, args *arguments) (*toolclient.App, *toolclient.Profile, func(), error) {
 	store, e := toolclient.OpenStore(ctx, cfg.ProfileDir)
 	if e != nil {
-		return nil, nil, toolclient.ProfileError(cfg.ProfileDir, e)
+		return nil, nil, nil, toolclient.ProfileError(cfg.ProfileDir, e)
 	}
-	fail := func(e error) (*toolclient.App, func(), error) { store.Close(); return nil, nil, e }
+	fail := func(e error) (*toolclient.App, *toolclient.Profile, func(), error) {
+		store.Close()
+		return nil, nil, nil, e
+	}
 	p, e := store.Load()
 	if e != nil {
 		return fail(toolclient.ProfileError(cfg.ProfileDir, e))
 	}
 	if cfg.APIOrigin != "" && cfg.APIOrigin != p.Config.APIOrigin {
 		return fail(toolclient.ErrProfile)
+	}
+	if e = args.resolveLink(name, *p); e != nil {
+		return fail(e)
 	}
 	client, e := toolclient.NewClient(p.Config.APIOrigin, nil)
 	if e != nil {
@@ -80,7 +87,7 @@ func openApp(ctx context.Context, cfg Config) (*toolclient.App, func(), error) {
 	if e != nil {
 		return fail(e)
 	}
-	return app, func() { store.Close() }, nil
+	return app, p, func() { store.Close() }, nil
 }
 func toolError(message string) *mcp.CallToolResult {
 	return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: message}}}
@@ -116,10 +123,18 @@ func oversizeMessage(name string) string {
 }
 
 func result(value any, isError bool, oversize string) *mcp.CallToolResult {
+	return resultWithLinks(value, isError, oversize, nil)
+}
+
+func resultWithLinks(value any, isError bool, oversize string, profile *toolclient.Profile) *mcp.CallToolResult {
 	var raw []byte
 	var e error
+	var notice string
 	if m, ok := value.(proto.Message); ok {
 		raw, e = toolclient.MarshalToolResult(m)
+		if e == nil && profile != nil {
+			raw, notice, e = toolclient.AddResultLinks(*profile, m, raw)
+		}
 	} else {
 		raw, e = json.Marshal(value)
 	}
@@ -133,6 +148,9 @@ func result(value any, isError bool, oversize string) *mcp.CallToolResult {
 		display = text.Notice
 	}
 	out := &mcp.CallToolResult{IsError: isError, Content: []mcp.Content{&mcp.TextContent{Text: display}}, StructuredContent: json.RawMessage(raw)}
+	if notice != "" {
+		out.Content = append(out.Content, &mcp.TextContent{Text: notice})
+	}
 	encoded, e := json.Marshal(out)
 	if e != nil || len(encoded) > MaxResultBytes {
 		return toolError(oversize)
@@ -148,9 +166,9 @@ func handle(parent context.Context, cfg Config, name string, raw json.RawMessage
 	if e != nil {
 		return toolError(e.Error())
 	}
-	app, close, e := openApp(ctx, cfg)
+	app, profile, close, e := openApp(ctx, cfg, name, &args)
 	if e != nil {
-		if toolclient.IsConnectionDiagnostic(e) {
+		if toolclient.IsConnectionDiagnostic(e) || errors.Is(e, toolclient.ErrLinkOriginUnavailable) || errors.Is(e, toolclient.ErrLinkOriginMismatch) || errors.Is(e, toolclient.ErrInvalidLink) || errors.Is(e, errForkLink) {
 			return toolError(e.Error())
 		}
 		return toolError("local connection unavailable or unauthorized. Run syntra status in a terminal on this machine using the same profile as the MCP. If the connection expired, renew it with syntra login --reauthorize using that profile.")
@@ -257,7 +275,12 @@ func handle(parent context.Context, cfg Config, name string, raw json.RawMessage
 		}
 		return toolError(writeFallback)
 	}
-	return result(out, false, oversizeMessage(name))
+	switch name {
+	case "thread", "threads", "messages":
+		return resultWithLinks(out, false, oversizeMessage(name), profile)
+	default:
+		return result(out, false, oversizeMessage(name))
+	}
 }
 
 // Preserve the existing top-level identity fields and add profile diagnostics.
@@ -281,6 +304,7 @@ func identityStatus(connection *v1.ToolConnection, status toolclient.ConnectionS
 }
 
 type arguments struct {
+	link                                                                       string
 	descriptor                                                                 toolclient.AttachmentDescriptor
 	path                                                                       string
 	maxBytes                                                                   int
@@ -309,13 +333,10 @@ func decodeArgs(name string, raw json.RawMessage) (arguments, error) {
 	case "threads":
 		required = []string{"workspaceId"}
 		optional = []string{"view"}
-	case "thread":
-		required = []string{"workspaceId", "threadId"}
+	case "thread", "ancestry":
+		// Routing is validated below.
 	case "messages":
-		required = []string{"workspaceId", "threadId"}
 		optional = []string{"view"}
-	case "ancestry":
-		required = []string{"workspaceId", "threadId"}
 	case "prepare", "reply":
 		required = []string{"request"}
 		optional = []string{"base", "attachments"}
@@ -338,10 +359,10 @@ func decodeArgs(name string, raw json.RawMessage) (arguments, error) {
 	case "link", "publish":
 		required = []string{"request", "base"}
 	case "fork":
-		required = []string{"workspaceId", "sourceThreadId", "anchorMessageId", "title", "requestId"}
+		required = []string{"title", "requestId"}
 		optional = []string{"extraMemberIds", "sourceMemberIds"}
 	case "add-participant":
-		required = []string{"workspaceId", "threadId", "userId", "requestId"}
+		required = []string{"userId", "requestId"}
 	case "retry":
 		required = []string{"requestId"}
 	default:
@@ -378,9 +399,27 @@ func decodeArgs(name string, raw json.RawMessage) (arguments, error) {
 			return a, errors.New("messages have no title; put your text in contextMarkdown")
 		}
 	}
+	routeKeys := linkRouteKeys(name)
+	if routeKeys != nil {
+		optional = append(optional, "link")
+		if _, hasLink := supplied["link"]; hasLink {
+			optional = append(optional, routeKeys...)
+		} else {
+			required = append(required, routeKeys...)
+		}
+	}
 	m, e := object(raw, required, optional)
 	if e != nil {
 		return a, e
+	}
+	if _, hasLink := m["link"]; hasLink {
+		a.link, e = text(m, "link", true)
+		if e != nil {
+			return a, e
+		}
+		if hasExplicitLinkRoute(name, m) {
+			return a, errMixedLinkRoute
+		}
 	}
 	switch name {
 	case "upload_attachment":
@@ -413,7 +452,7 @@ func decodeArgs(name string, raw json.RawMessage) (arguments, error) {
 	if name == "fork" {
 		q := &v1.ForkThreadRequest{}
 		for key, dest := range map[string]*string{"workspaceId": &q.WorkspaceId, "sourceThreadId": &q.SourceThreadId, "anchorMessageId": &q.AnchorMessageId, "title": &q.Title, "requestId": &q.RequestId} {
-			*dest, e = text(m, key, true)
+			*dest, e = text(m, key, a.link == "" || !slices.Contains(routeKeys, key))
 			if e != nil {
 				return a, e
 			}
@@ -475,8 +514,8 @@ func decodeArgs(name string, raw json.RawMessage) (arguments, error) {
 		}
 	}
 	if q, ok := a.request.(*v1.PrepareContentRequest); ok {
-		if name == "reply" && q.GetContent().GetExistingThreadId() == "" {
-			return a, errors.New("reply requires request.content.existingThreadId and the current request.expectedThreadRevision")
+		if name == "reply" && (q.GetContent() == nil || (a.link == "" && (q.GetContent().GetExistingThreadId() == "" || q.GetContent().GetWorkspaceId() == ""))) {
+			return a, errors.New("reply requires workspaceId and existingThreadId in request.content or a Syntra link, plus the current request.expectedThreadRevision")
 		}
 		if raw, ok := m["attachments"]; ok {
 			uploads, err := attachmentUploads(raw)

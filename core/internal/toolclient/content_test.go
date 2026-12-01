@@ -565,6 +565,16 @@ func cliCall(t *testing.T, binary string, args ...string) ([]byte, error) {
 	cmd.Env = testsupport.FixtureCLIEnv()
 	return cmd.CombinedOutput()
 }
+func cliReadJSON(t *testing.T, binary string, args ...string) (stdout, stderr []byte, err error) {
+	t.Helper()
+	cmd := exec.Command(binary, args...)
+	cmd.Env = testsupport.FixtureCLIEnv()
+	var out, diagnostics bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &diagnostics
+	err = cmd.Run()
+	return out.Bytes(), diagnostics.Bytes(), err
+}
+
 func TestCompiledCLIProcessCrashRetryAndLocking(t *testing.T) {
 	a, f, dir, certificate := setupContent(t)
 	binary := testsupport.BuildCLI(t, "../../cmd/syntra", certificate)
@@ -625,14 +635,14 @@ func TestCompiledCLIProcessCrashRetryAndLocking(t *testing.T) {
 		t.Fatal("compiled discovery failed", e, string(out))
 	}
 
-	out, e = cliCall(t, binary, "messages", "--profile-dir", dir, "--workspace", workspaceID, "--thread", threadID)
+	out, stderr, e := cliReadJSON(t, binary, "messages", "--profile-dir", dir, "--workspace", workspaceID, "--thread", threadID)
 	var history v1.ListMessagesResponse
-	if e != nil || protojson.Unmarshal(out, &history) != nil || len(history.Messages) != 2 {
+	if e != nil || protojson.Unmarshal(out, &history) != nil || len(history.Messages) != 2 || !bytes.Contains(stderr, []byte(ErrLinkOriginUnavailable.Error())) {
 		t.Fatal("compiled message discovery failed", e, string(out))
 	}
-	out, e = cliCall(t, binary, "threads", "--profile-dir", dir, "--workspace", workspaceID, "--view", "own-prepared")
+	out, stderr, e = cliReadJSON(t, binary, "threads", "--profile-dir", dir, "--workspace", workspaceID, "--view", "own-prepared")
 	var listing v1.ListThreadsResponse
-	if e != nil || protojson.Unmarshal(out, &listing) != nil || len(listing.Threads) != 1 {
+	if e != nil || protojson.Unmarshal(out, &listing) != nil || len(listing.Threads) != 1 || !bytes.Contains(stderr, []byte(ErrLinkOriginUnavailable.Error())) {
 		t.Fatal("compiled explicit thread view failed", e, string(out))
 	}
 	current, _ := expectation(&got)

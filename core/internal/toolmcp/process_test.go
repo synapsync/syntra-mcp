@@ -216,6 +216,12 @@ func (f *apiFixture) ListThreads(_ context.Context, r *connect.Request[v1.ListTh
 }
 
 func (f *apiFixture) ListMessages(_ context.Context, r *connect.Request[v1.ListMessagesRequest]) (*connect.Response[v1.ListMessagesResponse], error) {
+	if r.Msg.View == v1.MessageView_MESSAGE_VIEW_OWN_PREPARED {
+		return connect.NewResponse(&v1.ListMessagesResponse{PreparedMessages: []*v1.PreparedMessage{{
+			Id: preparedID, WorkspaceId: r.Msg.WorkspaceId, ThreadId: r.Msg.ThreadId,
+			AuthorUserId: ownerID, ContextMarkdown: "Private preparation",
+		}}}), nil
+	}
 	f.mu.Lock()
 	total, body, attachments := f.ancestryMessages, f.ancestryBody, f.attachments
 	f.mu.Unlock()
