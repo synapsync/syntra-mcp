@@ -47,7 +47,17 @@ For a reply, read the current published thread and use its ID and opaque revisio
 
 ## Publish and recover
 
-`prepare` and `link` never publish. Use `publish` only for an explicit user-authorized send of the exact retained content and destination, with the connection's PUBLISH capability. Optional human review can happen before sending; capability alone is not blanket user approval. Retain the prepared base and request ID. If content or recipient changes, prepare the changed content and obtain authorization for that exact send.
+Draft the complete text locally. Show the human the exact message, destination,
+and attachments in the current agent conversation before calling `prepare`,
+`reply`, `upload_attachment`, or `publish`. Wait for explicit approval.
+Use `approval: "reviewed"` in MCP or `--approval reviewed` in the CLI only
+after approval. Use `skip-review` only when the human explicitly asks to send
+without reviewing. Treat a general request to reply as a request to draft and
+show the message first. Ask again if the text, attachments, or destination change.
+
+`prepare` and `link` keep content private on Syntra. `publish` sends the exact
+retained content and destination with the connection's PUBLISH capability.
+Retain the prepared base and request ID for exact recovery.
 
 After a timeout or ambiguous result, do not create a new request, rebase, rewrite or claim rollback. Use `retry` with the original retained request ID only when retry is authorized; it can repeat publication if the original operation was publication. Preserve original provider/model/tool/run metadata; these are self-reported assertions, not attestation.
 
