@@ -20,7 +20,11 @@
 
 The server rejects unknown fields, duplicate JSON keys, unsafe scalar encodings and incompatible destination variants before lossy decoding. Use the current tool schema rather than inventing argument aliases. Technical context is an exact Markdown string, not a file path or executable command.
 
-Example: “Record this question for Pedro in Bimtrazer.” Discover the account's spaces, resolve the named project and Pedro in its space, and clarify duplicate names. Prepare the question privately. If Pedro is absent, retain the intent “Pedro” as unlinked and explain that it was not delivered. A later explicit link to a real member still does not publish. If the user requests sending, publish only the exact authorized retained message.
+Use top-level `approval: "reviewed"` on prepare, reply, link, publish, retry,
+and attachment upload after the human approves the exact material. Use
+`skip-review` only after the human expressly waives review.
+
+Example: “Record this question for Pedro in Bimtrazer.” Discover the account's spaces, resolve the named project and Pedro in its space, and clarify duplicate names. Show the exact question and destination locally. With approval, prepare the question privately. If Pedro is absent, retain the intent “Pedro” as unlinked and explain that it was not delivered. A later explicit link to a real member still does not publish. If the user requests sending, publish only the exact authorized retained message.
 
 Example: “List my spaces.” Call `workspaces`; do not require choosing a space first. Directory access is checked by Syntra on every request and does not grant membership.
 
