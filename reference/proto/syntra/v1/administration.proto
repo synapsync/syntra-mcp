@@ -14,6 +14,8 @@ service AdministrationService {
   rpc ChangeMember(ChangeMemberRequest) returns (ChangeMemberResponse);
   rpc GetMemberSlackId(GetMemberSlackIdRequest) returns (GetMemberSlackIdResponse);
   rpc SetMemberSlackId(SetMemberSlackIdRequest) returns (SetMemberSlackIdResponse);
+  rpc GetMemberGoogleChatId(GetMemberGoogleChatIdRequest) returns (GetMemberGoogleChatIdResponse);
+  rpc SetMemberGoogleChatId(SetMemberGoogleChatIdRequest) returns (SetMemberGoogleChatIdResponse);
   rpc GetMemberDependencies(GetMemberDependenciesRequest) returns (GetMemberDependenciesResponse);
   rpc ListTeams(ListTeamsRequest) returns (ListTeamsResponse);
   rpc GetTeam(GetTeamRequest) returns (GetTeamResponse);
@@ -57,6 +59,31 @@ message SetMemberSlackIdResponse {
 }
 message MemberSlackId {
   string slack_member_id = 1;
+  string revision = 2;
+}
+
+// Restricted to current human workspace administrators.
+message GetMemberGoogleChatIdRequest {
+  string workspace_id = 1;
+  string user_id = 2;
+}
+message GetMemberGoogleChatIdResponse { MemberGoogleChatId state = 1; }
+// Use the numeric Google Chat user ID. An empty ID clears the assignment. Read the current revision before writing.
+// An exact request retry returns the current state without applying the write again.
+message SetMemberGoogleChatIdRequest {
+  string workspace_id = 1;
+  string user_id = 2;
+  string google_chat_user_id = 3;
+  string expected_revision = 4;
+  string request_id = 5;
+}
+message SetMemberGoogleChatIdResponse {
+  MemberGoogleChatId state = 1;
+  bool replayed = 2;
+  bool changed = 3;
+}
+message MemberGoogleChatId {
+  string google_chat_user_id = 1;
   string revision = 2;
 }
 

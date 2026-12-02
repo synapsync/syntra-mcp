@@ -60,6 +60,12 @@ const (
 	// AdministrationServiceSetMemberSlackIdProcedure is the fully-qualified name of the
 	// AdministrationService's SetMemberSlackId RPC.
 	AdministrationServiceSetMemberSlackIdProcedure = "/syntra.v1.AdministrationService/SetMemberSlackId"
+	// AdministrationServiceGetMemberGoogleChatIdProcedure is the fully-qualified name of the
+	// AdministrationService's GetMemberGoogleChatId RPC.
+	AdministrationServiceGetMemberGoogleChatIdProcedure = "/syntra.v1.AdministrationService/GetMemberGoogleChatId"
+	// AdministrationServiceSetMemberGoogleChatIdProcedure is the fully-qualified name of the
+	// AdministrationService's SetMemberGoogleChatId RPC.
+	AdministrationServiceSetMemberGoogleChatIdProcedure = "/syntra.v1.AdministrationService/SetMemberGoogleChatId"
 	// AdministrationServiceGetMemberDependenciesProcedure is the fully-qualified name of the
 	// AdministrationService's GetMemberDependencies RPC.
 	AdministrationServiceGetMemberDependenciesProcedure = "/syntra.v1.AdministrationService/GetMemberDependencies"
@@ -100,6 +106,8 @@ type AdministrationServiceClient interface {
 	ChangeMember(context.Context, *connect.Request[v1.ChangeMemberRequest]) (*connect.Response[v1.ChangeMemberResponse], error)
 	GetMemberSlackId(context.Context, *connect.Request[v1.GetMemberSlackIdRequest]) (*connect.Response[v1.GetMemberSlackIdResponse], error)
 	SetMemberSlackId(context.Context, *connect.Request[v1.SetMemberSlackIdRequest]) (*connect.Response[v1.SetMemberSlackIdResponse], error)
+	GetMemberGoogleChatId(context.Context, *connect.Request[v1.GetMemberGoogleChatIdRequest]) (*connect.Response[v1.GetMemberGoogleChatIdResponse], error)
+	SetMemberGoogleChatId(context.Context, *connect.Request[v1.SetMemberGoogleChatIdRequest]) (*connect.Response[v1.SetMemberGoogleChatIdResponse], error)
 	GetMemberDependencies(context.Context, *connect.Request[v1.GetMemberDependenciesRequest]) (*connect.Response[v1.GetMemberDependenciesResponse], error)
 	ListTeams(context.Context, *connect.Request[v1.ListTeamsRequest]) (*connect.Response[v1.ListTeamsResponse], error)
 	GetTeam(context.Context, *connect.Request[v1.GetTeamRequest]) (*connect.Response[v1.GetTeamResponse], error)
@@ -176,6 +184,18 @@ func NewAdministrationServiceClient(httpClient connect.HTTPClient, baseURL strin
 			connect.WithSchema(administrationServiceMethods.ByName("SetMemberSlackId")),
 			connect.WithClientOptions(opts...),
 		),
+		getMemberGoogleChatId: connect.NewClient[v1.GetMemberGoogleChatIdRequest, v1.GetMemberGoogleChatIdResponse](
+			httpClient,
+			baseURL+AdministrationServiceGetMemberGoogleChatIdProcedure,
+			connect.WithSchema(administrationServiceMethods.ByName("GetMemberGoogleChatId")),
+			connect.WithClientOptions(opts...),
+		),
+		setMemberGoogleChatId: connect.NewClient[v1.SetMemberGoogleChatIdRequest, v1.SetMemberGoogleChatIdResponse](
+			httpClient,
+			baseURL+AdministrationServiceSetMemberGoogleChatIdProcedure,
+			connect.WithSchema(administrationServiceMethods.ByName("SetMemberGoogleChatId")),
+			connect.WithClientOptions(opts...),
+		),
 		getMemberDependencies: connect.NewClient[v1.GetMemberDependenciesRequest, v1.GetMemberDependenciesResponse](
 			httpClient,
 			baseURL+AdministrationServiceGetMemberDependenciesProcedure,
@@ -244,6 +264,8 @@ type administrationServiceClient struct {
 	changeMember           *connect.Client[v1.ChangeMemberRequest, v1.ChangeMemberResponse]
 	getMemberSlackId       *connect.Client[v1.GetMemberSlackIdRequest, v1.GetMemberSlackIdResponse]
 	setMemberSlackId       *connect.Client[v1.SetMemberSlackIdRequest, v1.SetMemberSlackIdResponse]
+	getMemberGoogleChatId  *connect.Client[v1.GetMemberGoogleChatIdRequest, v1.GetMemberGoogleChatIdResponse]
+	setMemberGoogleChatId  *connect.Client[v1.SetMemberGoogleChatIdRequest, v1.SetMemberGoogleChatIdResponse]
 	getMemberDependencies  *connect.Client[v1.GetMemberDependenciesRequest, v1.GetMemberDependenciesResponse]
 	listTeams              *connect.Client[v1.ListTeamsRequest, v1.ListTeamsResponse]
 	getTeam                *connect.Client[v1.GetTeamRequest, v1.GetTeamResponse]
@@ -298,6 +320,16 @@ func (c *administrationServiceClient) GetMemberSlackId(ctx context.Context, req 
 // SetMemberSlackId calls syntra.v1.AdministrationService.SetMemberSlackId.
 func (c *administrationServiceClient) SetMemberSlackId(ctx context.Context, req *connect.Request[v1.SetMemberSlackIdRequest]) (*connect.Response[v1.SetMemberSlackIdResponse], error) {
 	return c.setMemberSlackId.CallUnary(ctx, req)
+}
+
+// GetMemberGoogleChatId calls syntra.v1.AdministrationService.GetMemberGoogleChatId.
+func (c *administrationServiceClient) GetMemberGoogleChatId(ctx context.Context, req *connect.Request[v1.GetMemberGoogleChatIdRequest]) (*connect.Response[v1.GetMemberGoogleChatIdResponse], error) {
+	return c.getMemberGoogleChatId.CallUnary(ctx, req)
+}
+
+// SetMemberGoogleChatId calls syntra.v1.AdministrationService.SetMemberGoogleChatId.
+func (c *administrationServiceClient) SetMemberGoogleChatId(ctx context.Context, req *connect.Request[v1.SetMemberGoogleChatIdRequest]) (*connect.Response[v1.SetMemberGoogleChatIdResponse], error) {
+	return c.setMemberGoogleChatId.CallUnary(ctx, req)
 }
 
 // GetMemberDependencies calls syntra.v1.AdministrationService.GetMemberDependencies.
@@ -356,6 +388,8 @@ type AdministrationServiceHandler interface {
 	ChangeMember(context.Context, *connect.Request[v1.ChangeMemberRequest]) (*connect.Response[v1.ChangeMemberResponse], error)
 	GetMemberSlackId(context.Context, *connect.Request[v1.GetMemberSlackIdRequest]) (*connect.Response[v1.GetMemberSlackIdResponse], error)
 	SetMemberSlackId(context.Context, *connect.Request[v1.SetMemberSlackIdRequest]) (*connect.Response[v1.SetMemberSlackIdResponse], error)
+	GetMemberGoogleChatId(context.Context, *connect.Request[v1.GetMemberGoogleChatIdRequest]) (*connect.Response[v1.GetMemberGoogleChatIdResponse], error)
+	SetMemberGoogleChatId(context.Context, *connect.Request[v1.SetMemberGoogleChatIdRequest]) (*connect.Response[v1.SetMemberGoogleChatIdResponse], error)
 	GetMemberDependencies(context.Context, *connect.Request[v1.GetMemberDependenciesRequest]) (*connect.Response[v1.GetMemberDependenciesResponse], error)
 	ListTeams(context.Context, *connect.Request[v1.ListTeamsRequest]) (*connect.Response[v1.ListTeamsResponse], error)
 	GetTeam(context.Context, *connect.Request[v1.GetTeamRequest]) (*connect.Response[v1.GetTeamResponse], error)
@@ -426,6 +460,18 @@ func NewAdministrationServiceHandler(svc AdministrationServiceHandler, opts ...c
 		AdministrationServiceSetMemberSlackIdProcedure,
 		svc.SetMemberSlackId,
 		connect.WithSchema(administrationServiceMethods.ByName("SetMemberSlackId")),
+		connect.WithHandlerOptions(opts...),
+	)
+	administrationServiceGetMemberGoogleChatIdHandler := connect.NewUnaryHandler(
+		AdministrationServiceGetMemberGoogleChatIdProcedure,
+		svc.GetMemberGoogleChatId,
+		connect.WithSchema(administrationServiceMethods.ByName("GetMemberGoogleChatId")),
+		connect.WithHandlerOptions(opts...),
+	)
+	administrationServiceSetMemberGoogleChatIdHandler := connect.NewUnaryHandler(
+		AdministrationServiceSetMemberGoogleChatIdProcedure,
+		svc.SetMemberGoogleChatId,
+		connect.WithSchema(administrationServiceMethods.ByName("SetMemberGoogleChatId")),
 		connect.WithHandlerOptions(opts...),
 	)
 	administrationServiceGetMemberDependenciesHandler := connect.NewUnaryHandler(
@@ -502,6 +548,10 @@ func NewAdministrationServiceHandler(svc AdministrationServiceHandler, opts ...c
 			administrationServiceGetMemberSlackIdHandler.ServeHTTP(w, r)
 		case AdministrationServiceSetMemberSlackIdProcedure:
 			administrationServiceSetMemberSlackIdHandler.ServeHTTP(w, r)
+		case AdministrationServiceGetMemberGoogleChatIdProcedure:
+			administrationServiceGetMemberGoogleChatIdHandler.ServeHTTP(w, r)
+		case AdministrationServiceSetMemberGoogleChatIdProcedure:
+			administrationServiceSetMemberGoogleChatIdHandler.ServeHTTP(w, r)
 		case AdministrationServiceGetMemberDependenciesProcedure:
 			administrationServiceGetMemberDependenciesHandler.ServeHTTP(w, r)
 		case AdministrationServiceListTeamsProcedure:
@@ -563,6 +613,14 @@ func (UnimplementedAdministrationServiceHandler) GetMemberSlackId(context.Contex
 
 func (UnimplementedAdministrationServiceHandler) SetMemberSlackId(context.Context, *connect.Request[v1.SetMemberSlackIdRequest]) (*connect.Response[v1.SetMemberSlackIdResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.AdministrationService.SetMemberSlackId is not implemented"))
+}
+
+func (UnimplementedAdministrationServiceHandler) GetMemberGoogleChatId(context.Context, *connect.Request[v1.GetMemberGoogleChatIdRequest]) (*connect.Response[v1.GetMemberGoogleChatIdResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.AdministrationService.GetMemberGoogleChatId is not implemented"))
+}
+
+func (UnimplementedAdministrationServiceHandler) SetMemberGoogleChatId(context.Context, *connect.Request[v1.SetMemberGoogleChatIdRequest]) (*connect.Response[v1.SetMemberGoogleChatIdResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.AdministrationService.SetMemberGoogleChatId is not implemented"))
 }
 
 func (UnimplementedAdministrationServiceHandler) GetMemberDependencies(context.Context, *connect.Request[v1.GetMemberDependenciesRequest]) (*connect.Response[v1.GetMemberDependenciesResponse], error) {
