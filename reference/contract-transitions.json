@@ -618,6 +618,26 @@
           "toSha256": "7d03e01564c6ca7c7bcd2a9dbc23ab32155b8b1f42060100fb3d62953c2bfd5b"
         }
       ]
+    },
+    {
+      "sourceCommit": "c82f66541853673a0860bbbd21134556648dc0c2",
+      "files": [
+        {
+          "path": "core/gen/syntra/v1/notification.pb.go",
+          "fromSha256": "2fe20e4a5895150d638726ee557677837a967ec98b056d1179b7ed74101df8f9",
+          "toSha256": "a4740555e298fd921fbd849cb928e671fd65823eb1e84ff17f82ec186cdb85a6"
+        },
+        {
+          "path": "core/gen/syntra/v1/syntrav1connect/notification.connect.go",
+          "fromSha256": "14fae446ecef23551b8a321213e80e7a6e44b1c831036259ff17c8d92542512a",
+          "toSha256": "ef4b67f47d91b73f90e92a420aa90e32f4b8f29677d0179d1f4658ae495cbd71"
+        },
+        {
+          "path": "reference/proto/syntra/v1/notification.proto",
+          "fromSha256": "323ba55a5130db88c433d32e5ed772a5c11bb2804a5873b231c1e5740c288bf7",
+          "toSha256": "211fe06a8163df9e1b85d10af5b187e2b28d8ecf0304301bff370aaf9db2b06b"
+        }
+      ]
     }
   ]
 }

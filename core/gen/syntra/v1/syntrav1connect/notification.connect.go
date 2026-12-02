@@ -36,6 +36,9 @@ const (
 	// NotificationServiceGetNotificationSummaryProcedure is the fully-qualified name of the
 	// NotificationService's GetNotificationSummary RPC.
 	NotificationServiceGetNotificationSummaryProcedure = "/syntra.v1.NotificationService/GetNotificationSummary"
+	// NotificationServiceWatchNotificationsProcedure is the fully-qualified name of the
+	// NotificationService's WatchNotifications RPC.
+	NotificationServiceWatchNotificationsProcedure = "/syntra.v1.NotificationService/WatchNotifications"
 	// NotificationServiceListNotificationsProcedure is the fully-qualified name of the
 	// NotificationService's ListNotifications RPC.
 	NotificationServiceListNotificationsProcedure = "/syntra.v1.NotificationService/ListNotifications"
@@ -50,6 +53,7 @@ const (
 // NotificationServiceClient is a client for the syntra.v1.NotificationService service.
 type NotificationServiceClient interface {
 	GetNotificationSummary(context.Context, *connect.Request[v1.GetNotificationSummaryRequest]) (*connect.Response[v1.GetNotificationSummaryResponse], error)
+	WatchNotifications(context.Context, *connect.Request[v1.WatchNotificationsRequest]) (*connect.ServerStreamForClient[v1.WatchNotificationsResponse], error)
 	ListNotifications(context.Context, *connect.Request[v1.ListNotificationsRequest]) (*connect.Response[v1.ListNotificationsResponse], error)
 	MarkNotificationsRead(context.Context, *connect.Request[v1.MarkNotificationsReadRequest]) (*connect.Response[v1.MarkNotificationsReadResponse], error)
 	MarkAllNotificationsRead(context.Context, *connect.Request[v1.MarkAllNotificationsReadRequest]) (*connect.Response[v1.MarkAllNotificationsReadResponse], error)
@@ -70,6 +74,12 @@ func NewNotificationServiceClient(httpClient connect.HTTPClient, baseURL string,
 			httpClient,
 			baseURL+NotificationServiceGetNotificationSummaryProcedure,
 			connect.WithSchema(notificationServiceMethods.ByName("GetNotificationSummary")),
+			connect.WithClientOptions(opts...),
+		),
+		watchNotifications: connect.NewClient[v1.WatchNotificationsRequest, v1.WatchNotificationsResponse](
+			httpClient,
+			baseURL+NotificationServiceWatchNotificationsProcedure,
+			connect.WithSchema(notificationServiceMethods.ByName("WatchNotifications")),
 			connect.WithClientOptions(opts...),
 		),
 		listNotifications: connect.NewClient[v1.ListNotificationsRequest, v1.ListNotificationsResponse](
@@ -96,6 +106,7 @@ func NewNotificationServiceClient(httpClient connect.HTTPClient, baseURL string,
 // notificationServiceClient implements NotificationServiceClient.
 type notificationServiceClient struct {
 	getNotificationSummary   *connect.Client[v1.GetNotificationSummaryRequest, v1.GetNotificationSummaryResponse]
+	watchNotifications       *connect.Client[v1.WatchNotificationsRequest, v1.WatchNotificationsResponse]
 	listNotifications        *connect.Client[v1.ListNotificationsRequest, v1.ListNotificationsResponse]
 	markNotificationsRead    *connect.Client[v1.MarkNotificationsReadRequest, v1.MarkNotificationsReadResponse]
 	markAllNotificationsRead *connect.Client[v1.MarkAllNotificationsReadRequest, v1.MarkAllNotificationsReadResponse]
@@ -104,6 +115,11 @@ type notificationServiceClient struct {
 // GetNotificationSummary calls syntra.v1.NotificationService.GetNotificationSummary.
 func (c *notificationServiceClient) GetNotificationSummary(ctx context.Context, req *connect.Request[v1.GetNotificationSummaryRequest]) (*connect.Response[v1.GetNotificationSummaryResponse], error) {
 	return c.getNotificationSummary.CallUnary(ctx, req)
+}
+
+// WatchNotifications calls syntra.v1.NotificationService.WatchNotifications.
+func (c *notificationServiceClient) WatchNotifications(ctx context.Context, req *connect.Request[v1.WatchNotificationsRequest]) (*connect.ServerStreamForClient[v1.WatchNotificationsResponse], error) {
+	return c.watchNotifications.CallServerStream(ctx, req)
 }
 
 // ListNotifications calls syntra.v1.NotificationService.ListNotifications.
@@ -124,6 +140,7 @@ func (c *notificationServiceClient) MarkAllNotificationsRead(ctx context.Context
 // NotificationServiceHandler is an implementation of the syntra.v1.NotificationService service.
 type NotificationServiceHandler interface {
 	GetNotificationSummary(context.Context, *connect.Request[v1.GetNotificationSummaryRequest]) (*connect.Response[v1.GetNotificationSummaryResponse], error)
+	WatchNotifications(context.Context, *connect.Request[v1.WatchNotificationsRequest], *connect.ServerStream[v1.WatchNotificationsResponse]) error
 	ListNotifications(context.Context, *connect.Request[v1.ListNotificationsRequest]) (*connect.Response[v1.ListNotificationsResponse], error)
 	MarkNotificationsRead(context.Context, *connect.Request[v1.MarkNotificationsReadRequest]) (*connect.Response[v1.MarkNotificationsReadResponse], error)
 	MarkAllNotificationsRead(context.Context, *connect.Request[v1.MarkAllNotificationsReadRequest]) (*connect.Response[v1.MarkAllNotificationsReadResponse], error)
@@ -140,6 +157,12 @@ func NewNotificationServiceHandler(svc NotificationServiceHandler, opts ...conne
 		NotificationServiceGetNotificationSummaryProcedure,
 		svc.GetNotificationSummary,
 		connect.WithSchema(notificationServiceMethods.ByName("GetNotificationSummary")),
+		connect.WithHandlerOptions(opts...),
+	)
+	notificationServiceWatchNotificationsHandler := connect.NewServerStreamHandler(
+		NotificationServiceWatchNotificationsProcedure,
+		svc.WatchNotifications,
+		connect.WithSchema(notificationServiceMethods.ByName("WatchNotifications")),
 		connect.WithHandlerOptions(opts...),
 	)
 	notificationServiceListNotificationsHandler := connect.NewUnaryHandler(
@@ -164,6 +187,8 @@ func NewNotificationServiceHandler(svc NotificationServiceHandler, opts ...conne
 		switch r.URL.Path {
 		case NotificationServiceGetNotificationSummaryProcedure:
 			notificationServiceGetNotificationSummaryHandler.ServeHTTP(w, r)
+		case NotificationServiceWatchNotificationsProcedure:
+			notificationServiceWatchNotificationsHandler.ServeHTTP(w, r)
 		case NotificationServiceListNotificationsProcedure:
 			notificationServiceListNotificationsHandler.ServeHTTP(w, r)
 		case NotificationServiceMarkNotificationsReadProcedure:
@@ -181,6 +206,10 @@ type UnimplementedNotificationServiceHandler struct{}
 
 func (UnimplementedNotificationServiceHandler) GetNotificationSummary(context.Context, *connect.Request[v1.GetNotificationSummaryRequest]) (*connect.Response[v1.GetNotificationSummaryResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.NotificationService.GetNotificationSummary is not implemented"))
+}
+
+func (UnimplementedNotificationServiceHandler) WatchNotifications(context.Context, *connect.Request[v1.WatchNotificationsRequest], *connect.ServerStream[v1.WatchNotificationsResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.NotificationService.WatchNotifications is not implemented"))
 }
 
 func (UnimplementedNotificationServiceHandler) ListNotifications(context.Context, *connect.Request[v1.ListNotificationsRequest]) (*connect.Response[v1.ListNotificationsResponse], error) {
