@@ -307,6 +307,112 @@ func (x *GetNotificationSummaryResponse) GetPollIntervalSeconds() uint32 {
 	return 0
 }
 
+type WatchNotificationsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WatchNotificationsRequest) Reset() {
+	*x = WatchNotificationsRequest{}
+	mi := &file_syntra_v1_notification_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WatchNotificationsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WatchNotificationsRequest) ProtoMessage() {}
+
+func (x *WatchNotificationsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_syntra_v1_notification_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WatchNotificationsRequest.ProtoReflect.Descriptor instead.
+func (*WatchNotificationsRequest) Descriptor() ([]byte, []int) {
+	return file_syntra_v1_notification_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *WatchNotificationsRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+// The first frame and subsequent changes carry the current counters. Idle
+// heartbeats repeat those counters. Clients resync through the unary API.
+type WatchNotificationsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UnreadCount   uint64                 `protobuf:"varint,1,opt,name=unread_count,json=unreadCount,proto3" json:"unread_count,omitempty"`
+	LastSequence  uint64                 `protobuf:"varint,2,opt,name=last_sequence,json=lastSequence,proto3" json:"last_sequence,omitempty"`
+	Heartbeat     bool                   `protobuf:"varint,3,opt,name=heartbeat,proto3" json:"heartbeat,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WatchNotificationsResponse) Reset() {
+	*x = WatchNotificationsResponse{}
+	mi := &file_syntra_v1_notification_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WatchNotificationsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WatchNotificationsResponse) ProtoMessage() {}
+
+func (x *WatchNotificationsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_syntra_v1_notification_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WatchNotificationsResponse.ProtoReflect.Descriptor instead.
+func (*WatchNotificationsResponse) Descriptor() ([]byte, []int) {
+	return file_syntra_v1_notification_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *WatchNotificationsResponse) GetUnreadCount() uint64 {
+	if x != nil {
+		return x.UnreadCount
+	}
+	return 0
+}
+
+func (x *WatchNotificationsResponse) GetLastSequence() uint64 {
+	if x != nil {
+		return x.LastSequence
+	}
+	return 0
+}
+
+func (x *WatchNotificationsResponse) GetHeartbeat() bool {
+	if x != nil {
+		return x.Heartbeat
+	}
+	return false
+}
+
 // Two listing modes. Ascending (newest_first false, the default) returns items
 // with sequence > after_sequence, oldest first, for "what is new since" use.
 // Newest first (newest_first true) returns items with sequence < before_sequence,
@@ -328,7 +434,7 @@ type ListNotificationsRequest struct {
 
 func (x *ListNotificationsRequest) Reset() {
 	*x = ListNotificationsRequest{}
-	mi := &file_syntra_v1_notification_proto_msgTypes[3]
+	mi := &file_syntra_v1_notification_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -340,7 +446,7 @@ func (x *ListNotificationsRequest) String() string {
 func (*ListNotificationsRequest) ProtoMessage() {}
 
 func (x *ListNotificationsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_notification_proto_msgTypes[3]
+	mi := &file_syntra_v1_notification_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -353,7 +459,7 @@ func (x *ListNotificationsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListNotificationsRequest.ProtoReflect.Descriptor instead.
 func (*ListNotificationsRequest) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_notification_proto_rawDescGZIP(), []int{3}
+	return file_syntra_v1_notification_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ListNotificationsRequest) GetWorkspaceId() string {
@@ -415,7 +521,7 @@ type ListNotificationsResponse struct {
 
 func (x *ListNotificationsResponse) Reset() {
 	*x = ListNotificationsResponse{}
-	mi := &file_syntra_v1_notification_proto_msgTypes[4]
+	mi := &file_syntra_v1_notification_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -427,7 +533,7 @@ func (x *ListNotificationsResponse) String() string {
 func (*ListNotificationsResponse) ProtoMessage() {}
 
 func (x *ListNotificationsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_notification_proto_msgTypes[4]
+	mi := &file_syntra_v1_notification_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -440,7 +546,7 @@ func (x *ListNotificationsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListNotificationsResponse.ProtoReflect.Descriptor instead.
 func (*ListNotificationsResponse) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_notification_proto_rawDescGZIP(), []int{4}
+	return file_syntra_v1_notification_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ListNotificationsResponse) GetItems() []*NotificationItem {
@@ -481,7 +587,7 @@ type MarkNotificationsReadRequest struct {
 
 func (x *MarkNotificationsReadRequest) Reset() {
 	*x = MarkNotificationsReadRequest{}
-	mi := &file_syntra_v1_notification_proto_msgTypes[5]
+	mi := &file_syntra_v1_notification_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -493,7 +599,7 @@ func (x *MarkNotificationsReadRequest) String() string {
 func (*MarkNotificationsReadRequest) ProtoMessage() {}
 
 func (x *MarkNotificationsReadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_notification_proto_msgTypes[5]
+	mi := &file_syntra_v1_notification_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -506,7 +612,7 @@ func (x *MarkNotificationsReadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MarkNotificationsReadRequest.ProtoReflect.Descriptor instead.
 func (*MarkNotificationsReadRequest) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_notification_proto_rawDescGZIP(), []int{5}
+	return file_syntra_v1_notification_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *MarkNotificationsReadRequest) GetWorkspaceId() string {
@@ -533,7 +639,7 @@ type MarkNotificationsReadResponse struct {
 
 func (x *MarkNotificationsReadResponse) Reset() {
 	*x = MarkNotificationsReadResponse{}
-	mi := &file_syntra_v1_notification_proto_msgTypes[6]
+	mi := &file_syntra_v1_notification_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -545,7 +651,7 @@ func (x *MarkNotificationsReadResponse) String() string {
 func (*MarkNotificationsReadResponse) ProtoMessage() {}
 
 func (x *MarkNotificationsReadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_notification_proto_msgTypes[6]
+	mi := &file_syntra_v1_notification_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -558,7 +664,7 @@ func (x *MarkNotificationsReadResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MarkNotificationsReadResponse.ProtoReflect.Descriptor instead.
 func (*MarkNotificationsReadResponse) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_notification_proto_rawDescGZIP(), []int{6}
+	return file_syntra_v1_notification_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *MarkNotificationsReadResponse) GetUnreadCount() uint64 {
@@ -585,7 +691,7 @@ type MarkAllNotificationsReadRequest struct {
 
 func (x *MarkAllNotificationsReadRequest) Reset() {
 	*x = MarkAllNotificationsReadRequest{}
-	mi := &file_syntra_v1_notification_proto_msgTypes[7]
+	mi := &file_syntra_v1_notification_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -597,7 +703,7 @@ func (x *MarkAllNotificationsReadRequest) String() string {
 func (*MarkAllNotificationsReadRequest) ProtoMessage() {}
 
 func (x *MarkAllNotificationsReadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_notification_proto_msgTypes[7]
+	mi := &file_syntra_v1_notification_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -610,7 +716,7 @@ func (x *MarkAllNotificationsReadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MarkAllNotificationsReadRequest.ProtoReflect.Descriptor instead.
 func (*MarkAllNotificationsReadRequest) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_notification_proto_rawDescGZIP(), []int{7}
+	return file_syntra_v1_notification_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *MarkAllNotificationsReadRequest) GetWorkspaceId() string {
@@ -637,7 +743,7 @@ type MarkAllNotificationsReadResponse struct {
 
 func (x *MarkAllNotificationsReadResponse) Reset() {
 	*x = MarkAllNotificationsReadResponse{}
-	mi := &file_syntra_v1_notification_proto_msgTypes[8]
+	mi := &file_syntra_v1_notification_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -649,7 +755,7 @@ func (x *MarkAllNotificationsReadResponse) String() string {
 func (*MarkAllNotificationsReadResponse) ProtoMessage() {}
 
 func (x *MarkAllNotificationsReadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_notification_proto_msgTypes[8]
+	mi := &file_syntra_v1_notification_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -662,7 +768,7 @@ func (x *MarkAllNotificationsReadResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MarkAllNotificationsReadResponse.ProtoReflect.Descriptor instead.
 func (*MarkAllNotificationsReadResponse) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_notification_proto_rawDescGZIP(), []int{8}
+	return file_syntra_v1_notification_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *MarkAllNotificationsReadResponse) GetUnreadCount() uint64 {
@@ -702,7 +808,13 @@ const file_syntra_v1_notification_proto_rawDesc = "" +
 	"\x1eGetNotificationSummaryResponse\x12!\n" +
 	"\funread_count\x18\x01 \x01(\x04R\vunreadCount\x12#\n" +
 	"\rlast_sequence\x18\x02 \x01(\x04R\flastSequence\x122\n" +
-	"\x15poll_interval_seconds\x18\x03 \x01(\rR\x13pollIntervalSeconds\"\xee\x01\n" +
+	"\x15poll_interval_seconds\x18\x03 \x01(\rR\x13pollIntervalSeconds\">\n" +
+	"\x19WatchNotificationsRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\"\x82\x01\n" +
+	"\x1aWatchNotificationsResponse\x12!\n" +
+	"\funread_count\x18\x01 \x01(\x04R\vunreadCount\x12#\n" +
+	"\rlast_sequence\x18\x02 \x01(\x04R\flastSequence\x12\x1c\n" +
+	"\theartbeat\x18\x03 \x01(\bR\theartbeat\"\xee\x01\n" +
 	"\x18ListNotificationsRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12%\n" +
 	"\x0eafter_sequence\x18\x02 \x01(\x04R\rafterSequence\x12\x1b\n" +
@@ -740,9 +852,10 @@ const file_syntra_v1_notification_proto_rawDesc = "" +
 	"%NOTIFICATION_KIND_INVITATION_ACCEPTED\x10\t\x12%\n" +
 	"!NOTIFICATION_KIND_ADDED_TO_THREAD\x10\n" +
 	"\x12+\n" +
-	"'NOTIFICATION_KIND_SLACK_CAPTURE_DELETED\x10\v\"\x04\b\a\x10\a* NOTIFICATION_KIND_ACCESS_REVOKED2\xc5\x03\n" +
+	"'NOTIFICATION_KIND_SLACK_CAPTURE_DELETED\x10\v\"\x04\b\a\x10\a* NOTIFICATION_KIND_ACCESS_REVOKED2\xaa\x04\n" +
 	"\x13NotificationService\x12m\n" +
-	"\x16GetNotificationSummary\x12(.syntra.v1.GetNotificationSummaryRequest\x1a).syntra.v1.GetNotificationSummaryResponse\x12^\n" +
+	"\x16GetNotificationSummary\x12(.syntra.v1.GetNotificationSummaryRequest\x1a).syntra.v1.GetNotificationSummaryResponse\x12c\n" +
+	"\x12WatchNotifications\x12$.syntra.v1.WatchNotificationsRequest\x1a%.syntra.v1.WatchNotificationsResponse0\x01\x12^\n" +
 	"\x11ListNotifications\x12#.syntra.v1.ListNotificationsRequest\x1a$.syntra.v1.ListNotificationsResponse\x12j\n" +
 	"\x15MarkNotificationsRead\x12'.syntra.v1.MarkNotificationsReadRequest\x1a(.syntra.v1.MarkNotificationsReadResponse\x12s\n" +
 	"\x18MarkAllNotificationsRead\x12*.syntra.v1.MarkAllNotificationsReadRequest\x1a+.syntra.v1.MarkAllNotificationsReadResponseB)Z'syntra.local/mcp/gen/syntra/v1;syntrav1b\x06proto3"
@@ -760,34 +873,38 @@ func file_syntra_v1_notification_proto_rawDescGZIP() []byte {
 }
 
 var file_syntra_v1_notification_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_syntra_v1_notification_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_syntra_v1_notification_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
 var file_syntra_v1_notification_proto_goTypes = []any{
 	(NotificationKind)(0),                    // 0: syntra.v1.NotificationKind
 	(*NotificationItem)(nil),                 // 1: syntra.v1.NotificationItem
 	(*GetNotificationSummaryRequest)(nil),    // 2: syntra.v1.GetNotificationSummaryRequest
 	(*GetNotificationSummaryResponse)(nil),   // 3: syntra.v1.GetNotificationSummaryResponse
-	(*ListNotificationsRequest)(nil),         // 4: syntra.v1.ListNotificationsRequest
-	(*ListNotificationsResponse)(nil),        // 5: syntra.v1.ListNotificationsResponse
-	(*MarkNotificationsReadRequest)(nil),     // 6: syntra.v1.MarkNotificationsReadRequest
-	(*MarkNotificationsReadResponse)(nil),    // 7: syntra.v1.MarkNotificationsReadResponse
-	(*MarkAllNotificationsReadRequest)(nil),  // 8: syntra.v1.MarkAllNotificationsReadRequest
-	(*MarkAllNotificationsReadResponse)(nil), // 9: syntra.v1.MarkAllNotificationsReadResponse
-	(*timestamppb.Timestamp)(nil),            // 10: google.protobuf.Timestamp
+	(*WatchNotificationsRequest)(nil),        // 4: syntra.v1.WatchNotificationsRequest
+	(*WatchNotificationsResponse)(nil),       // 5: syntra.v1.WatchNotificationsResponse
+	(*ListNotificationsRequest)(nil),         // 6: syntra.v1.ListNotificationsRequest
+	(*ListNotificationsResponse)(nil),        // 7: syntra.v1.ListNotificationsResponse
+	(*MarkNotificationsReadRequest)(nil),     // 8: syntra.v1.MarkNotificationsReadRequest
+	(*MarkNotificationsReadResponse)(nil),    // 9: syntra.v1.MarkNotificationsReadResponse
+	(*MarkAllNotificationsReadRequest)(nil),  // 10: syntra.v1.MarkAllNotificationsReadRequest
+	(*MarkAllNotificationsReadResponse)(nil), // 11: syntra.v1.MarkAllNotificationsReadResponse
+	(*timestamppb.Timestamp)(nil),            // 12: google.protobuf.Timestamp
 }
 var file_syntra_v1_notification_proto_depIdxs = []int32{
 	0,  // 0: syntra.v1.NotificationItem.kind:type_name -> syntra.v1.NotificationKind
-	10, // 1: syntra.v1.NotificationItem.created_at:type_name -> google.protobuf.Timestamp
+	12, // 1: syntra.v1.NotificationItem.created_at:type_name -> google.protobuf.Timestamp
 	1,  // 2: syntra.v1.ListNotificationsResponse.items:type_name -> syntra.v1.NotificationItem
 	2,  // 3: syntra.v1.NotificationService.GetNotificationSummary:input_type -> syntra.v1.GetNotificationSummaryRequest
-	4,  // 4: syntra.v1.NotificationService.ListNotifications:input_type -> syntra.v1.ListNotificationsRequest
-	6,  // 5: syntra.v1.NotificationService.MarkNotificationsRead:input_type -> syntra.v1.MarkNotificationsReadRequest
-	8,  // 6: syntra.v1.NotificationService.MarkAllNotificationsRead:input_type -> syntra.v1.MarkAllNotificationsReadRequest
-	3,  // 7: syntra.v1.NotificationService.GetNotificationSummary:output_type -> syntra.v1.GetNotificationSummaryResponse
-	5,  // 8: syntra.v1.NotificationService.ListNotifications:output_type -> syntra.v1.ListNotificationsResponse
-	7,  // 9: syntra.v1.NotificationService.MarkNotificationsRead:output_type -> syntra.v1.MarkNotificationsReadResponse
-	9,  // 10: syntra.v1.NotificationService.MarkAllNotificationsRead:output_type -> syntra.v1.MarkAllNotificationsReadResponse
-	7,  // [7:11] is the sub-list for method output_type
-	3,  // [3:7] is the sub-list for method input_type
+	4,  // 4: syntra.v1.NotificationService.WatchNotifications:input_type -> syntra.v1.WatchNotificationsRequest
+	6,  // 5: syntra.v1.NotificationService.ListNotifications:input_type -> syntra.v1.ListNotificationsRequest
+	8,  // 6: syntra.v1.NotificationService.MarkNotificationsRead:input_type -> syntra.v1.MarkNotificationsReadRequest
+	10, // 7: syntra.v1.NotificationService.MarkAllNotificationsRead:input_type -> syntra.v1.MarkAllNotificationsReadRequest
+	3,  // 8: syntra.v1.NotificationService.GetNotificationSummary:output_type -> syntra.v1.GetNotificationSummaryResponse
+	5,  // 9: syntra.v1.NotificationService.WatchNotifications:output_type -> syntra.v1.WatchNotificationsResponse
+	7,  // 10: syntra.v1.NotificationService.ListNotifications:output_type -> syntra.v1.ListNotificationsResponse
+	9,  // 11: syntra.v1.NotificationService.MarkNotificationsRead:output_type -> syntra.v1.MarkNotificationsReadResponse
+	11, // 12: syntra.v1.NotificationService.MarkAllNotificationsRead:output_type -> syntra.v1.MarkAllNotificationsReadResponse
+	8,  // [8:13] is the sub-list for method output_type
+	3,  // [3:8] is the sub-list for method input_type
 	3,  // [3:3] is the sub-list for extension type_name
 	3,  // [3:3] is the sub-list for extension extendee
 	0,  // [0:3] is the sub-list for field type_name
@@ -804,7 +921,7 @@ func file_syntra_v1_notification_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_syntra_v1_notification_proto_rawDesc), len(file_syntra_v1_notification_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   9,
+			NumMessages:   11,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

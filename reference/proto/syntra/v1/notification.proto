@@ -11,6 +11,7 @@ option go_package = "syntra.local/mcp/gen/syntra/v1;syntrav1";
 // Items carry references only, never message content.
 service NotificationService {
   rpc GetNotificationSummary(GetNotificationSummaryRequest) returns (GetNotificationSummaryResponse);
+  rpc WatchNotifications(WatchNotificationsRequest) returns (stream WatchNotificationsResponse);
   rpc ListNotifications(ListNotificationsRequest) returns (ListNotificationsResponse);
   rpc MarkNotificationsRead(MarkNotificationsReadRequest) returns (MarkNotificationsReadResponse);
   rpc MarkAllNotificationsRead(MarkAllNotificationsReadRequest) returns (MarkAllNotificationsReadResponse);
@@ -54,6 +55,18 @@ message GetNotificationSummaryResponse {
   uint64 unread_count = 1;
   uint64 last_sequence = 2;
   uint32 poll_interval_seconds = 3;
+}
+
+message WatchNotificationsRequest {
+  string workspace_id = 1;
+}
+
+// The first frame and subsequent changes carry the current counters. Idle
+// heartbeats repeat those counters. Clients resync through the unary API.
+message WatchNotificationsResponse {
+  uint64 unread_count = 1;
+  uint64 last_sequence = 2;
+  bool heartbeat = 3;
 }
 
 // Two listing modes. Ascending (newest_first false, the default) returns items
