@@ -101,6 +101,9 @@ const (
 	// MessageServiceListMessagesProcedure is the fully-qualified name of the MessageService's
 	// ListMessages RPC.
 	MessageServiceListMessagesProcedure = "/syntra.v1.MessageService/ListMessages"
+	// MessageServiceSearchMessagesProcedure is the fully-qualified name of the MessageService's
+	// SearchMessages RPC.
+	MessageServiceSearchMessagesProcedure = "/syntra.v1.MessageService/SearchMessages"
 	// MessageServiceSavePreparedMessageProcedure is the fully-qualified name of the MessageService's
 	// SavePreparedMessage RPC.
 	MessageServiceSavePreparedMessageProcedure = "/syntra.v1.MessageService/SavePreparedMessage"
@@ -739,6 +742,7 @@ func (UnimplementedThreadServiceHandler) DeleteSlackCapture(context.Context, *co
 // MessageServiceClient is a client for the syntra.v1.MessageService service.
 type MessageServiceClient interface {
 	ListMessages(context.Context, *connect.Request[v1.ListMessagesRequest]) (*connect.Response[v1.ListMessagesResponse], error)
+	SearchMessages(context.Context, *connect.Request[v1.SearchMessagesRequest]) (*connect.Response[v1.SearchMessagesResponse], error)
 	SavePreparedMessage(context.Context, *connect.Request[v1.SavePreparedMessageRequest]) (*connect.Response[v1.SavePreparedMessageResponse], error)
 	PublishMessage(context.Context, *connect.Request[v1.PublishMessageRequest]) (*connect.Response[v1.PublishMessageResponse], error)
 	DiscardPreparedMessage(context.Context, *connect.Request[v1.DiscardPreparedMessageRequest]) (*connect.Response[v1.DiscardPreparedMessageResponse], error)
@@ -764,6 +768,12 @@ func NewMessageServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			httpClient,
 			baseURL+MessageServiceListMessagesProcedure,
 			connect.WithSchema(messageServiceMethods.ByName("ListMessages")),
+			connect.WithClientOptions(opts...),
+		),
+		searchMessages: connect.NewClient[v1.SearchMessagesRequest, v1.SearchMessagesResponse](
+			httpClient,
+			baseURL+MessageServiceSearchMessagesProcedure,
+			connect.WithSchema(messageServiceMethods.ByName("SearchMessages")),
 			connect.WithClientOptions(opts...),
 		),
 		savePreparedMessage: connect.NewClient[v1.SavePreparedMessageRequest, v1.SavePreparedMessageResponse](
@@ -820,6 +830,7 @@ func NewMessageServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 // messageServiceClient implements MessageServiceClient.
 type messageServiceClient struct {
 	listMessages           *connect.Client[v1.ListMessagesRequest, v1.ListMessagesResponse]
+	searchMessages         *connect.Client[v1.SearchMessagesRequest, v1.SearchMessagesResponse]
 	savePreparedMessage    *connect.Client[v1.SavePreparedMessageRequest, v1.SavePreparedMessageResponse]
 	publishMessage         *connect.Client[v1.PublishMessageRequest, v1.PublishMessageResponse]
 	discardPreparedMessage *connect.Client[v1.DiscardPreparedMessageRequest, v1.DiscardPreparedMessageResponse]
@@ -833,6 +844,11 @@ type messageServiceClient struct {
 // ListMessages calls syntra.v1.MessageService.ListMessages.
 func (c *messageServiceClient) ListMessages(ctx context.Context, req *connect.Request[v1.ListMessagesRequest]) (*connect.Response[v1.ListMessagesResponse], error) {
 	return c.listMessages.CallUnary(ctx, req)
+}
+
+// SearchMessages calls syntra.v1.MessageService.SearchMessages.
+func (c *messageServiceClient) SearchMessages(ctx context.Context, req *connect.Request[v1.SearchMessagesRequest]) (*connect.Response[v1.SearchMessagesResponse], error) {
+	return c.searchMessages.CallUnary(ctx, req)
 }
 
 // SavePreparedMessage calls syntra.v1.MessageService.SavePreparedMessage.
@@ -878,6 +894,7 @@ func (c *messageServiceClient) SetMessageReaction(ctx context.Context, req *conn
 // MessageServiceHandler is an implementation of the syntra.v1.MessageService service.
 type MessageServiceHandler interface {
 	ListMessages(context.Context, *connect.Request[v1.ListMessagesRequest]) (*connect.Response[v1.ListMessagesResponse], error)
+	SearchMessages(context.Context, *connect.Request[v1.SearchMessagesRequest]) (*connect.Response[v1.SearchMessagesResponse], error)
 	SavePreparedMessage(context.Context, *connect.Request[v1.SavePreparedMessageRequest]) (*connect.Response[v1.SavePreparedMessageResponse], error)
 	PublishMessage(context.Context, *connect.Request[v1.PublishMessageRequest]) (*connect.Response[v1.PublishMessageResponse], error)
 	DiscardPreparedMessage(context.Context, *connect.Request[v1.DiscardPreparedMessageRequest]) (*connect.Response[v1.DiscardPreparedMessageResponse], error)
@@ -899,6 +916,12 @@ func NewMessageServiceHandler(svc MessageServiceHandler, opts ...connect.Handler
 		MessageServiceListMessagesProcedure,
 		svc.ListMessages,
 		connect.WithSchema(messageServiceMethods.ByName("ListMessages")),
+		connect.WithHandlerOptions(opts...),
+	)
+	messageServiceSearchMessagesHandler := connect.NewUnaryHandler(
+		MessageServiceSearchMessagesProcedure,
+		svc.SearchMessages,
+		connect.WithSchema(messageServiceMethods.ByName("SearchMessages")),
 		connect.WithHandlerOptions(opts...),
 	)
 	messageServiceSavePreparedMessageHandler := connect.NewUnaryHandler(
@@ -953,6 +976,8 @@ func NewMessageServiceHandler(svc MessageServiceHandler, opts ...connect.Handler
 		switch r.URL.Path {
 		case MessageServiceListMessagesProcedure:
 			messageServiceListMessagesHandler.ServeHTTP(w, r)
+		case MessageServiceSearchMessagesProcedure:
+			messageServiceSearchMessagesHandler.ServeHTTP(w, r)
 		case MessageServiceSavePreparedMessageProcedure:
 			messageServiceSavePreparedMessageHandler.ServeHTTP(w, r)
 		case MessageServicePublishMessageProcedure:
@@ -980,6 +1005,10 @@ type UnimplementedMessageServiceHandler struct{}
 
 func (UnimplementedMessageServiceHandler) ListMessages(context.Context, *connect.Request[v1.ListMessagesRequest]) (*connect.Response[v1.ListMessagesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.MessageService.ListMessages is not implemented"))
+}
+
+func (UnimplementedMessageServiceHandler) SearchMessages(context.Context, *connect.Request[v1.SearchMessagesRequest]) (*connect.Response[v1.SearchMessagesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.MessageService.SearchMessages is not implemented"))
 }
 
 func (UnimplementedMessageServiceHandler) SavePreparedMessage(context.Context, *connect.Request[v1.SavePreparedMessageRequest]) (*connect.Response[v1.SavePreparedMessageResponse], error) {

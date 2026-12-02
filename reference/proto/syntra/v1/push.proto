@@ -1,0 +1,56 @@
+syntax = "proto3";
+
+package syntra.v1;
+
+option go_package = "syntra.local/mcp/gen/syntra/v1;syntrav1";
+
+// PushService manages browser Web Push subscriptions for the signed-in human.
+// Tool credentials, agents and revoked members are rejected: a subscription is
+// the person's own device state, never something an agent can create or read.
+// A subscription is not workspace-scoped. Delivery carries a generic text and a
+// deep link of ids only, never message content, author names or thread titles.
+service PushService {
+  // Reports whether the server can send Web Push and its public VAPID key.
+  rpc GetPushConfig(GetPushConfigRequest) returns (GetPushConfigResponse);
+  // Registers or refreshes this browser's subscription. Idempotent by endpoint.
+  rpc RegisterPushSubscription(RegisterPushSubscriptionRequest) returns (RegisterPushSubscriptionResponse);
+  // Removes the caller's own subscription for an endpoint. Unknown and foreign
+  // endpoints are indistinguishable: both report removed = false.
+  rpc RemovePushSubscription(RemovePushSubscriptionRequest) returns (RemovePushSubscriptionResponse);
+}
+
+message GetPushConfigRequest {}
+
+message GetPushConfigResponse {
+  // False when the operator has not configured VAPID keys; the other fields are then empty/zero.
+  bool enabled = 1;
+  // Uncompressed P-256 point, base64url without padding (the applicationServerKey).
+  string vapid_public_key = 2;
+  // Upper bound of stored subscriptions per person; the oldest are evicted beyond it.
+  uint32 max_subscriptions = 3;
+}
+
+message RegisterPushSubscriptionRequest {
+  // HTTPS push service URL from PushSubscription.endpoint.
+  string endpoint = 1;
+  // Browser public key (65 bytes, base64url) from PushSubscription.toJSON().keys.p256dh.
+  string p256dh = 2;
+  // Auth secret (16 bytes, base64url) from PushSubscription.toJSON().keys.auth.
+  string auth = 3;
+  // Optional short device description for the person's own recognition. Bounded to 200 characters.
+  string user_agent = 4;
+}
+
+message RegisterPushSubscriptionResponse {
+  string subscription_id = 1;
+  // Subscriptions kept for the caller after this registration.
+  uint32 subscription_count = 2;
+}
+
+message RemovePushSubscriptionRequest {
+  string endpoint = 1;
+}
+
+message RemovePushSubscriptionResponse {
+  bool removed = 1;
+}
