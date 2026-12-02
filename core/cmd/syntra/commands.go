@@ -20,7 +20,7 @@ import (
 
 func isContentCommand(c string) bool {
 	switch c {
-	case "workspaces", "projects", "teams", "members", "resolve", "prepare", "reply", "link", "publish", "discard", "retry", "snapshot", "threads", "thread", "messages", "ancestry", "add-participant", "fork", "upload-attachment", "delete-attachment", "download-attachment":
+	case "workspaces", "projects", "teams", "members", "resolve", "prepare", "reply", "link", "publish", "discard", "retry", "snapshot", "threads", "thread", "messages", "ancestry", "close-thread", "add-participant", "fork", "upload-attachment", "delete-attachment", "download-attachment":
 		return true
 	}
 	return false
@@ -48,6 +48,9 @@ func runContent(parent context.Context, args []string) error {
 	recipients := f.String("recipients", "", "comma-separated people (names, @usernames or IDs; at most 10) for resolve")
 	asTeam := f.Bool("as-team", false, "resolve: address the whole selected --team")
 	thread := f.String("thread", "", "thread ID")
+	revision := f.String("revision", "", "close-thread: exact revision from syntra thread")
+	kind := f.String("kind", "", "close-thread: validated or without-validation")
+	reason := f.String("reason", "", "close-thread: reason for closure")
 	link := f.String("link", "", "Syntra thread or message link")
 	view := f.String("view", "published", "messages: published or own-prepared")
 	format := f.String("format", "json", "threads: json (default) or text with each thread's last-message age")
@@ -119,6 +122,10 @@ func runContent(parent context.Context, args []string) error {
 		for _, s := range []string{"workspace", "thread", "member", "request-id"} {
 			allowed[s] = true
 		}
+	case "close-thread":
+		for _, s := range []string{"workspace", "thread", "revision", "kind", "reason", "request-id"} {
+			allowed[s] = true
+		}
 	case "upload-attachment":
 		allowed["workspace"], allowed["file"], allowed["request-id"] = true, true, true
 	case "delete-attachment":
@@ -140,7 +147,7 @@ func runContent(parent context.Context, args []string) error {
 		allowed["base"] = true
 	}
 	switch args[0] {
-	case "thread", "messages", "ancestry", "add-participant", "fork", "reply":
+	case "thread", "messages", "ancestry", "close-thread", "add-participant", "fork", "reply":
 		allowed["link"] = true
 	}
 	requiresApproval := toolclient.OutboundApproval(args[0]) && *template == ""
@@ -182,6 +189,19 @@ func runContent(parent context.Context, args []string) error {
 		}
 	}
 	switch args[0] {
+	case "close-thread":
+		if (!linkSet && (*workspace == "" || *thread == "")) || *revision == "" || *requestID == "" {
+			return optionError(args[0], nil)
+		}
+		switch *kind {
+		case "validated":
+		case "without-validation":
+			if strings.TrimSpace(*reason) == "" {
+				return errors.New("--reason is required for --kind without-validation")
+			}
+		default:
+			return errors.New("--kind must be validated or without-validation")
+		}
 	case "upload-attachment":
 		if *workspace == "" || *file == "" || *file == "-" || *requestID == "" {
 			return optionError(args[0], nil)
@@ -402,6 +422,15 @@ func runContent(parent context.Context, args []string) error {
 		message, e = app.Fork(ctx, q)
 	case "add-participant":
 		message, e = app.AddParticipant(ctx, *workspace, *thread, members[0], *requestID)
+	case "close-thread":
+		closure := v1.ClosureKind_CLOSURE_KIND_VALIDATED
+		if *kind == "without-validation" {
+			closure = v1.ClosureKind_CLOSURE_KIND_WITHOUT_VALIDATION
+		}
+		message, e = app.CloseThread(ctx, &v1.CloseThreadRequest{
+			WorkspaceId: *workspace, ThreadId: *thread, ExpectedRevision: *revision,
+			RequestId: *requestID, Kind: closure, Reason: *reason,
+		})
 	case "retry":
 		message, e = app.Retry(ctx, *request)
 	default:

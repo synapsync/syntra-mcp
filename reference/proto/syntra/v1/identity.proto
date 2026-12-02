@@ -75,6 +75,8 @@ message UserProfile {
   bool profile_complete = 6;
   // profile_revision increases by one on every accepted profile change.
   int64 profile_revision = 7;
+  // Stable catalog ID. An empty value uses initials.
+  string avatar_id = 8;
 }
 
 // Workspace is a currently accessible active workspace, without private fields.
@@ -101,6 +103,7 @@ message WorkspaceMember {
   google.protobuf.Timestamp joined_at = 4;
   // Workspace directory and member state return the profile username when set.
   string username = 5;
+  string avatar_id = 6;
 }
 
 // Invitation is admin-only metadata; raw tokens/digests never appear here.
@@ -144,6 +147,8 @@ message UpdateMyProfileRequest {
   // request_id is a canonical UUID. An exact retry with the same request id and
   // the same content returns the canonical profile without a second change.
   string request_id = 5;
+  // Omitted preserves the current avatar. An empty value restores initials.
+  optional string avatar_id = 6;
 }
 
 // UpdateMyProfileResponse is the canonical persisted state of the caller's profile.

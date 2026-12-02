@@ -68,6 +68,7 @@ type contentFixture struct {
 	threadState         v1.ThreadState
 	threadPrivate       bool
 	participantRequests []*v1.AddThreadParticipantRequest
+	closeRequest        *v1.CloseThreadRequest
 	forkRequests        int
 	forkResponse        *v1.Thread
 	tamper              string
@@ -1262,6 +1263,36 @@ func TestCompiledCLIReplyRevision(t *testing.T) {
 		} else if err != nil || f.calls != 1 {
 			t.Fatalf("valid revision: %v %s", err, out)
 		}
+	}
+}
+
+func (f *contentFixture) CloseThread(_ context.Context, request *connect.Request[v1.CloseThreadRequest]) (*connect.Response[v1.CloseThreadResponse], error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.closeRequest = proto.CloneOf(request.Msg)
+	return connect.NewResponse(&v1.CloseThreadResponse{Thread: &v1.Thread{
+		Id: request.Msg.ThreadId, WorkspaceId: request.Msg.WorkspaceId,
+		State: v1.ThreadState_THREAD_STATE_CLOSED, Revision: rev(89),
+	}}), nil
+}
+
+func TestCompiledCLICloseThread(t *testing.T) {
+	app, f, dir, ca := setupContent(t)
+	binary := testsupport.BuildCLI(t, "../../cmd/syntra", ca)
+	app.store.Close()
+	requestID := request().RequestId
+	args := []string{"close-thread", "--profile-dir", dir, "--workspace", workspaceID, "--thread", threadID,
+		"--revision", rev(88), "--kind", "without-validation", "--reason", "Closed by workspace admin", "--request-id", requestID}
+	raw, err := cliCall(t, binary, args...)
+	if err != nil {
+		t.Fatalf("close-thread: %v %s", err, raw)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	want := &v1.CloseThreadRequest{WorkspaceId: workspaceID, ThreadId: threadID, ExpectedRevision: rev(88),
+		Kind: v1.ClosureKind_CLOSURE_KIND_WITHOUT_VALIDATION, Reason: "Closed by workspace admin", RequestId: requestID}
+	if !proto.Equal(f.closeRequest, want) {
+		t.Fatalf("close payload: got %v, want %v", f.closeRequest, want)
 	}
 }
 

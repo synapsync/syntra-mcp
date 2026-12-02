@@ -6,7 +6,7 @@ import "errors"
 // publish it, change its destination or retry an earlier transmission.
 func OutboundApproval(command string) bool {
 	switch command {
-	case "prepare", "reply", "link", "publish", "retry", "upload-attachment", "upload_attachment":
+	case "prepare", "reply", "link", "publish", "retry", "upload-attachment", "upload_attachment", "close-thread":
 		return true
 	default:
 		return false

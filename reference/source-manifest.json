@@ -75,7 +75,7 @@
       "exportSha256": "78c1aa7989ab9ac8d74ea3b822537a74719fc204cbc42d88c2c929f7a9418fe6"
     }
   ],
-  "sourceCommit": "40019e9d4531b792f703ff67064f6ca70c67fece",
+  "sourceCommit": "75f544715a00317995906c0ef4f6acede0f0541d",
   "currentFiles": [
     {
       "destination": "core/fixtures/content-integrity-message-anchors.json",
@@ -95,7 +95,7 @@
     },
     {
       "destination": "core/gen/syntra/v1/administration.pb.go",
-      "exportSha256": "6a2f2f67743f0a2be380eb7b892cdcf16d9b71c40e1cbfaab004a1311098adf8"
+      "exportSha256": "4daad5a5d63cb03fd75ab85f41b25586cff576305d8c505c1bfc0676ddea3876"
     },
     {
       "destination": "core/gen/syntra/v1/authored_content.pb.go",
@@ -111,7 +111,7 @@
     },
     {
       "destination": "core/gen/syntra/v1/identity.pb.go",
-      "exportSha256": "40d017813a0103a1997c527f476d6df9c3bfab63cacadda9ee988e3dab2c0881"
+      "exportSha256": "54de138d34241d7fdad076c8653a599e4a293c08af683c68568b774b636722ca"
     },
     {
       "destination": "core/gen/syntra/v1/integration.pb.go",
@@ -127,7 +127,7 @@
     },
     {
       "destination": "core/gen/syntra/v1/syntrav1connect/administration.connect.go",
-      "exportSha256": "88914e4566adc708466253583bdca61806f828a647bbfb4bfd2ba761166338a5"
+      "exportSha256": "b20b5cfa55cb338393cd69e3963126ec2a0ff9e9bc18d3f51a89b81ce736603a"
     },
     {
       "destination": "core/gen/syntra/v1/syntrav1connect/collaboration.connect.go",
@@ -171,7 +171,7 @@
     },
     {
       "destination": "reference/proto/syntra/v1/administration.proto",
-      "exportSha256": "04b883f32a57674607d5f7ceb14c173dde123032c25efb3815db17f609df2597"
+      "exportSha256": "54988543dec34e095ba440b38ab90d118f9b50b0c29cedd6be60a24c6155c945"
     },
     {
       "destination": "reference/proto/syntra/v1/authored_content.proto",
@@ -187,7 +187,7 @@
     },
     {
       "destination": "reference/proto/syntra/v1/identity.proto",
-      "exportSha256": "e95636f142fd7e50a16290c2afd0c25f778abc38c6fd790b234c1d07efffa3ce"
+      "exportSha256": "7d03e01564c6ca7c7bcd2a9dbc23ab32155b8b1f42060100fb3d62953c2bfd5b"
     },
     {
       "destination": "reference/proto/syntra/v1/integration.proto",
