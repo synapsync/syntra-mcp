@@ -67,6 +67,9 @@ func printHelp(name string) {
 	if toolclient.OutboundApproval(name) {
 		fmt.Fprintln(os.Stdout, toolclient.OutboundApprovalInstructions)
 	}
+	if name == "messages" {
+		fmt.Fprintln(os.Stdout, toolclient.PublishedCorrectionGuidance)
+	}
 	if name == "login" {
 		fmt.Fprintln(os.Stdout, `
 One login serves every agent session of the same OS user using the default

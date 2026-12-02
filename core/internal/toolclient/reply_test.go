@@ -31,6 +31,7 @@ func TestAuthoredRPCGuidance(t *testing.T) {
 		reason actionable.Reason
 		step   string
 	}{
+		{actionable.ReplyAllRequired, "destination.replyAll: true"},
 		{actionable.ThreadClosed, "reopens the thread in the Syntra web app"},
 		{actionable.ThreadNotPublished, "Publish its initial message"},
 		{actionable.ThreadTitleMismatch, "syntra prepare --template reply or syntra reply"},
@@ -72,6 +73,24 @@ func TestAuthoredRPCGuidance(t *testing.T) {
 	}
 	if got := safeAuthoredRPCError(connect.NewError(connect.CodeNotFound, actionable.New(actionable.ThreadClosed))).Error(); got != "API request failed (not_found)" {
 		t.Fatalf("unrelated status accepted: %q", got)
+	}
+}
+
+func TestQuotedReplyRejectsExplicitRecipientsBeforeMutation(t *testing.T) {
+	a, f, _, _ := setupContent(t)
+	r := fixtureReply()
+	r.Content.ReplyToMessageId = ptr(messageID)
+	r.Content.Destination = &v1.ContentDestination{Target: &v1.ContentDestination_LinkedMemberSet{
+		LinkedMemberSet: &v1.LinkedMemberSet{MemberIds: []string{otherID, formerPedroID}},
+	}}
+	snapshot, err := a.Prepare(context.Background(), r, "")
+	if snapshot != nil || err == nil || err.Error() != actionable.New(actionable.ReplyAllRequired).Error() {
+		t.Fatalf("quoted reply returned snapshot or unexpected error: %v", err)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.calls != 0 || f.threadReads != 0 {
+		t.Fatalf("invalid reply accessed the server: %d reads, %d mutations", f.threadReads, f.calls)
 	}
 }
 
@@ -229,6 +248,7 @@ func TestAnchoredReplyRejectsSubstitutedAnchorOnRetry(t *testing.T) {
 	r := fixtureReply()
 	r.Content.FormatVersion = 3
 	r.Content.ReplyToMessageId = ptr(messageID)
+	r.Content.Destination = &v1.ContentDestination{Target: &v1.ContentDestination_ReplyAll{ReplyAll: true}}
 	ctx := context.Background()
 	f.tamper = "reply-anchor"
 	if _, err := a.Prepare(ctx, r, ""); err == nil {

@@ -104,7 +104,10 @@ func DecodeUploadDescriptor(raw []byte) (AttachmentDescriptor, error) {
 // BindAttachments decorates an existing current-format request with the
 // server-returned descriptors, in the order the caller supplied.
 func BindAttachments(content *v1.AuthoredContent, uploads []AttachmentDescriptor) error {
-	if content == nil || !ci.IsCurrentFormat(content.FormatVersion) || len(content.Attachments) != 0 ||
+	if len(content.GetAttachments()) != 0 {
+		return fmt.Errorf("%w: attachments already exist in content.attachments; supply uploaded descriptors either there or in the separate attachments argument", ErrAttachment)
+	}
+	if content == nil || !ci.IsCurrentFormat(content.FormatVersion) ||
 		len(uploads) < 1 || len(uploads) > ci.MaxMessageAttachments {
 		return fmt.Errorf("%w: supply 1 to 4 staged descriptors in a single input location with current-format content", ErrAttachment)
 	}

@@ -199,6 +199,9 @@ func (a *App) prepare(ctx context.Context, in *v1.PrepareContentRequest, baseID 
 		}
 		return nil, e
 	}
+	if r.Update == nil && r.Content.ReplyToMessageId != nil && !r.Content.Destination.GetReplyAll() {
+		return nil, actionable.New(actionable.ReplyAllRequired)
+	}
 	if r.Update != nil {
 		var e error
 		var base *v1.AuthoredContentSnapshot

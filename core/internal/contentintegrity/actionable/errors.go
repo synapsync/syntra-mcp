@@ -39,6 +39,7 @@ const (
 	ForkSourceMemberInactive   Reason = "FORK_SOURCE_MEMBER_INACTIVE"
 	ForkWorkspaceUnavailable   Reason = "FORK_WORKSPACE_UNAVAILABLE"
 	ReplyParticipationRequired Reason = "REPLY_PARTICIPATION_REQUIRED"
+	ReplyAllRequired           Reason = "REPLY_ALL_REQUIRED"
 )
 
 const (
@@ -62,6 +63,7 @@ var reasons = map[Reason]guidance{
 	ForkExtraMemberIneligible:              {connect.CodeFailedPrecondition, "Select only active extra members of the workspace. Refresh the member list before retrying."},
 	ForkSourceMemberInactive:               {connect.CodeFailedPrecondition, "Select only active participants of the source thread with --source-member or sourceMemberIds. Use syntra thread or the MCP thread tool to check its participants."},
 	ForkWorkspaceUnavailable:               {connect.CodeNotFound, "Choose a workspace where your connected account is an active member. Check syntra workspaces or the MCP workspaces tool."},
+	ReplyAllRequired:                       {connect.CodeInvalidArgument, "This reply requires destination.replyAll: true. A reply with a quoted message goes to every other active participant. Check that audience before preparing again. To address specific recipients through CLI or MCP, prepare a reply without replyToMessageId. Nothing was written."},
 	ReplyParticipationRequired:             {connect.CodePermissionDenied, "To reply, your connected account must be a thread participant or workspace administrator. Ask a participant or administrator to add you to the thread."},
 	ThreadClosed:                           {connect.CodeFailedPrecondition, "The thread is closed. Closed threads accept no agent publication until a person reopens the thread in the Syntra web app."},
 	ThreadNotPublished:                     {connect.CodeFailedPrecondition, "The thread is still a private prepared. Publish its initial message before preparing or publishing a reply."},

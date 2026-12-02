@@ -25,3 +25,5 @@ func ValidateOutboundApproval(value string) error {
 		return errors.New("outbound approval requires reviewed or skip-review. " + OutboundApprovalInstructions)
 	}
 }
+
+const PublishedCorrectionGuidance = "Only the author can edit published text from the Syntra web app, while the thread is open and no recipient has read or reviewed the message in Syntra. Share the published message link when available. To add a missing attachment, offer a reply to the original and show the exact draft and attachment for approval before upload."

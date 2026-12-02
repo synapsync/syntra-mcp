@@ -221,8 +221,52 @@ func TestAttachmentStdioAndCLI(t *testing.T) {
 		t.Fatal(err)
 	}
 	checkBinding(runCLI("prepare", "--approval", "reviewed", "--file", cliRequestPath, "--attachment-json", string(noteUpload), "--attachment-json", string(imageUpload)), notes, image)
-	if raw := runCLI("reply", "--approval", "reviewed", "--workspace", workspaceID, "--thread", threadID, "--context-file", notePath, "--attachment-json", string(noteUpload)); !bytes.Contains(raw, []byte("Prepared message")) {
-		t.Fatalf("CLI reply did not prepare: %s", raw)
+	const replyBody = "Hola, @pgomez. Adjunto la captura de la factura.\n"
+	replyPath := filepath.Join(dir, "reply.md")
+	if err := os.WriteFile(replyPath, []byte(replyBody), 0600); err != nil {
+		t.Fatal(err)
+	}
+	f.api.mu.Lock()
+	publishesBeforeReply := f.api.publishes
+	f.api.mu.Unlock()
+	replyOutput := runCLI("reply", "--approval", "reviewed", "--workspace", workspaceID, "--thread", threadID,
+		"--message", messageID, "--context-file", replyPath, "--attachment-json", string(imageUpload))
+	_, retained, found := strings.Cut(string(replyOutput), "; retained request ")
+	base, _, ended := strings.Cut(retained, ".\n")
+	if !found || !ended {
+		t.Fatalf("CLI reply did not return the retained request ID: %s", replyOutput)
+	}
+	f.api.mu.Lock()
+	preparedReply := f.api.snapshots[base]
+	publishesAfterReply := f.api.publishes
+	f.api.mu.Unlock()
+	if preparedReply == nil || publishesAfterReply != publishesBeforeReply {
+		t.Fatal("reply must prepare exactly one private snapshot without publishing")
+	}
+	publishReply := &v1.PublishContentRequest{WorkspaceId: workspaceID, ExpectedAuthorUserId: ownerID, RequestId: id(), Current: expect(preparedReply)}
+	publishRaw, err := protojson.Marshal(publishReply)
+	if err != nil {
+		t.Fatal(err)
+	}
+	publishPath := filepath.Join(dir, "publish-reply.json")
+	if err := os.WriteFile(publishPath, publishRaw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	var publishedReply v1.AuthoredContentSnapshot
+	publishedRaw := runCLI("publish", "--approval", "reviewed", "--base", base, "--file", publishPath)
+	if err := protojson.Unmarshal(publishedRaw, &publishedReply); err != nil {
+		t.Fatal(err, string(publishedRaw))
+	}
+	body := publishedReply.GetContent()
+	imageProto, err := image.Proto()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if publishedReply.GetPublishedMessageId() == "" || body.GetContextMarkdown() != replyBody ||
+		body.GetReplyToMessageId() != messageID || !body.GetDestination().GetReplyAll() ||
+		len(body.GetAttachments()) != 1 || !proto.Equal(body.GetAttachments()[0], imageProto) ||
+		!bytes.Equal(contentDigest(body), publishedReply.GetReceipt().GetContentDigest()) {
+		t.Fatalf("published CLI reply lost its mention, anchor, audience or image: %s", publishedRaw)
 	}
 
 	readArgs := func(d toolclient.AttachmentDescriptor) map[string]any {
