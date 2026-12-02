@@ -123,10 +123,10 @@ func oversizeMessage(name string) string {
 }
 
 func result(value any, isError bool, oversize string) *mcp.CallToolResult {
-	return resultWithLinks(value, isError, oversize, nil)
+	return resultWithLinks(value, isError, oversize, nil, "")
 }
 
-func resultWithLinks(value any, isError bool, oversize string, profile *toolclient.Profile) *mcp.CallToolResult {
+func resultWithLinks(value any, isError bool, oversize string, profile *toolclient.Profile, linkedMessageID string) *mcp.CallToolResult {
 	var raw []byte
 	var e error
 	var notice string
@@ -137,6 +137,9 @@ func resultWithLinks(value any, isError bool, oversize string, profile *toolclie
 		}
 	} else {
 		raw, e = json.Marshal(value)
+	}
+	if e == nil {
+		raw, e = toolclient.AddLinkedMessage(value, raw, linkedMessageID)
 	}
 	if e != nil {
 		return toolError("result encoding failed; retain the original requestId for exact retry")
@@ -276,8 +279,8 @@ func handle(parent context.Context, cfg Config, name string, raw json.RawMessage
 		return toolError(writeFallback)
 	}
 	switch name {
-	case "thread", "threads", "messages":
-		return resultWithLinks(out, false, oversizeMessage(name), profile)
+	case "thread", "threads", "messages", "ancestry":
+		return resultWithLinks(out, false, oversizeMessage(name), profile, args.linkedMessageID)
 	default:
 		return result(out, false, oversizeMessage(name))
 	}
@@ -304,6 +307,7 @@ func identityStatus(connection *v1.ToolConnection, status toolclient.ConnectionS
 }
 
 type arguments struct {
+	linkedMessageID                                                            string
 	link                                                                       string
 	descriptor                                                                 toolclient.AttachmentDescriptor
 	path                                                                       string

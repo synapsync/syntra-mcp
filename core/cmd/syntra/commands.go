@@ -473,6 +473,21 @@ func runContent(parent context.Context, args []string) error {
 			if notice != "" {
 				fmt.Fprintln(os.Stderr, notice)
 			}
+			raw, err = toolclient.AddLinkedMessage(message, raw, *messageID)
+			if err != nil {
+				return errors.New("response encoding failed")
+			}
+		}
+		_, e = fmt.Fprintln(os.Stdout, string(raw))
+		return e
+	}
+	if args[0] == "ancestry" && *messageID != "" {
+		raw, err := json.Marshal(result)
+		if err == nil {
+			raw, err = toolclient.AddLinkedMessage(result, raw, *messageID)
+		}
+		if err != nil {
+			return errors.New("response encoding failed")
 		}
 		_, e = fmt.Fprintln(os.Stdout, string(raw))
 		return e

@@ -293,7 +293,7 @@ func TestLinkProcessParityAndCatalog(t *testing.T) {
 	threadLink := linkOrigin + "/#thread/" + workspaceID + "/" + threadID
 	messageLink := threadLink + "/m/" + messageID
 	for _, tc := range []struct{ name, input, want string }{
-		{"thread", threadLink, threadLink}, {"messages", messageLink, messageLink}, {"threads", "", threadLink},
+		{"thread", threadLink, threadLink}, {"messages", threadLink, messageLink}, {"threads", "", threadLink},
 	} {
 		args, cliFlags := ids, flags
 		if tc.name == "threads" {
@@ -336,6 +336,77 @@ func TestLinkProcessParityAndCatalog(t *testing.T) {
 	cliAncestry, err := cli("ancestry", "--link", ancestryLink)
 	if err != nil || !bytes.Equal(ancestryIDs, ancestryLinked) || !bytes.Equal(bytes.TrimSpace(cliAncestry), ancestryLinked) {
 		t.Fatalf("ancestry output changed with linked routing: %v", err)
+	}
+
+	const missingMessageID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+	for _, tc := range []struct {
+		name, command, link, target, view string
+		found                             bool
+	}{
+		{"published", "messages", messageLink, messageID, "", true},
+		{"missing", "messages", threadLink + "/m/" + missingMessageID, missingMessageID, "", false},
+		{"private preparation", "messages", threadLink + "/m/" + preparedID, preparedID, "own-prepared", false},
+		{"thread metadata", "thread", messageLink, messageID, "", false},
+		{"inherited", "ancestry", ancestryLink + "/m/" + messageID, messageID, "", true},
+		{"empty ancestry", "ancestry", messageLink, messageID, "", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			args := map[string]any{"link": tc.link}
+			flags := []string{"--link", tc.link}
+			if tc.view != "" {
+				args["view"] = tc.view
+				flags = append(flags, "--view", tc.view)
+			}
+			result := p.call(t, tc.command, args)
+			structured := toolResult(t, result, false)
+			cliOut, err := cli(tc.command, flags...)
+			if err != nil || !bytes.Equal(bytes.TrimSpace(cliOut), structured) {
+				t.Fatalf("CLI and MCP link focus differ: %v", err)
+			}
+			var display struct {
+				Content []struct{ Text string }
+			}
+			if err := json.Unmarshal(result["result"], &display); err != nil || len(display.Content) != 1 || display.Content[0].Text != string(structured) {
+				t.Fatal("MCP display differs from structured output")
+			}
+			type messageRow struct {
+				ID, Link string
+				Linked   *bool
+			}
+			var out struct {
+				LinkedMessageID    string
+				LinkedMessageFound *bool
+				Messages           []struct {
+					messageRow
+					Message messageRow
+				}
+				PreparedMessages []messageRow
+			}
+			if err := json.Unmarshal(structured, &out); err != nil || out.LinkedMessageID != tc.target || out.LinkedMessageFound == nil || *out.LinkedMessageFound != tc.found {
+				t.Fatalf("incorrect linked message metadata: %s (%v)", structured, err)
+			}
+			marked := 0
+			for _, entry := range out.Messages {
+				row := entry.messageRow
+				if tc.command == "ancestry" {
+					row = entry.Message
+				}
+				if row.Linked != nil {
+					marked++
+					if !*row.Linked || row.ID != tc.target || (tc.command == "messages" && row.Link != tc.link) {
+						t.Fatalf("wrong message marked: %s", structured)
+					}
+				}
+			}
+			for _, row := range out.PreparedMessages {
+				if row.Linked != nil {
+					t.Fatal("private preparation was marked")
+				}
+			}
+			if (tc.found && marked != 1) || (!tc.found && marked != 0) {
+				t.Fatalf("wrong number of marked messages: %s", structured)
+			}
+		})
 	}
 
 	participantRequest := id()
@@ -402,6 +473,7 @@ func TestLinkProcessParityAndCatalog(t *testing.T) {
 		strings.Replace(threadLink, linkOrigin, "https://other.example", 1),
 		threadLink + "?access_token=synthetic-private-value",
 		threadLink + "/extra", threadLink[:len(threadLink)-1],
+		strings.Replace(messageLink, "/#thread/", "/#ticket/", 1),
 		strings.Replace(threadLink, "/#", "/?key=value#", 1), "",
 	} {
 		raw := toolResult(t, p.call(t, "thread", map[string]any{"link": bad}), true)
@@ -431,14 +503,14 @@ func TestLinkProcessParityAndCatalog(t *testing.T) {
 func TestLinkResultHTTPAndBounds(t *testing.T) {
 	row := &v1.Thread{WorkspaceId: workspaceID, Id: threadID, Title: "Fixture title"}
 	http := toolclient.Profile{Version: 2, BrowserOrigin: "http://syntra.example"}
-	out := resultWithLinks(row, false, readOversize, &http)
+	out := resultWithLinks(row, false, readOversize, &http, "")
 	raw, err := json.Marshal(out)
 	if err != nil || out.IsError || len(out.Content) != 2 || bytes.Contains(raw, []byte(`"link"`)) || bytes.Count(raw, []byte("reconnect through browser login")) != 1 {
 		t.Fatal("HTTP origin should produce one notice without a link")
 	}
 	https := toolclient.Profile{Version: 2, BrowserOrigin: linkOrigin}
 	row.Title = strings.Repeat("x", MaxResultBytes/2)
-	out = resultWithLinks(row, false, readOversize, &https)
+	out = resultWithLinks(row, false, readOversize, &https, "")
 	if !out.IsError || out.StructuredContent != nil {
 		t.Fatal("oversized structured result should fail without partial output")
 	}

@@ -156,6 +156,7 @@ func (a *arguments) resolveLink(name string, profile toolclient.Profile) error {
 		}
 	default:
 		a.workspace, a.thread = ids.WorkspaceID, ids.ThreadID
+		a.linkedMessageID = ids.MessageID
 	}
 	return nil
 }

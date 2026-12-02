@@ -48,6 +48,7 @@ func TestLinkRoundTripAndRejections(t *testing.T) {
 		"nil":                  strings.Replace(base, thread, "00000000-0000-0000-0000-000000000000", 1),
 		"short":                base[:len(base)-1],
 		"empty fragment":       profile.BrowserOrigin + "/#",
+		"retired ticket route": strings.Replace(base, "/#thread/", "/#ticket/", 1),
 		"wrong message marker": base + "/x/" + message,
 		"encoded":              base + "/m/%63" + message[1:],
 		"oversized":            base + strings.Repeat("x", 2<<20),
@@ -68,6 +69,42 @@ func TestLinkRoundTripAndRejections(t *testing.T) {
 	}
 	if link, err := BuildLink(profile, ws, thread, "private message text"); link != "" || !errors.Is(err, ErrInvalidLink) {
 		t.Fatalf("expected invalid message ID, got %q, %v", link, err)
+	}
+}
+
+func TestAddLinkedMessage(t *testing.T) {
+	const target = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+	const other = "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
+	const row = `{"id":"` + target + `","contextMarkdown":"<details>café & 東京</details>"}`
+	const markedRow = `{"id":"` + target + `","contextMarkdown":"<details>café & 東京</details>","linked":true}`
+	const otherRow = `{"id":"` + other + `","replyToMessageId":"` + target + `"}`
+	const focus = `"linkedMessageId":"` + target + `","linkedMessageFound":`
+	const list = `{"messages":[` + otherRow + "," + row + `],"nextPageToken":"opaque"}`
+	for _, tc := range []struct {
+		name, raw, messageID, want string
+		value                      any
+	}{
+		{"thread link unchanged", list, "", list, &v1.ListMessagesResponse{}},
+		{"published match", list, target, `{` + focus + `true,"messages":[` + otherRow + "," + markedRow + `],"nextPageToken":"opaque"}`, &v1.ListMessagesResponse{}},
+		{"missing target", `{"messages":[` + otherRow + `]}`, target, `{` + focus + `false,"messages":[` + otherRow + `]}`, &v1.ListMessagesResponse{}},
+		{"empty published result", `{}`, target, `{` + focus + `false}`, &v1.ListMessagesResponse{}},
+		{"private preparation", `{"preparedMessages":[` + row + `]}`, target, `{` + focus + `false,"preparedMessages":[` + row + `]}`, &v1.ListMessagesResponse{}},
+		{"thread metadata", `{"id":"thread-id","forkedFrom":{"messageId":"` + target + `"}}`, target, `{` + focus + `false,"id":"thread-id","forkedFrom":{"messageId":"` + target + `"}}`, &v1.Thread{}},
+		{"inherited match", `{"messages":[{"originThreadId":"source","message":` + row + `}]}`, target, `{` + focus + `true,"messages":[{"originThreadId":"source","message":` + markedRow + `}]}`, &Ancestry{}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			raw, err := AddLinkedMessage(tc.value, []byte(tc.raw), tc.messageID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.messageID == "" && string(raw) != tc.raw {
+				t.Fatal("thread link changed the output bytes")
+			}
+			var got, want map[string]any
+			if json.Unmarshal(raw, &got) != nil || json.Unmarshal([]byte(tc.want), &want) != nil || !reflect.DeepEqual(got, want) {
+				t.Fatalf("got %s, want %s", raw, tc.want)
+			}
+		})
 	}
 }
 

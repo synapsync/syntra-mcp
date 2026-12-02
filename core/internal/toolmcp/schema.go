@@ -161,6 +161,14 @@ func toolDefinition(name string) *mcp.Tool {
 	case "messages":
 		description += " Published message results include link with an HTTPS browser-login profile. Private preparations omit link. " + toolclient.PublishedCorrectionGuidance
 	}
+	switch name {
+	case "thread":
+		description += " A message link adds linkedMessageId and linkedMessageFound: false because this tool returns thread metadata. Use messages with the same link to read the target."
+	case "messages":
+		description += " Pass a pasted Syntra message URL as link and focus on the message with linked: true. The result includes linkedMessageId and linkedMessageFound, which is false when the target is absent from the returned published messages."
+	case "ancestry":
+		description += " A message link adds linkedMessageId and linkedMessageFound, and sets linked: true on the inherited message when present."
+	}
 	return &mcp.Tool{Name: name, Description: description, InputSchema: schema, Annotations: &mcp.ToolAnnotations{ReadOnlyHint: readOnly, IdempotentHint: true}}
 }
 func addLinkSchema(name string, schema map[string]any, routeKeys []string) string {
