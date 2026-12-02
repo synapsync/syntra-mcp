@@ -588,6 +588,21 @@
           "toSha256": "323ba55a5130db88c433d32e5ed772a5c11bb2804a5873b231c1e5740c288bf7"
         }
       ]
+    },
+    {
+      "sourceCommit": "701d22bffd4d9982c7771d2d3512ae9fe37da63a",
+      "files": [
+        {
+          "path": "core/gen/syntra/v1/identity.pb.go",
+          "fromSha256": "40d017813a0103a1997c527f476d6df9c3bfab63cacadda9ee988e3dab2c0881",
+          "toSha256": "54de138d34241d7fdad076c8653a599e4a293c08af683c68568b774b636722ca"
+        },
+        {
+          "path": "reference/proto/syntra/v1/identity.proto",
+          "fromSha256": "e95636f142fd7e50a16290c2afd0c25f778abc38c6fd790b234c1d07efffa3ce",
+          "toSha256": "7d03e01564c6ca7c7bcd2a9dbc23ab32155b8b1f42060100fb3d62953c2bfd5b"
+        }
+      ]
     }
   ]
 }

@@ -379,8 +379,10 @@ type UserProfile struct {
 	ProfileComplete bool `protobuf:"varint,6,opt,name=profile_complete,json=profileComplete,proto3" json:"profile_complete,omitempty"`
 	// profile_revision increases by one on every accepted profile change.
 	ProfileRevision int64 `protobuf:"varint,7,opt,name=profile_revision,json=profileRevision,proto3" json:"profile_revision,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Stable catalog ID. An empty value uses initials.
+	AvatarId      string `protobuf:"bytes,8,opt,name=avatar_id,json=avatarId,proto3" json:"avatar_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UserProfile) Reset() {
@@ -460,6 +462,13 @@ func (x *UserProfile) GetProfileRevision() int64 {
 		return x.ProfileRevision
 	}
 	return 0
+}
+
+func (x *UserProfile) GetAvatarId() string {
+	if x != nil {
+		return x.AvatarId
+	}
+	return ""
 }
 
 // Workspace is a currently accessible active workspace, without private fields.
@@ -595,6 +604,7 @@ type WorkspaceMember struct {
 	JoinedAt    *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=joined_at,json=joinedAt,proto3" json:"joined_at,omitempty"`
 	// Workspace directory and member state return the profile username when set.
 	Username      string `protobuf:"bytes,5,opt,name=username,proto3" json:"username,omitempty"`
+	AvatarId      string `protobuf:"bytes,6,opt,name=avatar_id,json=avatarId,proto3" json:"avatar_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -660,6 +670,13 @@ func (x *WorkspaceMember) GetJoinedAt() *timestamppb.Timestamp {
 func (x *WorkspaceMember) GetUsername() string {
 	if x != nil {
 		return x.Username
+	}
+	return ""
+}
+
+func (x *WorkspaceMember) GetAvatarId() string {
+	if x != nil {
+		return x.AvatarId
 	}
 	return ""
 }
@@ -862,7 +879,9 @@ type UpdateMyProfileRequest struct {
 	ExpectedRevision int64 `protobuf:"varint,4,opt,name=expected_revision,json=expectedRevision,proto3" json:"expected_revision,omitempty"`
 	// request_id is a canonical UUID. An exact retry with the same request id and
 	// the same content returns the canonical profile without a second change.
-	RequestId     string `protobuf:"bytes,5,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	RequestId string `protobuf:"bytes,5,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	// Omitted preserves the current avatar. An empty value restores initials.
+	AvatarId      *string `protobuf:"bytes,6,opt,name=avatar_id,json=avatarId,proto3,oneof" json:"avatar_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -928,6 +947,13 @@ func (x *UpdateMyProfileRequest) GetExpectedRevision() int64 {
 func (x *UpdateMyProfileRequest) GetRequestId() string {
 	if x != nil {
 		return x.RequestId
+	}
+	return ""
+}
+
+func (x *UpdateMyProfileRequest) GetAvatarId() string {
+	if x != nil && x.AvatarId != nil {
+		return *x.AvatarId
 	}
 	return ""
 }
@@ -1909,7 +1935,7 @@ const file_syntra_v1_identity_proto_rawDesc = "" +
 	"\n" +
 	"\x18syntra/v1/identity.proto\x12\tsyntra.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"9\n" +
 	"\fSelfIdentity\x12)\n" +
-	"\x10provider_subject\x18\x01 \x01(\tR\x0fproviderSubject\"\xee\x01\n" +
+	"\x10provider_subject\x18\x01 \x01(\tR\x0fproviderSubject\"\x8b\x02\n" +
 	"\vUserProfile\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12\x1a\n" +
@@ -1918,7 +1944,8 @@ const file_syntra_v1_identity_proto_rawDesc = "" +
 	"first_name\x18\x04 \x01(\tR\tfirstName\x12\x1b\n" +
 	"\tlast_name\x18\x05 \x01(\tR\blastName\x12)\n" +
 	"\x10profile_complete\x18\x06 \x01(\bR\x0fprofileComplete\x12)\n" +
-	"\x10profile_revision\x18\a \x01(\x03R\x0fprofileRevision\"j\n" +
+	"\x10profile_revision\x18\a \x01(\x03R\x0fprofileRevision\x12\x1b\n" +
+	"\tavatar_id\x18\b \x01(\tR\bavatarId\"j\n" +
 	"\tWorkspace\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x129\n" +
@@ -1927,13 +1954,14 @@ const file_syntra_v1_identity_proto_rawDesc = "" +
 	"\x13WorkspaceMembership\x122\n" +
 	"\tworkspace\x18\x01 \x01(\v2\x14.syntra.v1.WorkspaceR\tworkspace\x12,\n" +
 	"\x04role\x18\x02 \x01(\x0e2\x18.syntra.v1.WorkspaceRoleR\x04role\x127\n" +
-	"\tjoined_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\bjoinedAt\"\xd0\x01\n" +
+	"\tjoined_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\bjoinedAt\"\xed\x01\n" +
 	"\x0fWorkspaceMember\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12,\n" +
 	"\x04role\x18\x03 \x01(\x0e2\x18.syntra.v1.WorkspaceRoleR\x04role\x127\n" +
 	"\tjoined_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\bjoinedAt\x12\x1a\n" +
-	"\busername\x18\x05 \x01(\tR\busername\"\x8b\x04\n" +
+	"\busername\x18\x05 \x01(\tR\busername\x12\x1b\n" +
+	"\tavatar_id\x18\x06 \x01(\tR\bavatarId\"\x8b\x04\n" +
 	"\n" +
 	"Invitation\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
@@ -1955,7 +1983,7 @@ const file_syntra_v1_identity_proto_rawDesc = "" +
 	"\fGetMeRequest\x12\x1b\n" +
 	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
-	"page_token\x18\x02 \x01(\tR\tpageToken\"\xbc\x01\n" +
+	"page_token\x18\x02 \x01(\tR\tpageToken\"\xec\x01\n" +
 	"\x16UpdateMyProfileRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12\x1d\n" +
 	"\n" +
@@ -1963,7 +1991,10 @@ const file_syntra_v1_identity_proto_rawDesc = "" +
 	"\tlast_name\x18\x03 \x01(\tR\blastName\x12+\n" +
 	"\x11expected_revision\x18\x04 \x01(\x03R\x10expectedRevision\x12\x1d\n" +
 	"\n" +
-	"request_id\x18\x05 \x01(\tR\trequestId\"K\n" +
+	"request_id\x18\x05 \x01(\tR\trequestId\x12 \n" +
+	"\tavatar_id\x18\x06 \x01(\tH\x00R\bavatarId\x88\x01\x01B\f\n" +
+	"\n" +
+	"_avatar_id\"K\n" +
 	"\x17UpdateMyProfileResponse\x120\n" +
 	"\aprofile\x18\x01 \x01(\v2\x16.syntra.v1.UserProfileR\aprofile\"\xde\x01\n" +
 	"\rGetMeResponse\x123\n" +
@@ -2197,6 +2228,7 @@ func file_syntra_v1_identity_proto_init() {
 	if File_syntra_v1_identity_proto != nil {
 		return
 	}
+	file_syntra_v1_identity_proto_msgTypes[7].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
