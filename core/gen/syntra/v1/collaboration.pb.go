@@ -4682,6 +4682,335 @@ func (x *ListMessagesResponse) GetNextPageToken() string {
 	return ""
 }
 
+// Full-text search over the effective body of published messages in one workspace. Read-only and
+// browser-session only: it carries no tool capability. Pending threads, private prepared messages and
+// withdrawn messages are never searched; a hit belongs to the thread where the message was published
+// (fork ancestry is never expanded, so inherited messages do not repeat in a fork).
+type SearchMessagesRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Canonical lowercase non-nil UUID; all resource references must bind to this current workspace.
+	WorkspaceId string `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	// Trimmed, 1..120 Unicode scalars and at most 480 bytes, valid UTF-8 without control characters.
+	// Unicode letters and digits form the search terms (case and accent insensitive, at most 8 terms,
+	// at least one of 2 or more scalars); every other character, including query operators, is a
+	// separator. The last term also matches as a prefix. Anything else fails InvalidArgument before
+	// any scan.
+	Query string `protobuf:"bytes,2,opt,name=query,proto3" json:"query,omitempty"`
+	// Only messages of threads in this project. Must be a current project of the workspace.
+	ProjectId *string `protobuf:"bytes,3,opt,name=project_id,json=projectId,proto3,oneof" json:"project_id,omitempty"`
+	// Unspecified, OPEN or CLOSED. PENDING is rejected: pending threads are never searchable.
+	State ThreadState `protobuf:"varint,4,opt,name=state,proto3,enum=syntra.v1.ThreadState" json:"state,omitempty"`
+	// Only messages written by this person; must be a member record of the workspace.
+	SenderUserId *string `protobuf:"bytes,5,opt,name=sender_user_id,json=senderUserId,proto3,oneof" json:"sender_user_id,omitempty"`
+	// Zero defaults to 20; explicit 1..50 only.
+	PageSize int32 `protobuf:"varint,6,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	// Opaque ASCII <=2048 bytes; binds actor/workspace/method/filters/limit, expires after 900 seconds.
+	// At most 200 hits are reachable through paging.
+	PageToken     string `protobuf:"bytes,7,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchMessagesRequest) Reset() {
+	*x = SearchMessagesRequest{}
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[55]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchMessagesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchMessagesRequest) ProtoMessage() {}
+
+func (x *SearchMessagesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[55]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchMessagesRequest.ProtoReflect.Descriptor instead.
+func (*SearchMessagesRequest) Descriptor() ([]byte, []int) {
+	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{55}
+}
+
+func (x *SearchMessagesRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *SearchMessagesRequest) GetQuery() string {
+	if x != nil {
+		return x.Query
+	}
+	return ""
+}
+
+func (x *SearchMessagesRequest) GetProjectId() string {
+	if x != nil && x.ProjectId != nil {
+		return *x.ProjectId
+	}
+	return ""
+}
+
+func (x *SearchMessagesRequest) GetState() ThreadState {
+	if x != nil {
+		return x.State
+	}
+	return ThreadState_THREAD_STATE_UNSPECIFIED
+}
+
+func (x *SearchMessagesRequest) GetSenderUserId() string {
+	if x != nil && x.SenderUserId != nil {
+		return *x.SenderUserId
+	}
+	return ""
+}
+
+func (x *SearchMessagesRequest) GetPageSize() int32 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+func (x *SearchMessagesRequest) GetPageToken() string {
+	if x != nil {
+		return x.PageToken
+	}
+	return ""
+}
+
+type SearchMessagesResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Best match first (ts_rank), ties newest first. Only the 1000 newest matches are ranked.
+	Hits []*MessageSearchHit `protobuf:"bytes,1,rep,name=hits,proto3" json:"hits,omitempty"`
+	// Empty at end; same opaque cursor policy as the request.
+	NextPageToken string `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	// First page only (zero on later pages): ranked matches, never more than 1000.
+	TotalCount int32 `protobuf:"varint,3,opt,name=total_count,json=totalCount,proto3" json:"total_count,omitempty"`
+	// True when more matches than total_count exist.
+	TotalCapped   bool `protobuf:"varint,4,opt,name=total_capped,json=totalCapped,proto3" json:"total_capped,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchMessagesResponse) Reset() {
+	*x = SearchMessagesResponse{}
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[56]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchMessagesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchMessagesResponse) ProtoMessage() {}
+
+func (x *SearchMessagesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[56]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchMessagesResponse.ProtoReflect.Descriptor instead.
+func (*SearchMessagesResponse) Descriptor() ([]byte, []int) {
+	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{56}
+}
+
+func (x *SearchMessagesResponse) GetHits() []*MessageSearchHit {
+	if x != nil {
+		return x.Hits
+	}
+	return nil
+}
+
+func (x *SearchMessagesResponse) GetNextPageToken() string {
+	if x != nil {
+		return x.NextPageToken
+	}
+	return ""
+}
+
+func (x *SearchMessagesResponse) GetTotalCount() int32 {
+	if x != nil {
+		return x.TotalCount
+	}
+	return 0
+}
+
+func (x *SearchMessagesResponse) GetTotalCapped() bool {
+	if x != nil {
+		return x.TotalCapped
+	}
+	return false
+}
+
+type MessageSearchHit struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	ThreadId    string                 `protobuf:"bytes,1,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
+	ThreadTitle string                 `protobuf:"bytes,2,opt,name=thread_title,json=threadTitle,proto3" json:"thread_title,omitempty"`
+	ThreadState ThreadState            `protobuf:"varint,3,opt,name=thread_state,json=threadState,proto3,enum=syntra.v1.ThreadState" json:"thread_state,omitempty"`
+	MessageId   string                 `protobuf:"bytes,4,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
+	// Server-derived application user UUID of the message author.
+	AuthorUserId string                 `protobuf:"bytes,5,opt,name=author_user_id,json=authorUserId,proto3" json:"author_user_id,omitempty"`
+	PublishedAt  *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=published_at,json=publishedAt,proto3" json:"published_at,omitempty"`
+	// At most 300 Unicode scalars of plain text around the first match, in order, with an ellipsis where the
+	// excerpt does not reach the start or end of the body. Never markup or HTML; concatenating the
+	// segments gives the excerpt, which never holds the whole body.
+	Snippet       []*MessageSearchSnippetSegment `protobuf:"bytes,7,rep,name=snippet,proto3" json:"snippet,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MessageSearchHit) Reset() {
+	*x = MessageSearchHit{}
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[57]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MessageSearchHit) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MessageSearchHit) ProtoMessage() {}
+
+func (x *MessageSearchHit) ProtoReflect() protoreflect.Message {
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[57]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MessageSearchHit.ProtoReflect.Descriptor instead.
+func (*MessageSearchHit) Descriptor() ([]byte, []int) {
+	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{57}
+}
+
+func (x *MessageSearchHit) GetThreadId() string {
+	if x != nil {
+		return x.ThreadId
+	}
+	return ""
+}
+
+func (x *MessageSearchHit) GetThreadTitle() string {
+	if x != nil {
+		return x.ThreadTitle
+	}
+	return ""
+}
+
+func (x *MessageSearchHit) GetThreadState() ThreadState {
+	if x != nil {
+		return x.ThreadState
+	}
+	return ThreadState_THREAD_STATE_UNSPECIFIED
+}
+
+func (x *MessageSearchHit) GetMessageId() string {
+	if x != nil {
+		return x.MessageId
+	}
+	return ""
+}
+
+func (x *MessageSearchHit) GetAuthorUserId() string {
+	if x != nil {
+		return x.AuthorUserId
+	}
+	return ""
+}
+
+func (x *MessageSearchHit) GetPublishedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.PublishedAt
+	}
+	return nil
+}
+
+func (x *MessageSearchHit) GetSnippet() []*MessageSearchSnippetSegment {
+	if x != nil {
+		return x.Snippet
+	}
+	return nil
+}
+
+type MessageSearchSnippetSegment struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Text  string                 `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
+	// True when this segment is a matched term.
+	Match         bool `protobuf:"varint,2,opt,name=match,proto3" json:"match,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MessageSearchSnippetSegment) Reset() {
+	*x = MessageSearchSnippetSegment{}
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[58]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MessageSearchSnippetSegment) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MessageSearchSnippetSegment) ProtoMessage() {}
+
+func (x *MessageSearchSnippetSegment) ProtoReflect() protoreflect.Message {
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[58]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MessageSearchSnippetSegment.ProtoReflect.Descriptor instead.
+func (*MessageSearchSnippetSegment) Descriptor() ([]byte, []int) {
+	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{58}
+}
+
+func (x *MessageSearchSnippetSegment) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *MessageSearchSnippetSegment) GetMatch() bool {
+	if x != nil {
+		return x.Match
+	}
+	return false
+}
+
 // Absent prepared_message_id and expected_prepared_message_revision creates a new prepared message on an open thread; both present updates the author's prepared message. Tokens bind exact content.
 type SavePreparedMessageRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -4705,7 +5034,7 @@ type SavePreparedMessageRequest struct {
 
 func (x *SavePreparedMessageRequest) Reset() {
 	*x = SavePreparedMessageRequest{}
-	mi := &file_syntra_v1_collaboration_proto_msgTypes[55]
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4717,7 +5046,7 @@ func (x *SavePreparedMessageRequest) String() string {
 func (*SavePreparedMessageRequest) ProtoMessage() {}
 
 func (x *SavePreparedMessageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_collaboration_proto_msgTypes[55]
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4730,7 +5059,7 @@ func (x *SavePreparedMessageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SavePreparedMessageRequest.ProtoReflect.Descriptor instead.
 func (*SavePreparedMessageRequest) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{55}
+	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *SavePreparedMessageRequest) GetWorkspaceId() string {
@@ -4800,7 +5129,7 @@ type SavePreparedMessageResponse struct {
 
 func (x *SavePreparedMessageResponse) Reset() {
 	*x = SavePreparedMessageResponse{}
-	mi := &file_syntra_v1_collaboration_proto_msgTypes[56]
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4812,7 +5141,7 @@ func (x *SavePreparedMessageResponse) String() string {
 func (*SavePreparedMessageResponse) ProtoMessage() {}
 
 func (x *SavePreparedMessageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_collaboration_proto_msgTypes[56]
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4825,7 +5154,7 @@ func (x *SavePreparedMessageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SavePreparedMessageResponse.ProtoReflect.Descriptor instead.
 func (*SavePreparedMessageResponse) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{56}
+	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *SavePreparedMessageResponse) GetPreparedMessage() *PreparedMessage {
@@ -4861,7 +5190,7 @@ type PublishMessageRequest struct {
 
 func (x *PublishMessageRequest) Reset() {
 	*x = PublishMessageRequest{}
-	mi := &file_syntra_v1_collaboration_proto_msgTypes[57]
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4873,7 +5202,7 @@ func (x *PublishMessageRequest) String() string {
 func (*PublishMessageRequest) ProtoMessage() {}
 
 func (x *PublishMessageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_collaboration_proto_msgTypes[57]
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4886,7 +5215,7 @@ func (x *PublishMessageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublishMessageRequest.ProtoReflect.Descriptor instead.
 func (*PublishMessageRequest) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{57}
+	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *PublishMessageRequest) GetWorkspaceId() string {
@@ -4942,7 +5271,7 @@ type PublishMessageResponse struct {
 
 func (x *PublishMessageResponse) Reset() {
 	*x = PublishMessageResponse{}
-	mi := &file_syntra_v1_collaboration_proto_msgTypes[58]
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4954,7 +5283,7 @@ func (x *PublishMessageResponse) String() string {
 func (*PublishMessageResponse) ProtoMessage() {}
 
 func (x *PublishMessageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_collaboration_proto_msgTypes[58]
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4967,7 +5296,7 @@ func (x *PublishMessageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublishMessageResponse.ProtoReflect.Descriptor instead.
 func (*PublishMessageResponse) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{58}
+	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *PublishMessageResponse) GetThread() *Thread {
@@ -5003,7 +5332,7 @@ type DiscardPreparedMessageRequest struct {
 
 func (x *DiscardPreparedMessageRequest) Reset() {
 	*x = DiscardPreparedMessageRequest{}
-	mi := &file_syntra_v1_collaboration_proto_msgTypes[59]
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5015,7 +5344,7 @@ func (x *DiscardPreparedMessageRequest) String() string {
 func (*DiscardPreparedMessageRequest) ProtoMessage() {}
 
 func (x *DiscardPreparedMessageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_collaboration_proto_msgTypes[59]
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5028,7 +5357,7 @@ func (x *DiscardPreparedMessageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiscardPreparedMessageRequest.ProtoReflect.Descriptor instead.
 func (*DiscardPreparedMessageRequest) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{59}
+	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *DiscardPreparedMessageRequest) GetWorkspaceId() string {
@@ -5083,7 +5412,7 @@ type DiscardPreparedMessageResponse struct {
 
 func (x *DiscardPreparedMessageResponse) Reset() {
 	*x = DiscardPreparedMessageResponse{}
-	mi := &file_syntra_v1_collaboration_proto_msgTypes[60]
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5095,7 +5424,7 @@ func (x *DiscardPreparedMessageResponse) String() string {
 func (*DiscardPreparedMessageResponse) ProtoMessage() {}
 
 func (x *DiscardPreparedMessageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_collaboration_proto_msgTypes[60]
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5108,7 +5437,7 @@ func (x *DiscardPreparedMessageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiscardPreparedMessageResponse.ProtoReflect.Descriptor instead.
 func (*DiscardPreparedMessageResponse) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{60}
+	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *DiscardPreparedMessageResponse) GetPreparedMessageId() string {
@@ -5140,7 +5469,7 @@ type MarkThreadReadRequest struct {
 
 func (x *MarkThreadReadRequest) Reset() {
 	*x = MarkThreadReadRequest{}
-	mi := &file_syntra_v1_collaboration_proto_msgTypes[61]
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5152,7 +5481,7 @@ func (x *MarkThreadReadRequest) String() string {
 func (*MarkThreadReadRequest) ProtoMessage() {}
 
 func (x *MarkThreadReadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_collaboration_proto_msgTypes[61]
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5165,7 +5494,7 @@ func (x *MarkThreadReadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MarkThreadReadRequest.ProtoReflect.Descriptor instead.
 func (*MarkThreadReadRequest) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{61}
+	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *MarkThreadReadRequest) GetWorkspaceId() string {
@@ -5192,7 +5521,7 @@ type MarkThreadReadResponse struct {
 
 func (x *MarkThreadReadResponse) Reset() {
 	*x = MarkThreadReadResponse{}
-	mi := &file_syntra_v1_collaboration_proto_msgTypes[62]
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5204,7 +5533,7 @@ func (x *MarkThreadReadResponse) String() string {
 func (*MarkThreadReadResponse) ProtoMessage() {}
 
 func (x *MarkThreadReadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_collaboration_proto_msgTypes[62]
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5217,7 +5546,7 @@ func (x *MarkThreadReadResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MarkThreadReadResponse.ProtoReflect.Descriptor instead.
 func (*MarkThreadReadResponse) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{62}
+	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *MarkThreadReadResponse) GetReceipts() []*RecipientReceipt {
@@ -5243,7 +5572,7 @@ type MarkReviewedRequest struct {
 
 func (x *MarkReviewedRequest) Reset() {
 	*x = MarkReviewedRequest{}
-	mi := &file_syntra_v1_collaboration_proto_msgTypes[63]
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5255,7 +5584,7 @@ func (x *MarkReviewedRequest) String() string {
 func (*MarkReviewedRequest) ProtoMessage() {}
 
 func (x *MarkReviewedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_collaboration_proto_msgTypes[63]
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5268,7 +5597,7 @@ func (x *MarkReviewedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MarkReviewedRequest.ProtoReflect.Descriptor instead.
 func (*MarkReviewedRequest) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{63}
+	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *MarkReviewedRequest) GetWorkspaceId() string {
@@ -5308,7 +5637,7 @@ type MarkReviewedResponse struct {
 
 func (x *MarkReviewedResponse) Reset() {
 	*x = MarkReviewedResponse{}
-	mi := &file_syntra_v1_collaboration_proto_msgTypes[64]
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5320,7 +5649,7 @@ func (x *MarkReviewedResponse) String() string {
 func (*MarkReviewedResponse) ProtoMessage() {}
 
 func (x *MarkReviewedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_collaboration_proto_msgTypes[64]
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5333,7 +5662,7 @@ func (x *MarkReviewedResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MarkReviewedResponse.ProtoReflect.Descriptor instead.
 func (*MarkReviewedResponse) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{64}
+	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *MarkReviewedResponse) GetReceipt() *RecipientReceipt {
@@ -5359,7 +5688,7 @@ type ListInboxItemsRequest struct {
 
 func (x *ListInboxItemsRequest) Reset() {
 	*x = ListInboxItemsRequest{}
-	mi := &file_syntra_v1_collaboration_proto_msgTypes[65]
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5371,7 +5700,7 @@ func (x *ListInboxItemsRequest) String() string {
 func (*ListInboxItemsRequest) ProtoMessage() {}
 
 func (x *ListInboxItemsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_collaboration_proto_msgTypes[65]
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5384,7 +5713,7 @@ func (x *ListInboxItemsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListInboxItemsRequest.ProtoReflect.Descriptor instead.
 func (*ListInboxItemsRequest) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{65}
+	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *ListInboxItemsRequest) GetWorkspaceId() string {
@@ -5426,7 +5755,7 @@ type ListInboxItemsResponse struct {
 
 func (x *ListInboxItemsResponse) Reset() {
 	*x = ListInboxItemsResponse{}
-	mi := &file_syntra_v1_collaboration_proto_msgTypes[66]
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5438,7 +5767,7 @@ func (x *ListInboxItemsResponse) String() string {
 func (*ListInboxItemsResponse) ProtoMessage() {}
 
 func (x *ListInboxItemsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_collaboration_proto_msgTypes[66]
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5451,7 +5780,7 @@ func (x *ListInboxItemsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListInboxItemsResponse.ProtoReflect.Descriptor instead.
 func (*ListInboxItemsResponse) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{66}
+	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *ListInboxItemsResponse) GetItems() []*InboxItem {
@@ -5486,7 +5815,7 @@ type ListThreadEventsRequest struct {
 
 func (x *ListThreadEventsRequest) Reset() {
 	*x = ListThreadEventsRequest{}
-	mi := &file_syntra_v1_collaboration_proto_msgTypes[67]
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5498,7 +5827,7 @@ func (x *ListThreadEventsRequest) String() string {
 func (*ListThreadEventsRequest) ProtoMessage() {}
 
 func (x *ListThreadEventsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_collaboration_proto_msgTypes[67]
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5511,7 +5840,7 @@ func (x *ListThreadEventsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListThreadEventsRequest.ProtoReflect.Descriptor instead.
 func (*ListThreadEventsRequest) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{67}
+	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *ListThreadEventsRequest) GetWorkspaceId() string {
@@ -5560,7 +5889,7 @@ type ListThreadEventsResponse struct {
 
 func (x *ListThreadEventsResponse) Reset() {
 	*x = ListThreadEventsResponse{}
-	mi := &file_syntra_v1_collaboration_proto_msgTypes[68]
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5572,7 +5901,7 @@ func (x *ListThreadEventsResponse) String() string {
 func (*ListThreadEventsResponse) ProtoMessage() {}
 
 func (x *ListThreadEventsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_collaboration_proto_msgTypes[68]
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5585,7 +5914,7 @@ func (x *ListThreadEventsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListThreadEventsResponse.ProtoReflect.Descriptor instead.
 func (*ListThreadEventsResponse) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{68}
+	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *ListThreadEventsResponse) GetEvents() []*ThreadEvent {
@@ -5612,7 +5941,7 @@ type GetOverviewRequest struct {
 
 func (x *GetOverviewRequest) Reset() {
 	*x = GetOverviewRequest{}
-	mi := &file_syntra_v1_collaboration_proto_msgTypes[69]
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5624,7 +5953,7 @@ func (x *GetOverviewRequest) String() string {
 func (*GetOverviewRequest) ProtoMessage() {}
 
 func (x *GetOverviewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_collaboration_proto_msgTypes[69]
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5637,7 +5966,7 @@ func (x *GetOverviewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetOverviewRequest.ProtoReflect.Descriptor instead.
 func (*GetOverviewRequest) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{69}
+	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *GetOverviewRequest) GetWorkspaceId() string {
@@ -5656,7 +5985,7 @@ type GetOverviewResponse struct {
 
 func (x *GetOverviewResponse) Reset() {
 	*x = GetOverviewResponse{}
-	mi := &file_syntra_v1_collaboration_proto_msgTypes[70]
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5668,7 +5997,7 @@ func (x *GetOverviewResponse) String() string {
 func (*GetOverviewResponse) ProtoMessage() {}
 
 func (x *GetOverviewResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_collaboration_proto_msgTypes[70]
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5681,7 +6010,7 @@ func (x *GetOverviewResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetOverviewResponse.ProtoReflect.Descriptor instead.
 func (*GetOverviewResponse) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{70}
+	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *GetOverviewResponse) GetOverview() *Overview {
@@ -5705,7 +6034,7 @@ type EditPublishedMessageRequest struct {
 
 func (x *EditPublishedMessageRequest) Reset() {
 	*x = EditPublishedMessageRequest{}
-	mi := &file_syntra_v1_collaboration_proto_msgTypes[71]
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5717,7 +6046,7 @@ func (x *EditPublishedMessageRequest) String() string {
 func (*EditPublishedMessageRequest) ProtoMessage() {}
 
 func (x *EditPublishedMessageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_collaboration_proto_msgTypes[71]
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5730,7 +6059,7 @@ func (x *EditPublishedMessageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditPublishedMessageRequest.ProtoReflect.Descriptor instead.
 func (*EditPublishedMessageRequest) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{71}
+	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *EditPublishedMessageRequest) GetWorkspaceId() string {
@@ -5785,7 +6114,7 @@ type EditPublishedMessageResponse struct {
 
 func (x *EditPublishedMessageResponse) Reset() {
 	*x = EditPublishedMessageResponse{}
-	mi := &file_syntra_v1_collaboration_proto_msgTypes[72]
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5797,7 +6126,7 @@ func (x *EditPublishedMessageResponse) String() string {
 func (*EditPublishedMessageResponse) ProtoMessage() {}
 
 func (x *EditPublishedMessageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_collaboration_proto_msgTypes[72]
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5810,7 +6139,7 @@ func (x *EditPublishedMessageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditPublishedMessageResponse.ProtoReflect.Descriptor instead.
 func (*EditPublishedMessageResponse) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{72}
+	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *EditPublishedMessageResponse) GetMessage() *PublishedMessage {
@@ -5840,7 +6169,7 @@ type DeletePublishedMessageRequest struct {
 
 func (x *DeletePublishedMessageRequest) Reset() {
 	*x = DeletePublishedMessageRequest{}
-	mi := &file_syntra_v1_collaboration_proto_msgTypes[73]
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5852,7 +6181,7 @@ func (x *DeletePublishedMessageRequest) String() string {
 func (*DeletePublishedMessageRequest) ProtoMessage() {}
 
 func (x *DeletePublishedMessageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_collaboration_proto_msgTypes[73]
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5865,7 +6194,7 @@ func (x *DeletePublishedMessageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeletePublishedMessageRequest.ProtoReflect.Descriptor instead.
 func (*DeletePublishedMessageRequest) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{73}
+	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *DeletePublishedMessageRequest) GetWorkspaceId() string {
@@ -5913,7 +6242,7 @@ type DeletePublishedMessageResponse struct {
 
 func (x *DeletePublishedMessageResponse) Reset() {
 	*x = DeletePublishedMessageResponse{}
-	mi := &file_syntra_v1_collaboration_proto_msgTypes[74]
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5925,7 +6254,7 @@ func (x *DeletePublishedMessageResponse) String() string {
 func (*DeletePublishedMessageResponse) ProtoMessage() {}
 
 func (x *DeletePublishedMessageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_collaboration_proto_msgTypes[74]
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5938,7 +6267,7 @@ func (x *DeletePublishedMessageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeletePublishedMessageResponse.ProtoReflect.Descriptor instead.
 func (*DeletePublishedMessageResponse) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{74}
+	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *DeletePublishedMessageResponse) GetMessage() *PublishedMessage {
@@ -5967,7 +6296,7 @@ type DeleteSlackCaptureRequest struct {
 
 func (x *DeleteSlackCaptureRequest) Reset() {
 	*x = DeleteSlackCaptureRequest{}
-	mi := &file_syntra_v1_collaboration_proto_msgTypes[75]
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5979,7 +6308,7 @@ func (x *DeleteSlackCaptureRequest) String() string {
 func (*DeleteSlackCaptureRequest) ProtoMessage() {}
 
 func (x *DeleteSlackCaptureRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_collaboration_proto_msgTypes[75]
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5992,7 +6321,7 @@ func (x *DeleteSlackCaptureRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteSlackCaptureRequest.ProtoReflect.Descriptor instead.
 func (*DeleteSlackCaptureRequest) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{75}
+	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{79}
 }
 
 func (x *DeleteSlackCaptureRequest) GetWorkspaceId() string {
@@ -6017,7 +6346,7 @@ type DeleteSlackCaptureResponse struct {
 
 func (x *DeleteSlackCaptureResponse) Reset() {
 	*x = DeleteSlackCaptureResponse{}
-	mi := &file_syntra_v1_collaboration_proto_msgTypes[76]
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6029,7 +6358,7 @@ func (x *DeleteSlackCaptureResponse) String() string {
 func (*DeleteSlackCaptureResponse) ProtoMessage() {}
 
 func (x *DeleteSlackCaptureResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_collaboration_proto_msgTypes[76]
+	mi := &file_syntra_v1_collaboration_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6042,7 +6371,7 @@ func (x *DeleteSlackCaptureResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteSlackCaptureResponse.ProtoReflect.Descriptor instead.
 func (*DeleteSlackCaptureResponse) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{76}
+	return file_syntra_v1_collaboration_proto_rawDescGZIP(), []int{80}
 }
 
 var File_syntra_v1_collaboration_proto protoreflect.FileDescriptor
@@ -6448,7 +6777,37 @@ const file_syntra_v1_collaboration_proto_rawDesc = "" +
 	"\x14ListMessagesResponse\x127\n" +
 	"\bmessages\x18\x01 \x03(\v2\x1b.syntra.v1.PublishedMessageR\bmessages\x12G\n" +
 	"\x11prepared_messages\x18\x02 \x03(\v2\x1a.syntra.v1.PreparedMessageR\x10preparedMessages\x12&\n" +
-	"\x0fnext_page_token\x18\x03 \x01(\tR\rnextPageToken\"\xe1\x03\n" +
+	"\x0fnext_page_token\x18\x03 \x01(\tR\rnextPageToken\"\xab\x02\n" +
+	"\x15SearchMessagesRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x14\n" +
+	"\x05query\x18\x02 \x01(\tR\x05query\x12\"\n" +
+	"\n" +
+	"project_id\x18\x03 \x01(\tH\x00R\tprojectId\x88\x01\x01\x12,\n" +
+	"\x05state\x18\x04 \x01(\x0e2\x16.syntra.v1.ThreadStateR\x05state\x12)\n" +
+	"\x0esender_user_id\x18\x05 \x01(\tH\x01R\fsenderUserId\x88\x01\x01\x12\x1b\n" +
+	"\tpage_size\x18\x06 \x01(\x05R\bpageSize\x12\x1d\n" +
+	"\n" +
+	"page_token\x18\a \x01(\tR\tpageTokenB\r\n" +
+	"\v_project_idB\x11\n" +
+	"\x0f_sender_user_id\"\xb5\x01\n" +
+	"\x16SearchMessagesResponse\x12/\n" +
+	"\x04hits\x18\x01 \x03(\v2\x1b.syntra.v1.MessageSearchHitR\x04hits\x12&\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x12\x1f\n" +
+	"\vtotal_count\x18\x03 \x01(\x05R\n" +
+	"totalCount\x12!\n" +
+	"\ftotal_capped\x18\x04 \x01(\bR\vtotalCapped\"\xd3\x02\n" +
+	"\x10MessageSearchHit\x12\x1b\n" +
+	"\tthread_id\x18\x01 \x01(\tR\bthreadId\x12!\n" +
+	"\fthread_title\x18\x02 \x01(\tR\vthreadTitle\x129\n" +
+	"\fthread_state\x18\x03 \x01(\x0e2\x16.syntra.v1.ThreadStateR\vthreadState\x12\x1d\n" +
+	"\n" +
+	"message_id\x18\x04 \x01(\tR\tmessageId\x12$\n" +
+	"\x0eauthor_user_id\x18\x05 \x01(\tR\fauthorUserId\x12=\n" +
+	"\fpublished_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\vpublishedAt\x12@\n" +
+	"\asnippet\x18\a \x03(\v2&.syntra.v1.MessageSearchSnippetSegmentR\asnippet\"G\n" +
+	"\x1bMessageSearchSnippetSegment\x12\x12\n" +
+	"\x04text\x18\x01 \x01(\tR\x04text\x12\x14\n" +
+	"\x05match\x18\x02 \x01(\bR\x05match\"\xe1\x03\n" +
 	"\x1aSavePreparedMessageRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1b\n" +
 	"\tthread_id\x18\x02 \x01(\tR\bthreadId\x123\n" +
@@ -6623,9 +6982,10 @@ const file_syntra_v1_collaboration_proto_rawDesc = "" +
 	"\n" +
 	"ForkThread\x12\x1c.syntra.v1.ForkThreadRequest\x1a\x1d.syntra.v1.ForkThreadResponse\x12[\n" +
 	"\x10SetThreadProject\x12\".syntra.v1.SetThreadProjectRequest\x1a#.syntra.v1.SetThreadProjectResponse\x12a\n" +
-	"\x12DeleteSlackCapture\x12$.syntra.v1.DeleteSlackCaptureRequest\x1a%.syntra.v1.DeleteSlackCaptureResponse2\xf0\x06\n" +
+	"\x12DeleteSlackCapture\x12$.syntra.v1.DeleteSlackCaptureRequest\x1a%.syntra.v1.DeleteSlackCaptureResponse2\xc7\a\n" +
 	"\x0eMessageService\x12O\n" +
-	"\fListMessages\x12\x1e.syntra.v1.ListMessagesRequest\x1a\x1f.syntra.v1.ListMessagesResponse\x12d\n" +
+	"\fListMessages\x12\x1e.syntra.v1.ListMessagesRequest\x1a\x1f.syntra.v1.ListMessagesResponse\x12U\n" +
+	"\x0eSearchMessages\x12 .syntra.v1.SearchMessagesRequest\x1a!.syntra.v1.SearchMessagesResponse\x12d\n" +
 	"\x13SavePreparedMessage\x12%.syntra.v1.SavePreparedMessageRequest\x1a&.syntra.v1.SavePreparedMessageResponse\x12U\n" +
 	"\x0ePublishMessage\x12 .syntra.v1.PublishMessageRequest\x1a!.syntra.v1.PublishMessageResponse\x12m\n" +
 	"\x16DiscardPreparedMessage\x12(.syntra.v1.DiscardPreparedMessageRequest\x1a).syntra.v1.DiscardPreparedMessageResponse\x12g\n" +
@@ -6654,7 +7014,7 @@ func file_syntra_v1_collaboration_proto_rawDescGZIP() []byte {
 }
 
 var file_syntra_v1_collaboration_proto_enumTypes = make([]protoimpl.EnumInfo, 8)
-var file_syntra_v1_collaboration_proto_msgTypes = make([]protoimpl.MessageInfo, 77)
+var file_syntra_v1_collaboration_proto_msgTypes = make([]protoimpl.MessageInfo, 81)
 var file_syntra_v1_collaboration_proto_goTypes = []any{
 	(ThreadState)(0),                       // 0: syntra.v1.ThreadState
 	(ThreadVisibility)(0),                  // 1: syntra.v1.ThreadVisibility
@@ -6719,68 +7079,72 @@ var file_syntra_v1_collaboration_proto_goTypes = []any{
 	(*ForkThreadResponse)(nil),             // 60: syntra.v1.ForkThreadResponse
 	(*ListMessagesRequest)(nil),            // 61: syntra.v1.ListMessagesRequest
 	(*ListMessagesResponse)(nil),           // 62: syntra.v1.ListMessagesResponse
-	(*SavePreparedMessageRequest)(nil),     // 63: syntra.v1.SavePreparedMessageRequest
-	(*SavePreparedMessageResponse)(nil),    // 64: syntra.v1.SavePreparedMessageResponse
-	(*PublishMessageRequest)(nil),          // 65: syntra.v1.PublishMessageRequest
-	(*PublishMessageResponse)(nil),         // 66: syntra.v1.PublishMessageResponse
-	(*DiscardPreparedMessageRequest)(nil),  // 67: syntra.v1.DiscardPreparedMessageRequest
-	(*DiscardPreparedMessageResponse)(nil), // 68: syntra.v1.DiscardPreparedMessageResponse
-	(*MarkThreadReadRequest)(nil),          // 69: syntra.v1.MarkThreadReadRequest
-	(*MarkThreadReadResponse)(nil),         // 70: syntra.v1.MarkThreadReadResponse
-	(*MarkReviewedRequest)(nil),            // 71: syntra.v1.MarkReviewedRequest
-	(*MarkReviewedResponse)(nil),           // 72: syntra.v1.MarkReviewedResponse
-	(*ListInboxItemsRequest)(nil),          // 73: syntra.v1.ListInboxItemsRequest
-	(*ListInboxItemsResponse)(nil),         // 74: syntra.v1.ListInboxItemsResponse
-	(*ListThreadEventsRequest)(nil),        // 75: syntra.v1.ListThreadEventsRequest
-	(*ListThreadEventsResponse)(nil),       // 76: syntra.v1.ListThreadEventsResponse
-	(*GetOverviewRequest)(nil),             // 77: syntra.v1.GetOverviewRequest
-	(*GetOverviewResponse)(nil),            // 78: syntra.v1.GetOverviewResponse
-	(*EditPublishedMessageRequest)(nil),    // 79: syntra.v1.EditPublishedMessageRequest
-	(*EditPublishedMessageResponse)(nil),   // 80: syntra.v1.EditPublishedMessageResponse
-	(*DeletePublishedMessageRequest)(nil),  // 81: syntra.v1.DeletePublishedMessageRequest
-	(*DeletePublishedMessageResponse)(nil), // 82: syntra.v1.DeletePublishedMessageResponse
-	(*DeleteSlackCaptureRequest)(nil),      // 83: syntra.v1.DeleteSlackCaptureRequest
-	(*DeleteSlackCaptureResponse)(nil),     // 84: syntra.v1.DeleteSlackCaptureResponse
-	(*timestamppb.Timestamp)(nil),          // 85: google.protobuf.Timestamp
-	(*AttachmentDescriptor)(nil),           // 86: syntra.v1.AttachmentDescriptor
+	(*SearchMessagesRequest)(nil),          // 63: syntra.v1.SearchMessagesRequest
+	(*SearchMessagesResponse)(nil),         // 64: syntra.v1.SearchMessagesResponse
+	(*MessageSearchHit)(nil),               // 65: syntra.v1.MessageSearchHit
+	(*MessageSearchSnippetSegment)(nil),    // 66: syntra.v1.MessageSearchSnippetSegment
+	(*SavePreparedMessageRequest)(nil),     // 67: syntra.v1.SavePreparedMessageRequest
+	(*SavePreparedMessageResponse)(nil),    // 68: syntra.v1.SavePreparedMessageResponse
+	(*PublishMessageRequest)(nil),          // 69: syntra.v1.PublishMessageRequest
+	(*PublishMessageResponse)(nil),         // 70: syntra.v1.PublishMessageResponse
+	(*DiscardPreparedMessageRequest)(nil),  // 71: syntra.v1.DiscardPreparedMessageRequest
+	(*DiscardPreparedMessageResponse)(nil), // 72: syntra.v1.DiscardPreparedMessageResponse
+	(*MarkThreadReadRequest)(nil),          // 73: syntra.v1.MarkThreadReadRequest
+	(*MarkThreadReadResponse)(nil),         // 74: syntra.v1.MarkThreadReadResponse
+	(*MarkReviewedRequest)(nil),            // 75: syntra.v1.MarkReviewedRequest
+	(*MarkReviewedResponse)(nil),           // 76: syntra.v1.MarkReviewedResponse
+	(*ListInboxItemsRequest)(nil),          // 77: syntra.v1.ListInboxItemsRequest
+	(*ListInboxItemsResponse)(nil),         // 78: syntra.v1.ListInboxItemsResponse
+	(*ListThreadEventsRequest)(nil),        // 79: syntra.v1.ListThreadEventsRequest
+	(*ListThreadEventsResponse)(nil),       // 80: syntra.v1.ListThreadEventsResponse
+	(*GetOverviewRequest)(nil),             // 81: syntra.v1.GetOverviewRequest
+	(*GetOverviewResponse)(nil),            // 82: syntra.v1.GetOverviewResponse
+	(*EditPublishedMessageRequest)(nil),    // 83: syntra.v1.EditPublishedMessageRequest
+	(*EditPublishedMessageResponse)(nil),   // 84: syntra.v1.EditPublishedMessageResponse
+	(*DeletePublishedMessageRequest)(nil),  // 85: syntra.v1.DeletePublishedMessageRequest
+	(*DeletePublishedMessageResponse)(nil), // 86: syntra.v1.DeletePublishedMessageResponse
+	(*DeleteSlackCaptureRequest)(nil),      // 87: syntra.v1.DeleteSlackCaptureRequest
+	(*DeleteSlackCaptureResponse)(nil),     // 88: syntra.v1.DeleteSlackCaptureResponse
+	(*timestamppb.Timestamp)(nil),          // 89: google.protobuf.Timestamp
+	(*AttachmentDescriptor)(nil),           // 90: syntra.v1.AttachmentDescriptor
 }
 var file_syntra_v1_collaboration_proto_depIdxs = []int32{
-	85,  // 0: syntra.v1.Project.created_at:type_name -> google.protobuf.Timestamp
-	85,  // 1: syntra.v1.Project.updated_at:type_name -> google.protobuf.Timestamp
+	89,  // 0: syntra.v1.Project.created_at:type_name -> google.protobuf.Timestamp
+	89,  // 1: syntra.v1.Project.updated_at:type_name -> google.protobuf.Timestamp
 	10,  // 2: syntra.v1.ProjectTeam.members:type_name -> syntra.v1.ProjectTeamMember
-	85,  // 3: syntra.v1.ProjectTeam.created_at:type_name -> google.protobuf.Timestamp
-	85,  // 4: syntra.v1.ProjectTeam.updated_at:type_name -> google.protobuf.Timestamp
+	89,  // 3: syntra.v1.ProjectTeam.created_at:type_name -> google.protobuf.Timestamp
+	89,  // 4: syntra.v1.ProjectTeam.updated_at:type_name -> google.protobuf.Timestamp
 	0,   // 5: syntra.v1.Thread.state:type_name -> syntra.v1.ThreadState
-	85,  // 6: syntra.v1.Thread.created_at:type_name -> google.protobuf.Timestamp
-	85,  // 7: syntra.v1.Thread.updated_at:type_name -> google.protobuf.Timestamp
-	85,  // 8: syntra.v1.Thread.published_at:type_name -> google.protobuf.Timestamp
+	89,  // 6: syntra.v1.Thread.created_at:type_name -> google.protobuf.Timestamp
+	89,  // 7: syntra.v1.Thread.updated_at:type_name -> google.protobuf.Timestamp
+	89,  // 8: syntra.v1.Thread.published_at:type_name -> google.protobuf.Timestamp
 	4,   // 9: syntra.v1.Thread.closure_kind:type_name -> syntra.v1.ClosureKind
-	85,  // 10: syntra.v1.Thread.closed_at:type_name -> google.protobuf.Timestamp
+	89,  // 10: syntra.v1.Thread.closed_at:type_name -> google.protobuf.Timestamp
 	11,  // 11: syntra.v1.Thread.participants:type_name -> syntra.v1.ThreadParticipant
 	14,  // 12: syntra.v1.Thread.forked_from:type_name -> syntra.v1.ThreadForkOrigin
-	85,  // 13: syntra.v1.Thread.last_message_published_at:type_name -> google.protobuf.Timestamp
+	89,  // 13: syntra.v1.Thread.last_message_published_at:type_name -> google.protobuf.Timestamp
 	13,  // 14: syntra.v1.Thread.external_source:type_name -> syntra.v1.ExternalThreadSource
-	85,  // 15: syntra.v1.PreparedMessage.created_at:type_name -> google.protobuf.Timestamp
-	85,  // 16: syntra.v1.PreparedMessage.updated_at:type_name -> google.protobuf.Timestamp
+	89,  // 15: syntra.v1.PreparedMessage.created_at:type_name -> google.protobuf.Timestamp
+	89,  // 16: syntra.v1.PreparedMessage.updated_at:type_name -> google.protobuf.Timestamp
 	21,  // 17: syntra.v1.PreparedMessage.recipients:type_name -> syntra.v1.MessageRecipient
-	86,  // 18: syntra.v1.PreparedMessage.attachments:type_name -> syntra.v1.AttachmentDescriptor
-	85,  // 19: syntra.v1.PublishedMessage.published_at:type_name -> google.protobuf.Timestamp
+	90,  // 18: syntra.v1.PreparedMessage.attachments:type_name -> syntra.v1.AttachmentDescriptor
+	89,  // 19: syntra.v1.PublishedMessage.published_at:type_name -> google.protobuf.Timestamp
 	22,  // 20: syntra.v1.PublishedMessage.receipt:type_name -> syntra.v1.RecipientReceipt
 	21,  // 21: syntra.v1.PublishedMessage.recipients:type_name -> syntra.v1.MessageRecipient
 	20,  // 22: syntra.v1.PublishedMessage.reply_parent_preview:type_name -> syntra.v1.ReplyParentPreview
-	85,  // 23: syntra.v1.PublishedMessage.edited_at:type_name -> google.protobuf.Timestamp
-	85,  // 24: syntra.v1.PublishedMessage.deleted_at:type_name -> google.protobuf.Timestamp
+	89,  // 23: syntra.v1.PublishedMessage.edited_at:type_name -> google.protobuf.Timestamp
+	89,  // 24: syntra.v1.PublishedMessage.deleted_at:type_name -> google.protobuf.Timestamp
 	17,  // 25: syntra.v1.PublishedMessage.reactions:type_name -> syntra.v1.MessageReactionSummary
-	86,  // 26: syntra.v1.PublishedMessage.attachments:type_name -> syntra.v1.AttachmentDescriptor
+	90,  // 26: syntra.v1.PublishedMessage.attachments:type_name -> syntra.v1.AttachmentDescriptor
 	6,   // 27: syntra.v1.MessageReactionSummary.emoji:type_name -> syntra.v1.MessageReactionEmoji
 	6,   // 28: syntra.v1.SetMessageReactionRequest.emoji:type_name -> syntra.v1.MessageReactionEmoji
 	17,  // 29: syntra.v1.SetMessageReactionResponse.reactions:type_name -> syntra.v1.MessageReactionSummary
-	85,  // 30: syntra.v1.MessageRecipient.read_at:type_name -> google.protobuf.Timestamp
-	85,  // 31: syntra.v1.MessageRecipient.reviewed_at:type_name -> google.protobuf.Timestamp
-	85,  // 32: syntra.v1.RecipientReceipt.read_at:type_name -> google.protobuf.Timestamp
-	85,  // 33: syntra.v1.RecipientReceipt.reviewed_at:type_name -> google.protobuf.Timestamp
+	89,  // 30: syntra.v1.MessageRecipient.read_at:type_name -> google.protobuf.Timestamp
+	89,  // 31: syntra.v1.MessageRecipient.reviewed_at:type_name -> google.protobuf.Timestamp
+	89,  // 32: syntra.v1.RecipientReceipt.read_at:type_name -> google.protobuf.Timestamp
+	89,  // 33: syntra.v1.RecipientReceipt.reviewed_at:type_name -> google.protobuf.Timestamp
 	5,   // 34: syntra.v1.ThreadEvent.kind:type_name -> syntra.v1.ThreadEventKind
-	85,  // 35: syntra.v1.ThreadEvent.occurred_at:type_name -> google.protobuf.Timestamp
+	89,  // 35: syntra.v1.ThreadEvent.occurred_at:type_name -> google.protobuf.Timestamp
 	0,   // 36: syntra.v1.ThreadEvent.previous_state:type_name -> syntra.v1.ThreadState
 	0,   // 37: syntra.v1.ThreadEvent.state:type_name -> syntra.v1.ThreadState
 	4,   // 38: syntra.v1.ThreadEvent.closure_kind:type_name -> syntra.v1.ClosureKind
@@ -6788,7 +7152,7 @@ var file_syntra_v1_collaboration_proto_depIdxs = []int32{
 	16,  // 40: syntra.v1.InboxItem.message:type_name -> syntra.v1.PublishedMessage
 	12,  // 41: syntra.v1.InboxItem.thread:type_name -> syntra.v1.Thread
 	15,  // 42: syntra.v1.InboxItem.prepared_message:type_name -> syntra.v1.PreparedMessage
-	85,  // 43: syntra.v1.Overview.as_of:type_name -> google.protobuf.Timestamp
+	89,  // 43: syntra.v1.Overview.as_of:type_name -> google.protobuf.Timestamp
 	8,   // 44: syntra.v1.ListProjectsResponse.projects:type_name -> syntra.v1.Project
 	8,   // 45: syntra.v1.GetProjectResponse.project:type_name -> syntra.v1.Project
 	8,   // 46: syntra.v1.CreateProjectResponse.project:type_name -> syntra.v1.Project
@@ -6813,83 +7177,90 @@ var file_syntra_v1_collaboration_proto_depIdxs = []int32{
 	2,   // 65: syntra.v1.ListMessagesRequest.view:type_name -> syntra.v1.MessageView
 	16,  // 66: syntra.v1.ListMessagesResponse.messages:type_name -> syntra.v1.PublishedMessage
 	15,  // 67: syntra.v1.ListMessagesResponse.prepared_messages:type_name -> syntra.v1.PreparedMessage
-	15,  // 68: syntra.v1.SavePreparedMessageResponse.prepared_message:type_name -> syntra.v1.PreparedMessage
-	12,  // 69: syntra.v1.SavePreparedMessageResponse.thread:type_name -> syntra.v1.Thread
-	12,  // 70: syntra.v1.PublishMessageResponse.thread:type_name -> syntra.v1.Thread
-	16,  // 71: syntra.v1.PublishMessageResponse.message:type_name -> syntra.v1.PublishedMessage
-	22,  // 72: syntra.v1.MarkThreadReadResponse.receipts:type_name -> syntra.v1.RecipientReceipt
-	22,  // 73: syntra.v1.MarkReviewedResponse.receipt:type_name -> syntra.v1.RecipientReceipt
-	3,   // 74: syntra.v1.ListInboxItemsRequest.view:type_name -> syntra.v1.InboxView
-	24,  // 75: syntra.v1.ListInboxItemsResponse.items:type_name -> syntra.v1.InboxItem
-	23,  // 76: syntra.v1.ListThreadEventsResponse.events:type_name -> syntra.v1.ThreadEvent
-	25,  // 77: syntra.v1.GetOverviewResponse.overview:type_name -> syntra.v1.Overview
-	16,  // 78: syntra.v1.EditPublishedMessageResponse.message:type_name -> syntra.v1.PublishedMessage
-	16,  // 79: syntra.v1.DeletePublishedMessageResponse.message:type_name -> syntra.v1.PublishedMessage
-	26,  // 80: syntra.v1.ProjectService.ListProjects:input_type -> syntra.v1.ListProjectsRequest
-	28,  // 81: syntra.v1.ProjectService.GetProject:input_type -> syntra.v1.GetProjectRequest
-	30,  // 82: syntra.v1.ProjectService.CreateProject:input_type -> syntra.v1.CreateProjectRequest
-	32,  // 83: syntra.v1.ProjectService.UpdateProject:input_type -> syntra.v1.UpdateProjectRequest
-	34,  // 84: syntra.v1.ProjectService.DeleteProject:input_type -> syntra.v1.DeleteProjectRequest
-	36,  // 85: syntra.v1.ProjectTeamService.ListProjectTeams:input_type -> syntra.v1.ListProjectTeamsRequest
-	38,  // 86: syntra.v1.ProjectTeamService.SetProjectTeam:input_type -> syntra.v1.SetProjectTeamRequest
-	40,  // 87: syntra.v1.ProjectTeamService.RemoveProjectTeam:input_type -> syntra.v1.RemoveProjectTeamRequest
-	42,  // 88: syntra.v1.ThreadService.ListThreads:input_type -> syntra.v1.ListThreadsRequest
-	44,  // 89: syntra.v1.ThreadService.GetThread:input_type -> syntra.v1.GetThreadRequest
-	46,  // 90: syntra.v1.ThreadService.CreateThread:input_type -> syntra.v1.CreateThreadRequest
-	48,  // 91: syntra.v1.ThreadService.UpdateThread:input_type -> syntra.v1.UpdateThreadRequest
-	52,  // 92: syntra.v1.ThreadService.CloseThread:input_type -> syntra.v1.CloseThreadRequest
-	54,  // 93: syntra.v1.ThreadService.ReopenThread:input_type -> syntra.v1.ReopenThreadRequest
-	56,  // 94: syntra.v1.ThreadService.AddThreadParticipant:input_type -> syntra.v1.AddThreadParticipantRequest
-	58,  // 95: syntra.v1.ThreadService.ForkThread:input_type -> syntra.v1.ForkThreadRequest
-	50,  // 96: syntra.v1.ThreadService.SetThreadProject:input_type -> syntra.v1.SetThreadProjectRequest
-	83,  // 97: syntra.v1.ThreadService.DeleteSlackCapture:input_type -> syntra.v1.DeleteSlackCaptureRequest
-	61,  // 98: syntra.v1.MessageService.ListMessages:input_type -> syntra.v1.ListMessagesRequest
-	63,  // 99: syntra.v1.MessageService.SavePreparedMessage:input_type -> syntra.v1.SavePreparedMessageRequest
-	65,  // 100: syntra.v1.MessageService.PublishMessage:input_type -> syntra.v1.PublishMessageRequest
-	67,  // 101: syntra.v1.MessageService.DiscardPreparedMessage:input_type -> syntra.v1.DiscardPreparedMessageRequest
-	79,  // 102: syntra.v1.MessageService.EditPublishedMessage:input_type -> syntra.v1.EditPublishedMessageRequest
-	81,  // 103: syntra.v1.MessageService.DeletePublishedMessage:input_type -> syntra.v1.DeletePublishedMessageRequest
-	69,  // 104: syntra.v1.MessageService.MarkThreadRead:input_type -> syntra.v1.MarkThreadReadRequest
-	71,  // 105: syntra.v1.MessageService.MarkReviewed:input_type -> syntra.v1.MarkReviewedRequest
-	18,  // 106: syntra.v1.MessageService.SetMessageReaction:input_type -> syntra.v1.SetMessageReactionRequest
-	73,  // 107: syntra.v1.InboxService.ListInboxItems:input_type -> syntra.v1.ListInboxItemsRequest
-	75,  // 108: syntra.v1.ActivityService.ListThreadEvents:input_type -> syntra.v1.ListThreadEventsRequest
-	77,  // 109: syntra.v1.DashboardService.GetOverview:input_type -> syntra.v1.GetOverviewRequest
-	27,  // 110: syntra.v1.ProjectService.ListProjects:output_type -> syntra.v1.ListProjectsResponse
-	29,  // 111: syntra.v1.ProjectService.GetProject:output_type -> syntra.v1.GetProjectResponse
-	31,  // 112: syntra.v1.ProjectService.CreateProject:output_type -> syntra.v1.CreateProjectResponse
-	33,  // 113: syntra.v1.ProjectService.UpdateProject:output_type -> syntra.v1.UpdateProjectResponse
-	35,  // 114: syntra.v1.ProjectService.DeleteProject:output_type -> syntra.v1.DeleteProjectResponse
-	37,  // 115: syntra.v1.ProjectTeamService.ListProjectTeams:output_type -> syntra.v1.ListProjectTeamsResponse
-	39,  // 116: syntra.v1.ProjectTeamService.SetProjectTeam:output_type -> syntra.v1.SetProjectTeamResponse
-	41,  // 117: syntra.v1.ProjectTeamService.RemoveProjectTeam:output_type -> syntra.v1.RemoveProjectTeamResponse
-	43,  // 118: syntra.v1.ThreadService.ListThreads:output_type -> syntra.v1.ListThreadsResponse
-	45,  // 119: syntra.v1.ThreadService.GetThread:output_type -> syntra.v1.GetThreadResponse
-	47,  // 120: syntra.v1.ThreadService.CreateThread:output_type -> syntra.v1.CreateThreadResponse
-	49,  // 121: syntra.v1.ThreadService.UpdateThread:output_type -> syntra.v1.UpdateThreadResponse
-	53,  // 122: syntra.v1.ThreadService.CloseThread:output_type -> syntra.v1.CloseThreadResponse
-	55,  // 123: syntra.v1.ThreadService.ReopenThread:output_type -> syntra.v1.ReopenThreadResponse
-	57,  // 124: syntra.v1.ThreadService.AddThreadParticipant:output_type -> syntra.v1.AddThreadParticipantResponse
-	60,  // 125: syntra.v1.ThreadService.ForkThread:output_type -> syntra.v1.ForkThreadResponse
-	51,  // 126: syntra.v1.ThreadService.SetThreadProject:output_type -> syntra.v1.SetThreadProjectResponse
-	84,  // 127: syntra.v1.ThreadService.DeleteSlackCapture:output_type -> syntra.v1.DeleteSlackCaptureResponse
-	62,  // 128: syntra.v1.MessageService.ListMessages:output_type -> syntra.v1.ListMessagesResponse
-	64,  // 129: syntra.v1.MessageService.SavePreparedMessage:output_type -> syntra.v1.SavePreparedMessageResponse
-	66,  // 130: syntra.v1.MessageService.PublishMessage:output_type -> syntra.v1.PublishMessageResponse
-	68,  // 131: syntra.v1.MessageService.DiscardPreparedMessage:output_type -> syntra.v1.DiscardPreparedMessageResponse
-	80,  // 132: syntra.v1.MessageService.EditPublishedMessage:output_type -> syntra.v1.EditPublishedMessageResponse
-	82,  // 133: syntra.v1.MessageService.DeletePublishedMessage:output_type -> syntra.v1.DeletePublishedMessageResponse
-	70,  // 134: syntra.v1.MessageService.MarkThreadRead:output_type -> syntra.v1.MarkThreadReadResponse
-	72,  // 135: syntra.v1.MessageService.MarkReviewed:output_type -> syntra.v1.MarkReviewedResponse
-	19,  // 136: syntra.v1.MessageService.SetMessageReaction:output_type -> syntra.v1.SetMessageReactionResponse
-	74,  // 137: syntra.v1.InboxService.ListInboxItems:output_type -> syntra.v1.ListInboxItemsResponse
-	76,  // 138: syntra.v1.ActivityService.ListThreadEvents:output_type -> syntra.v1.ListThreadEventsResponse
-	78,  // 139: syntra.v1.DashboardService.GetOverview:output_type -> syntra.v1.GetOverviewResponse
-	110, // [110:140] is the sub-list for method output_type
-	80,  // [80:110] is the sub-list for method input_type
-	80,  // [80:80] is the sub-list for extension type_name
-	80,  // [80:80] is the sub-list for extension extendee
-	0,   // [0:80] is the sub-list for field type_name
+	0,   // 68: syntra.v1.SearchMessagesRequest.state:type_name -> syntra.v1.ThreadState
+	65,  // 69: syntra.v1.SearchMessagesResponse.hits:type_name -> syntra.v1.MessageSearchHit
+	0,   // 70: syntra.v1.MessageSearchHit.thread_state:type_name -> syntra.v1.ThreadState
+	89,  // 71: syntra.v1.MessageSearchHit.published_at:type_name -> google.protobuf.Timestamp
+	66,  // 72: syntra.v1.MessageSearchHit.snippet:type_name -> syntra.v1.MessageSearchSnippetSegment
+	15,  // 73: syntra.v1.SavePreparedMessageResponse.prepared_message:type_name -> syntra.v1.PreparedMessage
+	12,  // 74: syntra.v1.SavePreparedMessageResponse.thread:type_name -> syntra.v1.Thread
+	12,  // 75: syntra.v1.PublishMessageResponse.thread:type_name -> syntra.v1.Thread
+	16,  // 76: syntra.v1.PublishMessageResponse.message:type_name -> syntra.v1.PublishedMessage
+	22,  // 77: syntra.v1.MarkThreadReadResponse.receipts:type_name -> syntra.v1.RecipientReceipt
+	22,  // 78: syntra.v1.MarkReviewedResponse.receipt:type_name -> syntra.v1.RecipientReceipt
+	3,   // 79: syntra.v1.ListInboxItemsRequest.view:type_name -> syntra.v1.InboxView
+	24,  // 80: syntra.v1.ListInboxItemsResponse.items:type_name -> syntra.v1.InboxItem
+	23,  // 81: syntra.v1.ListThreadEventsResponse.events:type_name -> syntra.v1.ThreadEvent
+	25,  // 82: syntra.v1.GetOverviewResponse.overview:type_name -> syntra.v1.Overview
+	16,  // 83: syntra.v1.EditPublishedMessageResponse.message:type_name -> syntra.v1.PublishedMessage
+	16,  // 84: syntra.v1.DeletePublishedMessageResponse.message:type_name -> syntra.v1.PublishedMessage
+	26,  // 85: syntra.v1.ProjectService.ListProjects:input_type -> syntra.v1.ListProjectsRequest
+	28,  // 86: syntra.v1.ProjectService.GetProject:input_type -> syntra.v1.GetProjectRequest
+	30,  // 87: syntra.v1.ProjectService.CreateProject:input_type -> syntra.v1.CreateProjectRequest
+	32,  // 88: syntra.v1.ProjectService.UpdateProject:input_type -> syntra.v1.UpdateProjectRequest
+	34,  // 89: syntra.v1.ProjectService.DeleteProject:input_type -> syntra.v1.DeleteProjectRequest
+	36,  // 90: syntra.v1.ProjectTeamService.ListProjectTeams:input_type -> syntra.v1.ListProjectTeamsRequest
+	38,  // 91: syntra.v1.ProjectTeamService.SetProjectTeam:input_type -> syntra.v1.SetProjectTeamRequest
+	40,  // 92: syntra.v1.ProjectTeamService.RemoveProjectTeam:input_type -> syntra.v1.RemoveProjectTeamRequest
+	42,  // 93: syntra.v1.ThreadService.ListThreads:input_type -> syntra.v1.ListThreadsRequest
+	44,  // 94: syntra.v1.ThreadService.GetThread:input_type -> syntra.v1.GetThreadRequest
+	46,  // 95: syntra.v1.ThreadService.CreateThread:input_type -> syntra.v1.CreateThreadRequest
+	48,  // 96: syntra.v1.ThreadService.UpdateThread:input_type -> syntra.v1.UpdateThreadRequest
+	52,  // 97: syntra.v1.ThreadService.CloseThread:input_type -> syntra.v1.CloseThreadRequest
+	54,  // 98: syntra.v1.ThreadService.ReopenThread:input_type -> syntra.v1.ReopenThreadRequest
+	56,  // 99: syntra.v1.ThreadService.AddThreadParticipant:input_type -> syntra.v1.AddThreadParticipantRequest
+	58,  // 100: syntra.v1.ThreadService.ForkThread:input_type -> syntra.v1.ForkThreadRequest
+	50,  // 101: syntra.v1.ThreadService.SetThreadProject:input_type -> syntra.v1.SetThreadProjectRequest
+	87,  // 102: syntra.v1.ThreadService.DeleteSlackCapture:input_type -> syntra.v1.DeleteSlackCaptureRequest
+	61,  // 103: syntra.v1.MessageService.ListMessages:input_type -> syntra.v1.ListMessagesRequest
+	63,  // 104: syntra.v1.MessageService.SearchMessages:input_type -> syntra.v1.SearchMessagesRequest
+	67,  // 105: syntra.v1.MessageService.SavePreparedMessage:input_type -> syntra.v1.SavePreparedMessageRequest
+	69,  // 106: syntra.v1.MessageService.PublishMessage:input_type -> syntra.v1.PublishMessageRequest
+	71,  // 107: syntra.v1.MessageService.DiscardPreparedMessage:input_type -> syntra.v1.DiscardPreparedMessageRequest
+	83,  // 108: syntra.v1.MessageService.EditPublishedMessage:input_type -> syntra.v1.EditPublishedMessageRequest
+	85,  // 109: syntra.v1.MessageService.DeletePublishedMessage:input_type -> syntra.v1.DeletePublishedMessageRequest
+	73,  // 110: syntra.v1.MessageService.MarkThreadRead:input_type -> syntra.v1.MarkThreadReadRequest
+	75,  // 111: syntra.v1.MessageService.MarkReviewed:input_type -> syntra.v1.MarkReviewedRequest
+	18,  // 112: syntra.v1.MessageService.SetMessageReaction:input_type -> syntra.v1.SetMessageReactionRequest
+	77,  // 113: syntra.v1.InboxService.ListInboxItems:input_type -> syntra.v1.ListInboxItemsRequest
+	79,  // 114: syntra.v1.ActivityService.ListThreadEvents:input_type -> syntra.v1.ListThreadEventsRequest
+	81,  // 115: syntra.v1.DashboardService.GetOverview:input_type -> syntra.v1.GetOverviewRequest
+	27,  // 116: syntra.v1.ProjectService.ListProjects:output_type -> syntra.v1.ListProjectsResponse
+	29,  // 117: syntra.v1.ProjectService.GetProject:output_type -> syntra.v1.GetProjectResponse
+	31,  // 118: syntra.v1.ProjectService.CreateProject:output_type -> syntra.v1.CreateProjectResponse
+	33,  // 119: syntra.v1.ProjectService.UpdateProject:output_type -> syntra.v1.UpdateProjectResponse
+	35,  // 120: syntra.v1.ProjectService.DeleteProject:output_type -> syntra.v1.DeleteProjectResponse
+	37,  // 121: syntra.v1.ProjectTeamService.ListProjectTeams:output_type -> syntra.v1.ListProjectTeamsResponse
+	39,  // 122: syntra.v1.ProjectTeamService.SetProjectTeam:output_type -> syntra.v1.SetProjectTeamResponse
+	41,  // 123: syntra.v1.ProjectTeamService.RemoveProjectTeam:output_type -> syntra.v1.RemoveProjectTeamResponse
+	43,  // 124: syntra.v1.ThreadService.ListThreads:output_type -> syntra.v1.ListThreadsResponse
+	45,  // 125: syntra.v1.ThreadService.GetThread:output_type -> syntra.v1.GetThreadResponse
+	47,  // 126: syntra.v1.ThreadService.CreateThread:output_type -> syntra.v1.CreateThreadResponse
+	49,  // 127: syntra.v1.ThreadService.UpdateThread:output_type -> syntra.v1.UpdateThreadResponse
+	53,  // 128: syntra.v1.ThreadService.CloseThread:output_type -> syntra.v1.CloseThreadResponse
+	55,  // 129: syntra.v1.ThreadService.ReopenThread:output_type -> syntra.v1.ReopenThreadResponse
+	57,  // 130: syntra.v1.ThreadService.AddThreadParticipant:output_type -> syntra.v1.AddThreadParticipantResponse
+	60,  // 131: syntra.v1.ThreadService.ForkThread:output_type -> syntra.v1.ForkThreadResponse
+	51,  // 132: syntra.v1.ThreadService.SetThreadProject:output_type -> syntra.v1.SetThreadProjectResponse
+	88,  // 133: syntra.v1.ThreadService.DeleteSlackCapture:output_type -> syntra.v1.DeleteSlackCaptureResponse
+	62,  // 134: syntra.v1.MessageService.ListMessages:output_type -> syntra.v1.ListMessagesResponse
+	64,  // 135: syntra.v1.MessageService.SearchMessages:output_type -> syntra.v1.SearchMessagesResponse
+	68,  // 136: syntra.v1.MessageService.SavePreparedMessage:output_type -> syntra.v1.SavePreparedMessageResponse
+	70,  // 137: syntra.v1.MessageService.PublishMessage:output_type -> syntra.v1.PublishMessageResponse
+	72,  // 138: syntra.v1.MessageService.DiscardPreparedMessage:output_type -> syntra.v1.DiscardPreparedMessageResponse
+	84,  // 139: syntra.v1.MessageService.EditPublishedMessage:output_type -> syntra.v1.EditPublishedMessageResponse
+	86,  // 140: syntra.v1.MessageService.DeletePublishedMessage:output_type -> syntra.v1.DeletePublishedMessageResponse
+	74,  // 141: syntra.v1.MessageService.MarkThreadRead:output_type -> syntra.v1.MarkThreadReadResponse
+	76,  // 142: syntra.v1.MessageService.MarkReviewed:output_type -> syntra.v1.MarkReviewedResponse
+	19,  // 143: syntra.v1.MessageService.SetMessageReaction:output_type -> syntra.v1.SetMessageReactionResponse
+	78,  // 144: syntra.v1.InboxService.ListInboxItems:output_type -> syntra.v1.ListInboxItemsResponse
+	80,  // 145: syntra.v1.ActivityService.ListThreadEvents:output_type -> syntra.v1.ListThreadEventsResponse
+	82,  // 146: syntra.v1.DashboardService.GetOverview:output_type -> syntra.v1.GetOverviewResponse
+	116, // [116:147] is the sub-list for method output_type
+	85,  // [85:116] is the sub-list for method input_type
+	85,  // [85:85] is the sub-list for extension type_name
+	85,  // [85:85] is the sub-list for extension extendee
+	0,   // [0:85] is the sub-list for field type_name
 }
 
 func init() { file_syntra_v1_collaboration_proto_init() }
@@ -6907,13 +7278,14 @@ func file_syntra_v1_collaboration_proto_init() {
 	file_syntra_v1_collaboration_proto_msgTypes[42].OneofWrappers = []any{}
 	file_syntra_v1_collaboration_proto_msgTypes[53].OneofWrappers = []any{}
 	file_syntra_v1_collaboration_proto_msgTypes[55].OneofWrappers = []any{}
+	file_syntra_v1_collaboration_proto_msgTypes[59].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_syntra_v1_collaboration_proto_rawDesc), len(file_syntra_v1_collaboration_proto_rawDesc)),
 			NumEnums:      8,
-			NumMessages:   77,
+			NumMessages:   81,
 			NumExtensions: 0,
 			NumServices:   7,
 		},

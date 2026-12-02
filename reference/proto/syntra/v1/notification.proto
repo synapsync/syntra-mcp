@@ -33,6 +33,9 @@ enum NotificationKind {
   NOTIFICATION_KIND_INVITATION_ACCEPTED = 9;
   NOTIFICATION_KIND_ADDED_TO_THREAD = 10;
   NOTIFICATION_KIND_SLACK_CAPTURE_DELETED = 11;
+  // The actor mentioned the recipient as @username in a published message
+  // (thread_id and message_id are set). It adds no participation or receipt.
+  NOTIFICATION_KIND_MENTIONED = 12;
 }
 
 message NotificationItem {

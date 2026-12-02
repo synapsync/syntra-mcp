@@ -638,6 +638,51 @@
           "toSha256": "211fe06a8163df9e1b85d10af5b187e2b28d8ecf0304301bff370aaf9db2b06b"
         }
       ]
+    },
+    {
+      "sourceCommit": "dbcb9b8c0549e35111c7a1b7cf73dba4c49b49d7",
+      "files": [
+        {
+          "path": "core/gen/syntra/v1/collaboration.pb.go",
+          "fromSha256": "6492752ff5d9d5f5a8077457c1dc402db615e3dd26b712f4e8b96b2df31c4f25",
+          "toSha256": "0bc9f1f7d576dddc7a625b3d7901ed629f6208d28f1e150ef9e1879e0c49ad99"
+        },
+        {
+          "path": "core/gen/syntra/v1/notification.pb.go",
+          "fromSha256": "a4740555e298fd921fbd849cb928e671fd65823eb1e84ff17f82ec186cdb85a6",
+          "toSha256": "c99134a1b4060d612de8c9689d18694b6c8f576c416d8e972156dc2df63dd54b"
+        },
+        {
+          "path": "core/gen/syntra/v1/push.pb.go",
+          "fromSha256": null,
+          "toSha256": "da4a9a40d31115f744b04e2fd9b07ce5c529622b56af6437520071a8a51912aa"
+        },
+        {
+          "path": "core/gen/syntra/v1/syntrav1connect/collaboration.connect.go",
+          "fromSha256": "13990fc42dc4058478070a110d31943ba98503f41c217c73007e79532e984aca",
+          "toSha256": "3b3c57e35e0c353e51002dc31e5c5fc4ac1ee999744838f6594f7f001ac9aa5d"
+        },
+        {
+          "path": "core/gen/syntra/v1/syntrav1connect/push.connect.go",
+          "fromSha256": null,
+          "toSha256": "383895f9c2e8b17e4b402a7d5af6a54a703c0e01d769f9fbffc12aa4890750f5"
+        },
+        {
+          "path": "reference/proto/syntra/v1/collaboration.proto",
+          "fromSha256": "556296fd712dfa9cc270425377a9a7ee13365bd2a8d3266cd264cfb06e512305",
+          "toSha256": "b87c174fad245d5cc73b9b77cfbd3914a03c57f47ac13baa7e6d8b0b1feb0d6b"
+        },
+        {
+          "path": "reference/proto/syntra/v1/notification.proto",
+          "fromSha256": "211fe06a8163df9e1b85d10af5b187e2b28d8ecf0304301bff370aaf9db2b06b",
+          "toSha256": "cae4155c1da3fbae50dde169390089235f913959c74477e3148263862a308ec9"
+        },
+        {
+          "path": "reference/proto/syntra/v1/push.proto",
+          "fromSha256": null,
+          "toSha256": "180074fecbb7002ef5fb835e87d9514950bd60e65b4be30d38c76087374bb2e8"
+        }
+      ]
     }
   ]
 }

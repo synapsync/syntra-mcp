@@ -46,6 +46,7 @@ service ThreadService {
 // MessageService uses current workspace authorization on every request and retry.
 service MessageService {
   rpc ListMessages(ListMessagesRequest) returns (ListMessagesResponse);
+  rpc SearchMessages(SearchMessagesRequest) returns (SearchMessagesResponse);
   rpc SavePreparedMessage(SavePreparedMessageRequest) returns (SavePreparedMessageResponse);
   rpc PublishMessage(PublishMessageRequest) returns (PublishMessageResponse);
   rpc DiscardPreparedMessage(DiscardPreparedMessageRequest) returns (DiscardPreparedMessageResponse);
@@ -726,6 +727,63 @@ message ListMessagesResponse {
   repeated PreparedMessage prepared_messages = 2;
   // Empty at end; same opaque cursor policy as the request.
   string next_page_token = 3;
+}
+
+// Full-text search over the effective body of published messages in one workspace. Read-only and
+// browser-session only: it carries no tool capability. Pending threads, private prepared messages and
+// withdrawn messages are never searched; a hit belongs to the thread where the message was published
+// (fork ancestry is never expanded, so inherited messages do not repeat in a fork).
+message SearchMessagesRequest {
+  // Canonical lowercase non-nil UUID; all resource references must bind to this current workspace.
+  string workspace_id = 1;
+  // Trimmed, 1..120 Unicode scalars and at most 480 bytes, valid UTF-8 without control characters.
+  // Unicode letters and digits form the search terms (case and accent insensitive, at most 8 terms,
+  // at least one of 2 or more scalars); every other character, including query operators, is a
+  // separator. The last term also matches as a prefix. Anything else fails InvalidArgument before
+  // any scan.
+  string query = 2;
+  // Only messages of threads in this project. Must be a current project of the workspace.
+  optional string project_id = 3;
+  // Unspecified, OPEN or CLOSED. PENDING is rejected: pending threads are never searchable.
+  ThreadState state = 4;
+  // Only messages written by this person; must be a member record of the workspace.
+  optional string sender_user_id = 5;
+  // Zero defaults to 20; explicit 1..50 only.
+  int32 page_size = 6;
+  // Opaque ASCII <=2048 bytes; binds actor/workspace/method/filters/limit, expires after 900 seconds.
+  // At most 200 hits are reachable through paging.
+  string page_token = 7;
+}
+
+message SearchMessagesResponse {
+  // Best match first (ts_rank), ties newest first. Only the 1000 newest matches are ranked.
+  repeated MessageSearchHit hits = 1;
+  // Empty at end; same opaque cursor policy as the request.
+  string next_page_token = 2;
+  // First page only (zero on later pages): ranked matches, never more than 1000.
+  int32 total_count = 3;
+  // True when more matches than total_count exist.
+  bool total_capped = 4;
+}
+
+message MessageSearchHit {
+  string thread_id = 1;
+  string thread_title = 2;
+  ThreadState thread_state = 3;
+  string message_id = 4;
+  // Server-derived application user UUID of the message author.
+  string author_user_id = 5;
+  google.protobuf.Timestamp published_at = 6;
+  // At most 300 Unicode scalars of plain text around the first match, in order, with an ellipsis where the
+  // excerpt does not reach the start or end of the body. Never markup or HTML; concatenating the
+  // segments gives the excerpt, which never holds the whole body.
+  repeated MessageSearchSnippetSegment snippet = 7;
+}
+
+message MessageSearchSnippetSegment {
+  string text = 1;
+  // True when this segment is a matched term.
+  bool match = 2;
 }
 
 // Absent prepared_message_id and expected_prepared_message_revision creates a new prepared message on an open thread; both present updates the author's prepared message. Tokens bind exact content.

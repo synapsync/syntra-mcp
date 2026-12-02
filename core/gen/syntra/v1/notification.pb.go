@@ -36,6 +36,9 @@ const (
 	NotificationKind_NOTIFICATION_KIND_INVITATION_ACCEPTED      NotificationKind = 9
 	NotificationKind_NOTIFICATION_KIND_ADDED_TO_THREAD          NotificationKind = 10
 	NotificationKind_NOTIFICATION_KIND_SLACK_CAPTURE_DELETED    NotificationKind = 11
+	// The actor mentioned the recipient as @username in a published message
+	// (thread_id and message_id are set). It adds no participation or receipt.
+	NotificationKind_NOTIFICATION_KIND_MENTIONED NotificationKind = 12
 )
 
 // Enum value maps for NotificationKind.
@@ -52,6 +55,7 @@ var (
 		9:  "NOTIFICATION_KIND_INVITATION_ACCEPTED",
 		10: "NOTIFICATION_KIND_ADDED_TO_THREAD",
 		11: "NOTIFICATION_KIND_SLACK_CAPTURE_DELETED",
+		12: "NOTIFICATION_KIND_MENTIONED",
 	}
 	NotificationKind_value = map[string]int32{
 		"NOTIFICATION_KIND_UNSPECIFIED":              0,
@@ -65,6 +69,7 @@ var (
 		"NOTIFICATION_KIND_INVITATION_ACCEPTED":      9,
 		"NOTIFICATION_KIND_ADDED_TO_THREAD":          10,
 		"NOTIFICATION_KIND_SLACK_CAPTURE_DELETED":    11,
+		"NOTIFICATION_KIND_MENTIONED":                12,
 	}
 )
 
@@ -839,7 +844,7 @@ const file_syntra_v1_notification_proto_rawDesc = "" +
 	"\x0eup_to_sequence\x18\x02 \x01(\x04R\fupToSequence\"j\n" +
 	" MarkAllNotificationsReadResponse\x12!\n" +
 	"\funread_count\x18\x01 \x01(\x04R\vunreadCount\x12#\n" +
-	"\rlast_sequence\x18\x02 \x01(\x04R\flastSequence*\xf1\x03\n" +
+	"\rlast_sequence\x18\x02 \x01(\x04R\flastSequence*\x92\x04\n" +
 	"\x10NotificationKind\x12!\n" +
 	"\x1dNOTIFICATION_KIND_UNSPECIFIED\x10\x00\x12&\n" +
 	"\"NOTIFICATION_KIND_MESSAGE_RECEIVED\x10\x01\x12#\n" +
@@ -852,7 +857,8 @@ const file_syntra_v1_notification_proto_rawDesc = "" +
 	"%NOTIFICATION_KIND_INVITATION_ACCEPTED\x10\t\x12%\n" +
 	"!NOTIFICATION_KIND_ADDED_TO_THREAD\x10\n" +
 	"\x12+\n" +
-	"'NOTIFICATION_KIND_SLACK_CAPTURE_DELETED\x10\v\"\x04\b\a\x10\a* NOTIFICATION_KIND_ACCESS_REVOKED2\xaa\x04\n" +
+	"'NOTIFICATION_KIND_SLACK_CAPTURE_DELETED\x10\v\x12\x1f\n" +
+	"\x1bNOTIFICATION_KIND_MENTIONED\x10\f\"\x04\b\a\x10\a* NOTIFICATION_KIND_ACCESS_REVOKED2\xaa\x04\n" +
 	"\x13NotificationService\x12m\n" +
 	"\x16GetNotificationSummary\x12(.syntra.v1.GetNotificationSummaryRequest\x1a).syntra.v1.GetNotificationSummaryResponse\x12c\n" +
 	"\x12WatchNotifications\x12$.syntra.v1.WatchNotificationsRequest\x1a%.syntra.v1.WatchNotificationsResponse0\x01\x12^\n" +
