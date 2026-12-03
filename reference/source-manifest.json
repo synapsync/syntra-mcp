@@ -75,7 +75,7 @@
       "exportSha256": "78c1aa7989ab9ac8d74ea3b822537a74719fc204cbc42d88c2c929f7a9418fe6"
     }
   ],
-  "sourceCommit": "dbcb9b8c0549e35111c7a1b7cf73dba4c49b49d7",
+  "sourceCommit": "a27d8ac08327843be31bb9eb97436c090318d961",
   "currentFiles": [
     {
       "destination": "core/fixtures/content-integrity-message-anchors.json",
@@ -111,7 +111,7 @@
     },
     {
       "destination": "core/gen/syntra/v1/identity.pb.go",
-      "exportSha256": "54de138d34241d7fdad076c8653a599e4a293c08af683c68568b774b636722ca"
+      "exportSha256": "878d9b453736eac6fc27b3bc6f9d138393788634c9b7bbce6eda5b383f9db734"
     },
     {
       "destination": "core/gen/syntra/v1/integration.pb.go",
@@ -120,6 +120,10 @@
     {
       "destination": "core/gen/syntra/v1/notification.pb.go",
       "exportSha256": "c99134a1b4060d612de8c9689d18694b6c8f576c416d8e972156dc2df63dd54b"
+    },
+    {
+      "destination": "core/gen/syntra/v1/onboarding.pb.go",
+      "exportSha256": "46fb6971fe3b94130263fd69da56aae2eae2e4a21475d81814d620a37c1adfc4"
     },
     {
       "destination": "core/gen/syntra/v1/push.pb.go",
@@ -152,6 +156,10 @@
     {
       "destination": "core/gen/syntra/v1/syntrav1connect/notification.connect.go",
       "exportSha256": "ef4b67f47d91b73f90e92a420aa90e32f4b8f29677d0179d1f4658ae495cbd71"
+    },
+    {
+      "destination": "core/gen/syntra/v1/syntrav1connect/onboarding.connect.go",
+      "exportSha256": "bed485e27c0d78c5df12aa34ff622df9cce93a42ec7d08604233bc96529895a8"
     },
     {
       "destination": "core/gen/syntra/v1/syntrav1connect/push.connect.go",
@@ -195,7 +203,7 @@
     },
     {
       "destination": "reference/proto/syntra/v1/identity.proto",
-      "exportSha256": "7d03e01564c6ca7c7bcd2a9dbc23ab32155b8b1f42060100fb3d62953c2bfd5b"
+      "exportSha256": "1b8c844e491665de181921f67461a1727dbafabb9acef7d160dc130fe7bed2ab"
     },
     {
       "destination": "reference/proto/syntra/v1/integration.proto",
@@ -204,6 +212,10 @@
     {
       "destination": "reference/proto/syntra/v1/notification.proto",
       "exportSha256": "cae4155c1da3fbae50dde169390089235f913959c74477e3148263862a308ec9"
+    },
+    {
+      "destination": "reference/proto/syntra/v1/onboarding.proto",
+      "exportSha256": "cea295663937f29c1a3817a286919160355e52db0d3ae029622778bfcaaa9436"
     },
     {
       "destination": "reference/proto/syntra/v1/push.proto",
