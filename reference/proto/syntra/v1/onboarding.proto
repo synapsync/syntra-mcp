@@ -1,0 +1,66 @@
+syntax = "proto3";
+
+package syntra.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "syntra.local/mcp/gen/syntra/v1;syntrav1";
+
+service OnboardingService {
+  rpc GetOnboarding(GetOnboardingRequest) returns (GetOnboardingResponse);
+  rpc SaveOnboarding(SaveOnboardingRequest) returns (SaveOnboardingResponse);
+}
+
+enum OnboardingStep {
+  ONBOARDING_STEP_UNSPECIFIED = 0;
+  ONBOARDING_STEP_ACCOUNT = 1;
+  ONBOARDING_STEP_PROFILE = 2;
+  ONBOARDING_STEP_WORKSPACE = 3;
+  ONBOARDING_STEP_INVITE = 4;
+  reserved 5;
+  reserved "ONBOARDING_STEP_READY";
+}
+
+message OnboardingProfile {
+  string first_name = 1;
+  string last_name = 2;
+  string username = 3;
+  // Omitted keeps the current avatar; an empty value means initials. Applied when the profile step advances.
+  optional string avatar_id = 4;
+}
+
+message OnboardingState {
+  OnboardingStep step = 1;
+  int64 revision = 2;
+  OnboardingProfile profile = 3;
+  string workspace_name = 4;
+  string workspace_id = 5;
+  string invite_email = 6;
+  // Set when the invite step is submitted, including when the invite is skipped.
+  google.protobuf.Timestamp completed_at = 7;
+}
+
+message GetOnboardingRequest {}
+
+message GetOnboardingResponse {
+  OnboardingState state = 1;
+}
+
+message SaveOnboardingRequest {
+  OnboardingStep step = 1;
+  int64 expected_revision = 2;
+  string request_id = 3;
+  // Advance validates the draft and applies the step's effect atomically.
+  // On the invite step it also completes onboarding.
+  bool advance = 4;
+  oneof payload {
+    OnboardingProfile profile = 5;
+    string workspace_name = 6;
+    // Empty when explicitly skipping the invitation.
+    string invite_email = 7;
+  }
+}
+
+message SaveOnboardingResponse {
+  OnboardingState state = 1;
+}

@@ -162,6 +162,8 @@ message GetMeResponse {
   UserProfile profile = 2;
   repeated WorkspaceMembership workspaces = 3;
   string next_page_token = 4;
+  // The signed-in person can start or resume self-service onboarding.
+  bool onboarding_required = 5;
 }
 
 message GetWorkspaceRequest {
