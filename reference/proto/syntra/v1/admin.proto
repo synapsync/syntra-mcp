@@ -1,0 +1,259 @@
+syntax = "proto3";
+
+package syntra.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "syntra.local/mcp/gen/syntra/v1;syntrav1";
+
+// Platform monitoring. Requires an OTP operator session from an allowed admin origin.
+service AdminService {
+  rpc GetOverview(AdminServiceGetOverviewRequest) returns (AdminServiceGetOverviewResponse);
+  rpc ListWorkspaces(AdminServiceListWorkspacesRequest) returns (AdminServiceListWorkspacesResponse);
+  rpc GetWorkspace(AdminServiceGetWorkspaceRequest) returns (AdminServiceGetWorkspaceResponse);
+  rpc ListUsers(AdminServiceListUsersRequest) returns (AdminServiceListUsersResponse);
+  rpc GetUser(AdminServiceGetUserRequest) returns (AdminServiceGetUserResponse);
+  rpc ListProjects(AdminServiceListProjectsRequest) returns (AdminServiceListProjectsResponse);
+  rpc ListInvitations(AdminServiceListInvitationsRequest) returns (AdminServiceListInvitationsResponse);
+  rpc ListAttachments(AdminServiceListAttachmentsRequest) returns (AdminServiceListAttachmentsResponse);
+  rpc ListAuditEvents(AdminServiceListAuditEventsRequest) returns (AdminServiceListAuditEventsResponse);
+  rpc GetSystemHealth(AdminServiceGetSystemHealthRequest) returns (AdminServiceGetSystemHealthResponse);
+}
+
+// Cursors are opaque and scoped to the RPC and its filters.
+message AdminPage {
+  int32 page_size = 1;
+  string cursor = 2;
+}
+
+message AdminServiceGetOverviewRequest {}
+
+message AdminServiceGetOverviewResponse {
+  int64 workspace_count = 1;
+  int64 user_count = 2;
+  int64 active_member_count = 3;
+  int64 revoked_member_count = 4;
+  AdminThreadCounts threads = 5;
+  int64 published_message_count = 6;
+  AdminAttachmentTotals attachments = 7;
+  int64 pending_invitation_count = 8;
+  optional int64 schema_version = 9;
+  string api_build = 10;
+  string web_build = 11;
+  bool registration_open = 12;
+  int64 activity_last_24_hours = 13;
+  int64 activity_last_7_days = 14;
+}
+
+message AdminServiceListWorkspacesRequest {
+  AdminPage page = 1;
+}
+
+message AdminServiceListWorkspacesResponse {
+  repeated AdminWorkspace workspaces = 1;
+  string next_cursor = 2;
+}
+
+message AdminServiceGetWorkspaceRequest {
+  string workspace_id = 1;
+  AdminPage threads_page = 2;
+}
+
+message AdminServiceGetWorkspaceResponse {
+  AdminWorkspace workspace = 1;
+  // Empty when title listing is disabled or the workspace has no published threads.
+  repeated AdminPublishedThread published_threads = 2;
+  string next_thread_cursor = 3;
+}
+
+message AdminPublishedThread {
+  string id = 1;
+  string title = 2;
+}
+
+message AdminWorkspace {
+  string id = 1;
+  string name = 2;
+  google.protobuf.Timestamp created_at = 3;
+  string creator_id = 4;
+  int64 active_admin_count = 5;
+  int64 active_member_count = 6;
+  int64 revoked_member_count = 7;
+  int64 project_count = 8;
+  int64 team_count = 9;
+  AdminThreadCounts threads = 10;
+  AdminAttachmentTotals attachments = 11;
+  repeated AdminIntegration integrations = 12;
+  google.protobuf.Timestamp last_activity_at = 13;
+}
+
+message AdminThreadCounts {
+  int64 open = 1;
+  int64 closed = 2;
+  int64 pending = 3;
+}
+
+message AdminAttachmentTotals {
+  int64 count = 1;
+  int64 size = 2;
+  int64 purged_count = 3;
+}
+
+message AdminIntegration {
+  string kind = 1;
+  string state = 2;
+}
+
+message AdminServiceListUsersRequest {
+  AdminPage page = 1;
+}
+
+message AdminServiceListUsersResponse {
+  repeated AdminUser users = 1;
+  string next_cursor = 2;
+}
+
+message AdminServiceGetUserRequest {
+  string user_id = 1;
+  // Explicit, audited opt-in for this response.
+  bool reveal_email = 2;
+  AdminPage memberships_page = 3;
+}
+
+message AdminServiceGetUserResponse {
+  AdminUser user = 1;
+  optional string email = 2;
+  repeated AdminUserMembership memberships = 3;
+  string next_membership_cursor = 4;
+}
+
+message AdminUser {
+  string id = 1;
+  string username = 2;
+  string display_name = 3;
+  // From the newest accepted invitation, when available.
+  string email_domain = 4;
+  bool disabled = 5;
+  google.protobuf.Timestamp created_at = 6;
+  google.protobuf.Timestamp last_activity_at = 7;
+  int64 tool_connection_count = 8;
+  int64 push_subscription_count = 9;
+}
+
+message AdminUserMembership {
+  string workspace_id = 1;
+  string workspace_name = 2;
+  string role = 3;
+  bool revoked = 4;
+}
+
+message AdminServiceListProjectsRequest {
+  string workspace_id = 1;
+  AdminPage page = 2;
+}
+
+message AdminServiceListProjectsResponse {
+  repeated AdminProject projects = 1;
+  string next_cursor = 2;
+}
+
+message AdminProject {
+  string id = 1;
+  string workspace_id = 2;
+  string name = 3;
+  AdminThreadCounts threads = 4;
+  google.protobuf.Timestamp created_at = 5;
+}
+
+message AdminServiceListInvitationsRequest {
+  // Empty means all workspaces.
+  string workspace_id = 1;
+  AdminPage page = 2;
+}
+
+message AdminServiceListInvitationsResponse {
+  repeated AdminInvitation invitations = 1;
+  string next_cursor = 2;
+}
+
+message AdminInvitation {
+  string id = 1;
+  string workspace_id = 2;
+  string role = 3;
+  string status = 4;
+  google.protobuf.Timestamp created_at = 5;
+  google.protobuf.Timestamp expires_at = 6;
+  string sender_id = 7;
+}
+
+message AdminServiceListAttachmentsRequest {
+  // Empty means all workspaces.
+  string workspace_id = 1;
+  AdminPage page = 2;
+}
+
+message AdminServiceListAttachmentsResponse {
+  repeated AdminAttachment attachments = 1;
+  string next_cursor = 2;
+}
+
+message AdminAttachment {
+  string id = 1;
+  string workspace_id = 2;
+  string uploader_id = 3;
+  string state = 4;
+  int64 size = 5;
+  string mime_type = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp purged_at = 8;
+}
+
+enum AdminAuditKind {
+  ADMIN_AUDIT_KIND_UNSPECIFIED = 0;
+  ADMIN_AUDIT_KIND_ADMINISTRATION = 1;
+  ADMIN_AUDIT_KIND_MEMBERSHIP = 2;
+  ADMIN_AUDIT_KIND_INVITATION = 3;
+  ADMIN_AUDIT_KIND_CATALOG = 4;
+  ADMIN_AUDIT_KIND_OPERATOR_READ = 5;
+}
+
+message AdminServiceListAuditEventsRequest {
+  // Empty means events across all workspaces, including platform events.
+  string workspace_id = 1;
+  AdminAuditKind kind = 2;
+  AdminPage page = 3;
+}
+
+message AdminServiceListAuditEventsResponse {
+  repeated AdminAuditEvent events = 1;
+  string next_cursor = 2;
+}
+
+message AdminAuditEvent {
+  string id = 1;
+  AdminAuditKind kind = 2;
+  string workspace_id = 3;
+  string actor_id = 4;
+  string action = 5;
+  string target_id = 6;
+  google.protobuf.Timestamp occurred_at = 7;
+  bool email_reveal_requested = 8;
+}
+
+message AdminServiceGetSystemHealthRequest {}
+
+message AdminServiceGetSystemHealthResponse {
+  bool database_reachable = 1;
+  // Absent when the runtime role cannot read the migration ledger.
+  optional int64 schema_version = 2;
+  int64 expected_schema_version = 3;
+  optional bool migration_ledger_matches = 4;
+  repeated AdminWorkerHealth workers = 5;
+  string mail_hook_state = 6;
+}
+
+message AdminWorkerHealth {
+  string kind = 1;
+  int64 due_count = 2;
+  int64 oldest_due_seconds = 3;
+}

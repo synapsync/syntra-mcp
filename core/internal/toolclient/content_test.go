@@ -69,6 +69,7 @@ type contentFixture struct {
 	threadPrivate       bool
 	participantRequests []*v1.AddThreadParticipantRequest
 	closeRequest        *v1.CloseThreadRequest
+	editRequest         *v1.EditPublishedMessageRequest
 	forkRequests        int
 	forkResponse        *v1.Thread
 	tamper              string
@@ -1274,6 +1275,61 @@ func (f *contentFixture) CloseThread(_ context.Context, request *connect.Request
 		Id: request.Msg.ThreadId, WorkspaceId: request.Msg.WorkspaceId,
 		State: v1.ThreadState_THREAD_STATE_CLOSED, Revision: rev(89),
 	}}), nil
+}
+
+func (f *contentFixture) EditPublishedMessage(_ context.Context, r *connect.Request[v1.EditPublishedMessageRequest]) (*connect.Response[v1.EditPublishedMessageResponse], error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.editRequest = proto.CloneOf(r.Msg)
+	return connect.NewResponse(&v1.EditPublishedMessageResponse{Message: &v1.PublishedMessage{
+		Id: r.Msg.MessageId, WorkspaceId: r.Msg.WorkspaceId, ThreadId: r.Msg.ThreadId, AuthorUserId: accountA, ContextMarkdown: r.Msg.ContextMarkdown,
+	}}), nil
+}
+
+func TestCompiledCLIEditPublishedMessage(t *testing.T) {
+	app, f, dir, ca := setupContent(t)
+	binary := testsupport.BuildCLI(t, "../../cmd/syntra", ca)
+	f.p.Version = 2
+	f.p.Method = browserLoginMethod
+	f.p.Config.ProviderOrigin = ""
+	f.p.Config.PublishableKey = ""
+	f.p.BrowserOrigin = "https://syntra.example.test"
+	profileJSON, err := json.Marshal(f.p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "profile.json"), profileJSON, 0600); err != nil {
+		t.Fatal(err)
+	}
+	app.store.Close()
+	path := filepath.Join(t.TempDir(), "body.md")
+	body := "Corrección exacta.\n\n**Gracias**\n"
+	if err := os.WriteFile(path, []byte(body), 0600); err != nil {
+		t.Fatal(err)
+	}
+	requestID := randomUUID()
+	base := []string{"edit-message", "--profile-dir", dir, "--context-file", path, "--revision", rev(88), "--request-id", requestID}
+	link := f.p.BrowserOrigin + "/#thread/" + workspaceID + "/" + threadID
+	if _, err := cliCall(t, binary, append(base, "--link", link)...); err == nil {
+		t.Fatal("accepted a link without a message")
+	}
+	for _, target := range [][]string{{"--link", link + "/m/" + messageID}, {"--workspace", workspaceID, "--thread", threadID, "--message", messageID}} {
+		raw, err := cliCall(t, binary, append(base, target...)...)
+		if err != nil {
+			t.Fatalf("edit-message: %v %s", err, raw)
+		}
+		var out v1.EditPublishedMessageResponse
+		if err := protojson.Unmarshal(raw, &out); err != nil || out.GetMessage().GetContextMarkdown() != body {
+			t.Fatal("missing corrected message", err)
+		}
+		want := &v1.EditPublishedMessageRequest{WorkspaceId: workspaceID, ThreadId: threadID, MessageId: messageID, RequestId: requestID, ExpectedRevision: rev(88), ContextMarkdown: body}
+		f.mu.Lock()
+		got := proto.CloneOf(f.editRequest)
+		f.mu.Unlock()
+		if !proto.Equal(got, want) {
+			t.Fatalf("incorrect edit request %v", got)
+		}
+	}
 }
 
 func TestCompiledCLICloseThread(t *testing.T) {

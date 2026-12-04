@@ -1010,8 +1010,10 @@ type GetMeResponse struct {
 	Profile       *UserProfile           `protobuf:"bytes,2,opt,name=profile,proto3" json:"profile,omitempty"`
 	Workspaces    []*WorkspaceMembership `protobuf:"bytes,3,rep,name=workspaces,proto3" json:"workspaces,omitempty"`
 	NextPageToken string                 `protobuf:"bytes,4,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// The signed-in person can start or resume self-service onboarding.
+	OnboardingRequired bool `protobuf:"varint,5,opt,name=onboarding_required,json=onboardingRequired,proto3" json:"onboarding_required,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *GetMeResponse) Reset() {
@@ -1070,6 +1072,13 @@ func (x *GetMeResponse) GetNextPageToken() string {
 		return x.NextPageToken
 	}
 	return ""
+}
+
+func (x *GetMeResponse) GetOnboardingRequired() bool {
+	if x != nil {
+		return x.OnboardingRequired
+	}
+	return false
 }
 
 type GetWorkspaceRequest struct {
@@ -1996,14 +2005,15 @@ const file_syntra_v1_identity_proto_rawDesc = "" +
 	"\n" +
 	"_avatar_id\"K\n" +
 	"\x17UpdateMyProfileResponse\x120\n" +
-	"\aprofile\x18\x01 \x01(\v2\x16.syntra.v1.UserProfileR\aprofile\"\xde\x01\n" +
+	"\aprofile\x18\x01 \x01(\v2\x16.syntra.v1.UserProfileR\aprofile\"\x8f\x02\n" +
 	"\rGetMeResponse\x123\n" +
 	"\bidentity\x18\x01 \x01(\v2\x17.syntra.v1.SelfIdentityR\bidentity\x120\n" +
 	"\aprofile\x18\x02 \x01(\v2\x16.syntra.v1.UserProfileR\aprofile\x12>\n" +
 	"\n" +
 	"workspaces\x18\x03 \x03(\v2\x1e.syntra.v1.WorkspaceMembershipR\n" +
 	"workspaces\x12&\n" +
-	"\x0fnext_page_token\x18\x04 \x01(\tR\rnextPageToken\"8\n" +
+	"\x0fnext_page_token\x18\x04 \x01(\tR\rnextPageToken\x12/\n" +
+	"\x13onboarding_required\x18\x05 \x01(\bR\x12onboardingRequired\"8\n" +
 	"\x13GetWorkspaceRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\"x\n" +
 	"\x14GetWorkspaceResponse\x122\n" +

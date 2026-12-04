@@ -6,7 +6,7 @@ import "errors"
 // publish it, change its destination or retry an earlier transmission.
 func OutboundApproval(command string) bool {
 	switch command {
-	case "prepare", "reply", "link", "publish", "retry", "upload-attachment", "upload_attachment", "close-thread":
+	case "prepare", "reply", "link", "publish", "retry", "upload-attachment", "upload_attachment", "close-thread", "edit-message":
 		return true
 	default:
 		return false
@@ -26,4 +26,4 @@ func ValidateOutboundApproval(value string) error {
 	}
 }
 
-const PublishedCorrectionGuidance = "Only the author can edit published text from the Syntra web app, while the thread is open and no recipient has read or reviewed the message in Syntra. Share the published message link when available. To add a missing attachment, offer a reply to the original and show the exact draft and attachment for approval before upload."
+const PublishedCorrectionGuidance = "Only the author can edit published text with syntra edit-message (publish capability) or the Syntra web app, while the thread is open and no recipient has read or reviewed the message in Syntra. Share the published message link when available. To add a missing attachment, offer a reply to the original and show the exact draft and attachment for approval before upload."
