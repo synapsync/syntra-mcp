@@ -683,6 +683,51 @@
           "toSha256": "180074fecbb7002ef5fb835e87d9514950bd60e65b4be30d38c76087374bb2e8"
         }
       ]
+    },
+    {
+      "sourceCommit": "dfd878d1249605a9d83b6aae7a7e95c0616ac2c5",
+      "files": [
+        {
+          "path": "core/gen/syntra/v1/admin.pb.go",
+          "fromSha256": null,
+          "toSha256": "71cde5670a9ce7392aea159283c2e5d7fa1318b338bd6b9bbe04037673ef4413"
+        },
+        {
+          "path": "core/gen/syntra/v1/identity.pb.go",
+          "fromSha256": "54de138d34241d7fdad076c8653a599e4a293c08af683c68568b774b636722ca",
+          "toSha256": "878d9b453736eac6fc27b3bc6f9d138393788634c9b7bbce6eda5b383f9db734"
+        },
+        {
+          "path": "core/gen/syntra/v1/onboarding.pb.go",
+          "fromSha256": null,
+          "toSha256": "f34ef49662b5edbb278404aeeea96f7dc6ea61a6f3da14ce855558812968f96f"
+        },
+        {
+          "path": "core/gen/syntra/v1/syntrav1connect/admin.connect.go",
+          "fromSha256": null,
+          "toSha256": "f1d863f1dd75cfb18e4808842cbb88867ae9d3826deb90a4b87784e80b873587"
+        },
+        {
+          "path": "core/gen/syntra/v1/syntrav1connect/onboarding.connect.go",
+          "fromSha256": null,
+          "toSha256": "bed485e27c0d78c5df12aa34ff622df9cce93a42ec7d08604233bc96529895a8"
+        },
+        {
+          "path": "reference/proto/syntra/v1/admin.proto",
+          "fromSha256": null,
+          "toSha256": "4193adaab0bc1bb3658e1987694c6dbd731332653390e138e571e0827c0065dc"
+        },
+        {
+          "path": "reference/proto/syntra/v1/identity.proto",
+          "fromSha256": "7d03e01564c6ca7c7bcd2a9dbc23ab32155b8b1f42060100fb3d62953c2bfd5b",
+          "toSha256": "1b8c844e491665de181921f67461a1727dbafabb9acef7d160dc130fe7bed2ab"
+        },
+        {
+          "path": "reference/proto/syntra/v1/onboarding.proto",
+          "fromSha256": null,
+          "toSha256": "907d90f73dcacbc8630f399db04487bacc951c7470181c0cfcaa3d566fa14b97"
+        }
+      ]
     }
   ]
 }

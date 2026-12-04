@@ -20,7 +20,7 @@ import (
 
 func isContentCommand(c string) bool {
 	switch c {
-	case "workspaces", "projects", "teams", "members", "resolve", "prepare", "reply", "link", "publish", "discard", "retry", "snapshot", "threads", "thread", "messages", "ancestry", "close-thread", "add-participant", "fork", "upload-attachment", "delete-attachment", "download-attachment":
+	case "workspaces", "projects", "teams", "members", "resolve", "prepare", "reply", "link", "publish", "discard", "retry", "snapshot", "threads", "thread", "messages", "ancestry", "edit-message", "close-thread", "add-participant", "fork", "upload-attachment", "delete-attachment", "download-attachment":
 		return true
 	}
 	return false
@@ -48,7 +48,7 @@ func runContent(parent context.Context, args []string) error {
 	recipients := f.String("recipients", "", "comma-separated people (names, @usernames or IDs; at most 10) for resolve")
 	asTeam := f.Bool("as-team", false, "resolve: address the whole selected --team")
 	thread := f.String("thread", "", "thread ID")
-	revision := f.String("revision", "", "close-thread: exact revision from syntra thread")
+	revision := f.String("revision", "", "exact revision of the target thread or published message")
 	kind := f.String("kind", "", "close-thread: validated or without-validation")
 	reason := f.String("reason", "", "close-thread: reason for closure")
 	link := f.String("link", "", "Syntra thread or message link")
@@ -122,6 +122,10 @@ func runContent(parent context.Context, args []string) error {
 		for _, s := range []string{"workspace", "thread", "member", "request-id"} {
 			allowed[s] = true
 		}
+	case "edit-message":
+		for _, s := range []string{"workspace", "thread", "message", "context-file", "revision", "request-id"} {
+			allowed[s] = true
+		}
 	case "close-thread":
 		for _, s := range []string{"workspace", "thread", "revision", "kind", "reason", "request-id"} {
 			allowed[s] = true
@@ -147,7 +151,7 @@ func runContent(parent context.Context, args []string) error {
 		allowed["base"] = true
 	}
 	switch args[0] {
-	case "thread", "messages", "ancestry", "close-thread", "add-participant", "fork", "reply":
+	case "thread", "messages", "ancestry", "edit-message", "close-thread", "add-participant", "fork", "reply":
 		allowed["link"] = true
 	}
 	requiresApproval := toolclient.OutboundApproval(args[0]) && *template == ""
@@ -189,6 +193,10 @@ func runContent(parent context.Context, args []string) error {
 		}
 	}
 	switch args[0] {
+	case "edit-message":
+		if (!linkSet && (*workspace == "" || *thread == "" || *messageID == "")) || *revision == "" || *requestID == "" || *contextFile == "" {
+			return optionError(args[0], nil)
+		}
 	case "close-thread":
 		if (!linkSet && (*workspace == "" || *thread == "")) || *revision == "" || *requestID == "" {
 			return optionError(args[0], nil)
@@ -308,8 +316,8 @@ func runContent(parent context.Context, args []string) error {
 		if err != nil {
 			return fmt.Errorf("%w. %s", err, usage(args[0]))
 		}
-		if args[0] == "fork" && ids.MessageID == "" {
-			return fmt.Errorf("fork requires a Syntra message link. %s", usage(args[0]))
+		if (args[0] == "fork" || args[0] == "edit-message") && ids.MessageID == "" {
+			return fmt.Errorf("%s requires a Syntra message link. %s", args[0], usage(args[0]))
 		}
 		*workspace, *thread, *messageID = ids.WorkspaceID, ids.ThreadID, ids.MessageID
 		if args[0] == "reply" {
@@ -422,6 +430,15 @@ func runContent(parent context.Context, args []string) error {
 		message, e = app.Fork(ctx, q)
 	case "add-participant":
 		message, e = app.AddParticipant(ctx, *workspace, *thread, members[0], *requestID)
+	case "edit-message":
+		body, err := readReplyContext(ctx, *contextFile)
+		if err != nil {
+			return err
+		}
+		message, e = app.EditPublishedMessage(ctx, &v1.EditPublishedMessageRequest{
+			WorkspaceId: *workspace, ThreadId: *thread, MessageId: *messageID, ExpectedRevision: *revision,
+			RequestId: *requestID, ContextMarkdown: string(body),
+		})
 	case "close-thread":
 		closure := v1.ClosureKind_CLOSURE_KIND_VALIDATED
 		if *kind == "without-validation" {
