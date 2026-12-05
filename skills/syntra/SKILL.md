@@ -1,6 +1,6 @@
 ---
 name: syntra
-description: Uses Syntra MCP to discover authorized workspaces, projects and teammates, read thread context, and prepare or explicitly publish exact messages. Use when the user asks to record a decision, question, technical issue or message in Syntra or send it to a teammate.
+description: Uses Syntra MCP to discover authorized workspaces, projects and teammates, read thread context, prepare or explicitly publish exact messages, and process the person's own work queue. Use when the user asks to record a decision, question, technical issue or message in Syntra, send it to a teammate, or take and finish an item they saved for their agent.
 compatibility: Requires a configured Syntra stdio MCP server and a profile authenticated by the user outside the agent conversation.
 ---
 
@@ -27,6 +27,10 @@ Read `threads`, `thread`, `messages` and `snapshot` as needed. These reads do no
 A message can go to one person, to several people (`resolve` with `recipients`, at most 10) or to a whole project team (`resolve` with `team` and `asTeam`, expanded to its active members when the message is sent). Use the `destination` returned by `resolve` exactly. A reply (`syntra reply` or `replyAll`) is addressed to every other participant of the thread; replying to a single person is not supported, so tell the user who will receive it before publishing. Threads have no responsible person.
 
 Prepare the user's intended message using `prepare`: author, recipient intent and a nonblank free-form Markdown body. Messages have no title; only threads do. Plain text is valid Markdown. Do not impose headings, next-action fields or version/approval badges.
+
+## Personal work queue
+
+A person can save any message they can read for their own agent, with an optional instruction. `queue-list`, `queue-take`, `queue-heartbeat`, `queue-release` and `queue-complete` need the independently granted WORK_QUEUE capability. Take an item only when the owner asks, for example “take my next pending item”. Taking does not authorize publishing, running commands, changing code or deploying. Help with the item, then show the exact proposed outcome and call `queue-complete` with `approval: "reviewed"` only after the owner approves it in this session. Use `skip-review` only when the owner asks to submit an unconfirmed proposal for web confirmation. Read the source through normal authorized reads; queue operations never mark it read or reviewed. Follow the [tool guide](references/tools.md) for the exact fields and retry rules.
 
 ## Formatting the context
 
