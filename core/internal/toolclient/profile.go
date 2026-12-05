@@ -195,7 +195,7 @@ func validateConnectionConfig(label string, capabilities []v1.ToolCapability, li
 	prev := v1.ToolCapability_TOOL_CAPABILITY_UNSPECIFIED
 	prepare := false
 	for _, cap := range capabilities {
-		if cap <= prev || cap > v1.ToolCapability_TOOL_CAPABILITY_MARK_READ {
+		if cap <= prev || cap > v1.ToolCapability_TOOL_CAPABILITY_WORK_QUEUE {
 			return ErrProfile
 		}
 		if cap == v1.ToolCapability_TOOL_CAPABILITY_PREPARE {

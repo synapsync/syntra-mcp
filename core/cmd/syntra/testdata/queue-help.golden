@@ -1,0 +1,50 @@
+Usage: syntra queue-list --workspace UUID [--state queued|in_progress|done|dismissed] [--page-size N] [--page-token TOKEN] [--profile-dir PATH] [--api URL] [--timeout DURATION]
+
+List your personal work queue, oldest first. Requires WORK_QUEUE.
+
+Required flags are shown without brackets; bracketed flags are optional.
+Common options: --profile-dir PATH, --api URL, --timeout DURATION (mcp uses --call-timeout).
+
+Example: syntra queue-list --workspace WORKSPACE_UUID --state queued --page-size 1
+Prints: Queue item metadata and your instructions, with a source-message link for HTTPS browser-login profiles when available. Read the source with syntra messages. Continue with nextPageToken, keeping the same state and page size.
+Usage: syntra queue-take --workspace UUID (--item UUID | --expected-next-item-id UUID) --revision REVISION --request-id UUID [--profile-dir PATH] [--api URL] [--timeout DURATION]
+
+Claim a queued item when the owner asks. Requires WORK_QUEUE.
+
+Required flags are shown without brackets; bracketed flags are optional.
+Common options: --profile-dir PATH, --api URL, --timeout DURATION (mcp uses --call-timeout).
+
+Example: syntra queue-take --workspace WORKSPACE_UUID --expected-next-item-id HEAD_UUID --revision 1 --request-id REQUEST_UUID
+Prints: Claimed item and replay status. To take the next item, copy the ID and revision from the first queued result.
+Use the current revision and a fresh request ID for each new mutation. After an uncertain result, resend the same arguments and request ID. If replayed is true, list the current queue before acting on the historical result.
+Usage: syntra queue-heartbeat --workspace UUID --item UUID --revision REVISION --request-id UUID [--profile-dir PATH] [--api URL] [--timeout DURATION]
+
+Renew your work queue claim for 30 minutes. Requires WORK_QUEUE.
+
+Required flags are shown without brackets; bracketed flags are optional.
+Common options: --profile-dir PATH, --api URL, --timeout DURATION (mcp uses --call-timeout).
+
+Example: syntra queue-heartbeat --workspace WORKSPACE_UUID --item ITEM_UUID --revision 2 --request-id REQUEST_UUID
+Prints: Item with the new revision and claim expiry, and replay status.
+Use the current revision and a fresh request ID for each new mutation. After an uncertain result, resend the same arguments and request ID. If replayed is true, list the current queue before acting on the historical result.
+Usage: syntra queue-release --workspace UUID --item UUID --revision REVISION --request-id UUID [--profile-dir PATH] [--api URL] [--timeout DURATION]
+
+Return your claimed item to the queue and clear its pending proposal. Requires WORK_QUEUE.
+
+Required flags are shown without brackets; bracketed flags are optional.
+Common options: --profile-dir PATH, --api URL, --timeout DURATION (mcp uses --call-timeout).
+
+Example: syntra queue-release --workspace WORKSPACE_UUID --item ITEM_UUID --revision 2 --request-id REQUEST_UUID
+Prints: Queued item and replay status.
+Use the current revision and a fresh request ID for each new mutation. After an uncertain result, resend the same arguments and request ID. If replayed is true, list the current queue before acting on the historical result.
+Usage: syntra queue-complete --workspace UUID --item UUID --revision REVISION --request-id UUID --outcome resolved|consulted|no_action --approval reviewed|skip-review [--profile-dir PATH] [--api URL] [--timeout DURATION]
+
+Propose an outcome for a work queue item you currently hold. Requires WORK_QUEUE.
+
+Required flags are shown without brackets; bracketed flags are optional.
+Common options: --profile-dir PATH, --api URL, --timeout DURATION (mcp uses --call-timeout).
+
+Example: syntra queue-complete --workspace WORKSPACE_UUID --item ITEM_UUID --revision 2 --request-id REQUEST_UUID --outcome consulted --approval reviewed
+Prints: Item and replay status. With reviewed it is done; with skip-review it stays in progress with a proposal.
+Use reviewed only after the owner approves the exact outcome in this session. Use skip-review only when the owner asks to submit it without confirming it; the proposal stays pending for web confirmation.
+Use the current revision and a fresh request ID for each new mutation. After an uncertain result, resend the same arguments and request ID. If replayed is true, list the current queue before acting on the historical result.

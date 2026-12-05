@@ -14,9 +14,9 @@ import uuid
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 BASELINE_ID = "syntra-mcp-wire-v1"
 MANIFEST_REL = "reference/source-manifest.json"
-MANIFEST_SHA256 = "8aafd76ae95d2d0c6ddaac3ae1ccb46c4d66c0112ecb83afbdd4991752984e48"
+MANIFEST_SHA256 = "58c58f62914006bfb399e78653b54fff4c79f30f3997fb443716b55a6d5168bb"
 TRANSITIONS_REL = "reference/contract-transitions.json"
-TRANSITIONS_SHA256 = "36eafe784811ead765ddf6d2376f274481abdef82cb6fca20625d23b9cf5cbe4"
+TRANSITIONS_SHA256 = "068285ccdcc5706746b0eecdfc8ceef63de8a0c855e9b851577631c711d9db23"
 FINGERPRINT_REL = "reference/device-fingerprint-v1.json"
 FINGERPRINT_SHA256 = "d47c6d43307122886e60300607ffb5f4109199837c00a300143df6378f0b104e"
 CONTENT_VECTOR_REL = "core/fixtures/content-integrity-v1.json"
