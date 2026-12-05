@@ -75,7 +75,7 @@
       "exportSha256": "78c1aa7989ab9ac8d74ea3b822537a74719fc204cbc42d88c2c929f7a9418fe6"
     }
   ],
-  "sourceCommit": "fae1d998578ef16d3d9f1a3fb2e5510d8b117eff",
+  "sourceCommit": "7117a7c6f929a80a9973156c461b493e2fd926e4",
   "currentFiles": [
     {
       "destination": "core/fixtures/content-integrity-message-anchors.json",
@@ -107,7 +107,7 @@
     },
     {
       "destination": "core/gen/syntra/v1/collaboration.pb.go",
-      "exportSha256": "c5d61fe696c8b96fb973a7226ab5e61d5ec200daa92fe2f196195ea3e1262607"
+      "exportSha256": "af4676ed65b7843dc13e931fd82ba6d994c8ce6eb2e7cf25168401fc953c4902"
     },
     {
       "destination": "core/gen/syntra/v1/content_service.pb.go",
@@ -147,7 +147,7 @@
     },
     {
       "destination": "core/gen/syntra/v1/syntrav1connect/collaboration.connect.go",
-      "exportSha256": "a5edf4267a1dff559126ad9d5bc23e0c1acbc4daa959f169e6b83cd2dfbc77e2"
+      "exportSha256": "f0b311d1f030f3982a10f431344d51f48833f236b108b4a8241546a01b1423b4"
     },
     {
       "destination": "core/gen/syntra/v1/syntrav1connect/content_service.connect.go",
@@ -215,7 +215,7 @@
     },
     {
       "destination": "reference/proto/syntra/v1/collaboration.proto",
-      "exportSha256": "08b5017725dfe4c027fbf39ed5d8b249830b2154c5deb92bf4d1bc4b50c0902c"
+      "exportSha256": "40c5252fdb9c08b21d50daf17c6d644b438470b4db2f09cc080b16bfb699f4e4"
     },
     {
       "destination": "reference/proto/syntra/v1/content_service.proto",

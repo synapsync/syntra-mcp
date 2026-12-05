@@ -222,6 +222,18 @@ func handle(parent context.Context, cfg Config, name string, raw json.RawMessage
 		out, e = app.Messages(ctx, args.workspace, args.thread, view)
 	case "ancestry":
 		out, e = app.Ancestry(ctx, args.workspace, args.thread)
+	case "references":
+		var page *toolclient.ThreadReferencesPage
+		page, e = app.References(ctx, args.workspace, args.thread, toolclient.ReferencesOptions{
+			Direction: args.direction,
+			Limit:     args.limit,
+			Cursor:    args.cursor,
+		})
+		if e == nil {
+			var rawJSON []byte
+			rawJSON, e = toolclient.MarshalReferencesJSON(page)
+			out = json.RawMessage(rawJSON)
+		}
 	case "upload_attachment":
 		out, e = app.UploadAttachment(ctx, args.workspace, args.requestID, args.path)
 	case "delete_staged_attachment":
@@ -267,9 +279,12 @@ func handle(parent context.Context, cfg Config, name string, raw json.RawMessage
 			return result(clarification, true, writeOversize)
 		}
 		if ctx.Err() != nil {
+			if readOnlyTool(name) {
+				return toolError("operation cancelled or deadline exceeded; retry the read")
+			}
 			return toolError("operation cancelled or deadline exceeded; retain the original requestId for exact retry")
 		}
-		if toolclient.IsConnectionDiagnostic(e) {
+		if toolclient.IsConnectionDiagnostic(e) || toolclient.IsReferencesDiagnostic(e) {
 			return toolError(e.Error())
 		}
 		if toolclient.IsQueueCommand(name) {
@@ -320,6 +335,8 @@ type arguments struct {
 	maxBytes                                                                   int
 	fork                                                                       *v1.ForkThreadRequest
 	workspace, project, team, recipient, thread, member, view, base, requestID string
+	direction, cursor                                                          string
+	limit                                                                      int32
 	recipients                                                                 []string
 	asTeam                                                                     bool
 	request                                                                    proto.Message
@@ -350,6 +367,8 @@ func decodeArgs(name string, raw json.RawMessage) (arguments, error) {
 		optional = []string{"view"}
 	case "thread", "ancestry":
 		// Routing is validated below.
+	case "references":
+		optional = []string{"direction", "limit", "cursor"}
 	case "messages":
 		optional = []string{"view"}
 	case "prepare", "reply":
@@ -523,13 +542,29 @@ func decodeArgs(name string, raw json.RawMessage) (arguments, error) {
 		a.fork = q
 		return a, nil
 	}
-	values := map[string]*string{"workspaceId": &a.workspace, "projectId": &a.project, "threadId": &a.thread, "userId": &a.member, "workspace": &a.workspace, "project": &a.project, "team": &a.team, "recipient": &a.recipient, "view": &a.view, "base": &a.base, "requestId": &a.requestID}
+	values := map[string]*string{"workspaceId": &a.workspace, "projectId": &a.project, "threadId": &a.thread, "userId": &a.member, "workspace": &a.workspace, "project": &a.project, "team": &a.team, "recipient": &a.recipient, "view": &a.view, "base": &a.base, "requestId": &a.requestID, "direction": &a.direction, "cursor": &a.cursor}
 	for k, p := range values {
 		if _, ok := m[k]; ok {
 			*p, e = text(m, k, true)
 			if e != nil {
 				return a, e
 			}
+		}
+	}
+	if name == "references" {
+		if rawLimit, ok := m["limit"]; ok {
+			var value *int32
+			if json.Unmarshal(rawLimit, &value) != nil || value == nil || *value < 1 || *value > 100 {
+				return a, errArguments
+			}
+			a.limit = *value
+		}
+		if _, _, err := toolclient.ValidateReferencesOptions(toolclient.ReferencesOptions{
+			Direction: a.direction,
+			Limit:     a.limit,
+			Cursor:    a.cursor,
+		}); err != nil {
+			return a, err
 		}
 	}
 	if raw, ok := m["recipients"]; ok {

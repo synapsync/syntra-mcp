@@ -78,6 +78,7 @@ type contentFixture struct {
 	snapshot            *v1.AuthoredContentSnapshot
 	record              *v1.GetContentSnapshotResponse
 	chain               *ancestryChain
+	listThreadRefs      func(*v1.ListThreadReferencesRequest) (*connect.Response[v1.ListThreadReferencesResponse], error)
 }
 
 func (f *contentFixture) GetIdentity(context.Context, *connect.Request[v1.GetIdentityRequest]) (*connect.Response[v1.GetIdentityResponse], error) {
@@ -1033,6 +1034,15 @@ func (f *contentFixture) GetThread(_ context.Context, r *connect.Request[v1.GetT
 		state = v1.ThreadState_THREAD_STATE_PENDING
 	}
 	return connect.NewResponse(&v1.GetThreadResponse{Thread: &v1.Thread{Id: r.Msg.ThreadId, WorkspaceId: r.Msg.WorkspaceId, CreatorUserId: accountB, Title: "Fixture title", ProjectId: projectID, State: state, Revision: rev(88)}}), nil
+}
+func (f *contentFixture) ListThreadReferences(ctx context.Context, r *connect.Request[v1.ListThreadReferencesRequest]) (*connect.Response[v1.ListThreadReferencesResponse], error) {
+	f.mu.Lock()
+	handler := f.listThreadRefs
+	f.mu.Unlock()
+	if handler != nil {
+		return handler(r.Msg)
+	}
+	return f.UnimplementedThreadServiceHandler.ListThreadReferences(ctx, r)
 }
 func TestCompleteMessagesAndExplicitThreadViews(t *testing.T) {
 	a, _, _, _ := setupContent(t)

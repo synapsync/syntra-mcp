@@ -20,7 +20,7 @@ import (
 
 func isContentCommand(c string) bool {
 	switch c {
-	case "workspaces", "projects", "teams", "members", "resolve", "prepare", "reply", "link", "publish", "discard", "retry", "snapshot", "threads", "thread", "messages", "ancestry", "edit-message", "close-thread", "add-participant", "fork", "upload-attachment", "delete-attachment", "download-attachment":
+	case "workspaces", "projects", "teams", "members", "resolve", "prepare", "reply", "link", "publish", "discard", "retry", "snapshot", "threads", "thread", "messages", "ancestry", "references", "edit-message", "close-thread", "add-participant", "fork", "upload-attachment", "delete-attachment", "download-attachment":
 		return true
 	}
 	return toolclient.IsQueueCommand(c)
@@ -54,7 +54,11 @@ func runContent(parent context.Context, args []string) error {
 	reason := f.String("reason", "", "close-thread: reason for closure")
 	link := f.String("link", "", "Syntra thread or message link")
 	view := f.String("view", "published", "messages: published or own-prepared")
-	format := f.String("format", "json", "threads: json (default) or text with each thread's last-message age")
+	format := f.String("format", "json", "threads or references: json (default) or text")
+	direction := f.String("direction", "incoming", "references: incoming (default) or outgoing")
+	limit := f.Int("limit", 0, "references: page size 1..100 (default 25)")
+	cursor := f.String("cursor", "", "references: opaque nextPageToken from the previous page")
+	jsonOutput := f.Bool("json", false, "references: emit structured JSON (default)")
 	var members, sourceMembers []string
 	noSource := f.Bool("no-source-members", false, "fork: select no source participants")
 	title := f.String("title", "", "fork: new thread title")
@@ -109,9 +113,14 @@ func runContent(parent context.Context, args []string) error {
 	case "teams":
 		allowed["workspace"] = true
 		allowed["project"] = true
-	case "thread", "messages", "ancestry":
+	case "thread", "messages", "ancestry", "references":
 		if args[0] == "messages" {
 			allowed["view"] = true
+		}
+		if args[0] == "references" {
+			for _, s := range []string{"direction", "limit", "cursor", "json", "format"} {
+				allowed[s] = true
+			}
 		}
 		allowed["workspace"] = true
 		allowed["thread"] = true
@@ -172,7 +181,7 @@ func runContent(parent context.Context, args []string) error {
 		allowed["base"] = true
 	}
 	switch args[0] {
-	case "thread", "messages", "ancestry", "edit-message", "close-thread", "add-participant", "fork", "reply":
+	case "thread", "messages", "ancestry", "references", "edit-message", "close-thread", "add-participant", "fork", "reply":
 		allowed["link"] = true
 	}
 	requiresApproval := toolclient.OutboundApproval(args[0]) && *template == ""
@@ -182,10 +191,14 @@ func runContent(parent context.Context, args []string) error {
 	invalid := ""
 	linkSet, idsSet := false, false
 	messageSet := false
+	limitSet, formatSet, directionSet := false, false, false
 	f.Visit(func(x *flag.Flag) {
 		linkSet = linkSet || x.Name == "link"
 		idsSet = idsSet || x.Name == "workspace" || x.Name == "thread" || x.Name == "message"
 		messageSet = messageSet || x.Name == "message"
+		limitSet = limitSet || x.Name == "limit"
+		formatSet = formatSet || x.Name == "format"
+		directionSet = directionSet || x.Name == "direction"
 		if !allowed[x.Name] {
 			invalid = x.Name
 		}
@@ -198,6 +211,30 @@ func runContent(parent context.Context, args []string) error {
 	}
 	if args[0] == "threads" && *format != "json" && *format != "text" {
 		return errors.New("invalid --format: use json or text")
+	}
+	if args[0] == "references" {
+		if *format != "json" && *format != "text" {
+			return errors.New("invalid --format: use json or text")
+		}
+		if *jsonOutput && formatSet && *format == "text" {
+			return errors.New("--json cannot be combined with --format text")
+		}
+		if limitSet && (*limit < 1 || *limit > 100) {
+			return optionError(args[0], errors.New("--limit must be between 1 and 100"))
+		}
+		if directionSet && strings.TrimSpace(*direction) == "" {
+			return optionError(args[0], errors.New("invalid --direction: use incoming or outgoing"))
+		}
+		if _, _, err := toolclient.ValidateReferencesOptions(toolclient.ReferencesOptions{
+			Direction: *direction,
+			Limit:     int32(*limit),
+			Cursor:    *cursor,
+		}); err != nil {
+			return err
+		}
+		if !linkSet && (*workspace == "" || *thread == "") {
+			return optionError(args[0], nil)
+		}
 	}
 	if args[0] == "add-participant" && len(members) != 1 {
 		return optionError(args[0], nil)
@@ -458,6 +495,24 @@ func runContent(parent context.Context, args []string) error {
 		message, e = app.Messages(ctx, *workspace, *thread, v)
 	case "ancestry":
 		result, e = app.Ancestry(ctx, *workspace, *thread)
+	case "references":
+		page, err := app.References(ctx, *workspace, *thread, toolclient.ReferencesOptions{
+			Direction: *direction,
+			Limit:     int32(*limit),
+			Cursor:    *cursor,
+		})
+		e = err
+		if e == nil {
+			if *format == "text" && !*jsonOutput {
+				return writeReferencesText(os.Stdout, page)
+			}
+			raw, err := toolclient.MarshalReferencesJSON(page)
+			if err != nil {
+				return errors.New("response encoding failed")
+			}
+			_, e = fmt.Fprintln(os.Stdout, string(raw))
+			return e
+		}
 	case "thread":
 		var t *v1.Thread
 		t, e = app.Thread(ctx, *workspace, *thread)
