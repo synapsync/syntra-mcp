@@ -97,7 +97,7 @@ var errForkLink = errors.New("fork requires a Syntra message link")
 // inside the existing authored request.
 func linkRouteKeys(name string) []string {
 	switch name {
-	case "thread", "messages", "ancestry", "add-participant":
+	case "thread", "messages", "ancestry", "references", "add-participant":
 		return []string{"workspaceId", "threadId"}
 	case "fork":
 		return []string{"workspaceId", "sourceThreadId", "anchorMessageId"}

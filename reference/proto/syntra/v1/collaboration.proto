@@ -41,6 +41,7 @@ service ThreadService {
   rpc ForkThread(ForkThreadRequest) returns (ForkThreadResponse);
   rpc SetThreadProject(SetThreadProjectRequest) returns (SetThreadProjectResponse);
   rpc DeleteSlackCapture(DeleteSlackCaptureRequest) returns (DeleteSlackCaptureResponse);
+  rpc ListThreadReferences(ListThreadReferencesRequest) returns (ListThreadReferencesResponse);
 }
 
 // MessageService uses current workspace authorization on every request and retry.
@@ -362,6 +363,25 @@ message ReplyParentPreview {
   string author_user_id = 1;
   string body_excerpt = 2;
   bool deleted = 3;
+  // Ordered bounded excerpt segments derived from authorized parent Markdown before
+  // flattening and truncation, preserving qualifying same-workspace thread/message links
+  // atomically. Empty when deleted. Never includes target titles.
+  repeated ReplyParentPreviewSegment segments = 4;
+}
+
+message ReplyParentPreviewSegment {
+  oneof part {
+    string text = 1;
+    ReplyParentPreviewReference reference = 2;
+  }
+}
+
+message ReplyParentPreviewReference {
+  // Canonical lowercase non-nil UUIDs and complete canonical URL from the parent body.
+  string workspace_id = 1;
+  string thread_id = 2;
+  optional string message_id = 3;
+  string url = 4;
 }
 
 // One member of a message's recipient set. Receipt facts are per recipient and independent.
@@ -983,3 +1003,42 @@ message DeleteSlackCaptureRequest {
 }
 
 message DeleteSlackCaptureResponse {}
+
+enum ThreadReferenceDirection {
+  THREAD_REFERENCE_DIRECTION_UNSPECIFIED = 0;
+  THREAD_REFERENCE_DIRECTION_INCOMING = 1;
+  THREAD_REFERENCE_DIRECTION_OUTGOING = 2;
+}
+
+// Authorized persisted reference between a published non-withdrawn citing message and a visible target thread/message.
+message ThreadReference {
+  string workspace_id = 1;
+  string source_thread_id = 2;
+  string source_thread_title = 3;
+  string source_message_id = 4;
+  string source_author_user_id = 5;
+  google.protobuf.Timestamp source_published_at = 6;
+  string source_body_excerpt = 7;
+  string target_thread_id = 8;
+  string target_thread_title = 9;
+  optional string target_message_id = 10;
+  string url = 11;
+  string source_url = 12;
+}
+
+message ListThreadReferencesRequest {
+  // Canonical lowercase non-nil UUID; all resource references must bind to this current workspace.
+  string workspace_id = 1;
+  string thread_id = 2;
+  ThreadReferenceDirection direction = 3;
+  // Zero defaults to 25; explicit 1..100 only.
+  int32 page_size = 4;
+  // Opaque ASCII <=2048 bytes; binds actor/workspace/method/filters/limit, expires after 900 seconds.
+  string page_token = 5;
+}
+
+message ListThreadReferencesResponse {
+  repeated ThreadReference references = 1;
+  // Empty at end; same opaque cursor policy as the request.
+  string next_page_token = 2;
+}
