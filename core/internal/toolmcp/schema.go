@@ -11,9 +11,13 @@ import (
 	"syntra.local/mcp/internal/toolclient"
 )
 
-var toolNames = []string{"identity", "workspaces", "projects", "teams", "members", "resolve", "threads", "thread", "messages", "ancestry", "snapshot", "prepare", "link", "publish", "discard", "retry", "add-participant", "fork", "reply", "upload_attachment", "delete_staged_attachment", "download_attachment", "read_attachment_text"}
+var toolNames = []string{"identity", "workspaces", "projects", "teams", "members", "resolve", "threads", "thread", "messages", "ancestry", "snapshot", "prepare", "link", "publish", "discard", "retry", "add-participant", "fork", "reply", "upload_attachment", "delete_staged_attachment", "download_attachment", "read_attachment_text", "queue-list", "queue-take", "queue-heartbeat", "queue-release", "queue-complete"}
 
 func toolDefinition(name string) *mcp.Tool {
+	if toolclient.IsQueueCommand(name) {
+		schema, description := queueSchema(name)
+		return &mcp.Tool{Name: name, Description: description, InputSchema: schema, Annotations: &mcp.ToolAnnotations{ReadOnlyHint: readOnlyTool(name), IdempotentHint: name != "queue-list"}}
+	}
 	properties := map[string]any{}
 	required := []string{}
 	str := func(k, description string, req bool) {

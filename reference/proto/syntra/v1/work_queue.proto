@@ -1,0 +1,178 @@
+syntax = "proto3";
+package syntra.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "syntra.local/mcp/gen/syntra/v1;syntrav1";
+
+// A private queue scoped to the caller's account and an active workspace.
+// Exact mutation retries are supported for seven days, subject to current
+// access. A replay returns the historical item with replayed = true. It does
+// not renew or establish a claim. Check the current item before resuming work.
+service WorkQueueService {
+  rpc SaveWorkQueueItem(SaveWorkQueueItemRequest) returns (SaveWorkQueueItemResponse);
+  rpc ListWorkQueueItems(ListWorkQueueItemsRequest) returns (ListWorkQueueItemsResponse);
+  rpc UpdateWorkQueueInstruction(UpdateWorkQueueInstructionRequest) returns (UpdateWorkQueueInstructionResponse);
+  rpc DismissWorkQueueItem(DismissWorkQueueItemRequest) returns (DismissWorkQueueItemResponse);
+  rpc TakeWorkQueueItem(TakeWorkQueueItemRequest) returns (TakeWorkQueueItemResponse);
+  rpc HeartbeatWorkQueueClaim(HeartbeatWorkQueueClaimRequest) returns (HeartbeatWorkQueueClaimResponse);
+  rpc ReleaseWorkQueueClaim(ReleaseWorkQueueClaimRequest) returns (ReleaseWorkQueueClaimResponse);
+  rpc ProposeWorkQueueOutcome(ProposeWorkQueueOutcomeRequest) returns (ProposeWorkQueueOutcomeResponse);
+  rpc ConfirmWorkQueueOutcome(ConfirmWorkQueueOutcomeRequest) returns (ConfirmWorkQueueOutcomeResponse);
+}
+
+enum WorkQueueState {
+  WORK_QUEUE_STATE_UNSPECIFIED = 0;
+  WORK_QUEUE_STATE_QUEUED = 1;
+  WORK_QUEUE_STATE_IN_PROGRESS = 2;
+  WORK_QUEUE_STATE_DONE = 3;
+  WORK_QUEUE_STATE_DISMISSED = 4;
+}
+
+enum WorkQueueOutcome {
+  WORK_QUEUE_OUTCOME_UNSPECIFIED = 0;
+  WORK_QUEUE_OUTCOME_RESOLVED = 1;
+  WORK_QUEUE_OUTCOME_CONSULTED = 2;
+  WORK_QUEUE_OUTCOME_NO_ACTION = 3;
+}
+
+// Read the original through the ordinary message service. If the source becomes
+// unavailable, the dismissed reminder omits the source IDs and instruction.
+message WorkQueueItem {
+  string id = 1;
+  string workspace_id = 2;
+  string source_thread_id = 3;
+  string source_message_id = 4;
+  string instruction = 5;
+  WorkQueueState state = 6;
+  WorkQueueOutcome proposed_outcome = 7;
+  WorkQueueOutcome confirmed_outcome = 8;
+  int64 revision = 9;
+  google.protobuf.Timestamp created_at = 10;
+  google.protobuf.Timestamp updated_at = 11;
+  google.protobuf.Timestamp claimed_at = 12;
+  google.protobuf.Timestamp claim_expires_at = 13;
+  bool source_unavailable = 14;
+}
+
+// Human only. Save has no prior item revision and requires zero. A duplicate
+// returns the existing active item without applying the supplied instruction.
+message SaveWorkQueueItemRequest {
+  string workspace_id = 1;
+  string source_thread_id = 2;
+  string source_message_id = 3;
+  string instruction = 4;
+  string request_id = 5;
+  int64 revision = 6;
+}
+message SaveWorkQueueItemResponse {
+  WorkQueueItem item = 1;
+  bool replayed = 2;
+  // The original call returned an active item and ignored the new instruction.
+  // An exact retry preserves this value.
+  bool already_existed = 3;
+}
+
+message ListWorkQueueItemsRequest {
+  string workspace_id = 1;
+  WorkQueueState state = 2;
+  int32 page_size = 3;
+  string page_token = 4;
+}
+message ListWorkQueueItemsResponse {
+  repeated WorkQueueItem items = 1;
+  string next_page_token = 2;
+}
+
+// Human only. An empty instruction clears it.
+message UpdateWorkQueueInstructionRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  string instruction = 3;
+  string request_id = 4;
+  int64 revision = 5;
+}
+message UpdateWorkQueueInstructionResponse {
+  WorkQueueItem item = 1;
+  bool replayed = 2;
+}
+
+// Human only.
+message DismissWorkQueueItemRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  string request_id = 3;
+  int64 revision = 4;
+}
+message DismissWorkQueueItemResponse {
+  WorkQueueItem item = 1;
+  bool replayed = 2;
+}
+
+// With an empty item_id, takes the oldest queued item. Use the revision from
+// the first result of the queued list. The expected head ID binds that same
+// result even if another item happens to have the same revision.
+message TakeWorkQueueItemRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  string request_id = 3;
+  int64 revision = 4;
+  // Required only when item_id is empty.
+  string expected_next_item_id = 5;
+}
+message TakeWorkQueueItemResponse {
+  WorkQueueItem item = 1;
+  bool replayed = 2;
+}
+
+// Only the current claim holder may renew, release or propose an outcome.
+message HeartbeatWorkQueueClaimRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  string request_id = 3;
+  int64 revision = 4;
+}
+message HeartbeatWorkQueueClaimResponse {
+  WorkQueueItem item = 1;
+  bool replayed = 2;
+}
+
+message ReleaseWorkQueueClaimRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  string request_id = 3;
+  int64 revision = 4;
+}
+message ReleaseWorkQueueClaimResponse {
+  WorkQueueItem item = 1;
+  bool replayed = 2;
+}
+
+message ProposeWorkQueueOutcomeRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  string request_id = 3;
+  int64 revision = 4;
+  WorkQueueOutcome outcome = 5;
+  // A tool claim holder attests that its owner approved this exact outcome in
+  // the agent session. True completes the item. False leaves it pending.
+  bool owner_approved = 6;
+}
+message ProposeWorkQueueOutcomeResponse {
+  WorkQueueItem item = 1;
+  bool replayed = 2;
+}
+
+// Human only. Use UNSPECIFIED to confirm the proposal, or a specific outcome
+// to override the proposal or change an earlier confirmation.
+message ConfirmWorkQueueOutcomeRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  string request_id = 3;
+  int64 revision = 4;
+  WorkQueueOutcome outcome = 5;
+}
+message ConfirmWorkQueueOutcomeResponse {
+  WorkQueueItem item = 1;
+  bool replayed = 2;
+}
