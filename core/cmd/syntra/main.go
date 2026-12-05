@@ -82,6 +82,7 @@ func run(parent context.Context, args []string) error {
 	lifetime := flags.Int("lifetime-seconds", 2592000, "absolute lifetime 300..7776000 (login)")
 	prepare := flags.Bool("prepare", false, "enable preparation (login)")
 	publish := flags.Bool("publish", false, "enable publication, requires --prepare (login)")
+	workQueue := flags.Bool("work-queue", false, "request access to the account's personal work queue (login)")
 	markRead := flags.Bool("mark-read", false, "removed: agents never mark threads read")
 	timeout := flags.Duration("timeout", 5*time.Minute, "operation/lock deadline")
 	if err := flags.Parse(args[1:]); err != nil {
@@ -124,7 +125,7 @@ func run(parent context.Context, args []string) error {
 			if flagWasSet(flags, "provider") || flagWasSet(flags, "publishable-key") {
 				return errors.New("provider credentials are accepted only with --method otp")
 			}
-			return runBrowserLoginCommand(ctx, *dir, *api, *browserOrigin, *label, *lifetime, *prepare, *publish, *markRead, *noBrowser, *reauthorize, flags)
+			return runBrowserLoginCommand(ctx, *dir, *api, *browserOrigin, *label, *lifetime, *prepare, *publish, *workQueue, *noBrowser, *reauthorize, flags)
 		}
 		if *noBrowser || *reauthorize || flagWasSet(flags, "browser-origin") {
 			return errors.New("--no-browser, --reauthorize and --browser-origin are available only with browser login")
@@ -148,16 +149,7 @@ func run(parent context.Context, args []string) error {
 		if *lifetime < 300 || *lifetime > 7776000 {
 			return toolclient.ErrProfile
 		}
-		caps := []v1.ToolCapability{v1.ToolCapability_TOOL_CAPABILITY_READ}
-		if *prepare {
-			caps = append(caps, 2)
-		}
-		if *publish {
-			caps = append(caps, 3)
-		}
-		if *markRead {
-			caps = append(caps, 4)
-		}
+		caps := requestedCapabilities(*prepare, *publish, *workQueue)
 		config := toolclient.Config{APIOrigin: *api, ProviderOrigin: *provider, PublishableKey: *key, Label: *label, Capabilities: caps, LifetimeSeconds: int32(*lifetime)}
 		if config.Validate() != nil {
 			return errors.New("invalid login configuration or capability selection")
@@ -294,7 +286,7 @@ func flagWasSet(flags *flag.FlagSet, name string) bool {
 	return set
 }
 
-func runBrowserLoginCommand(ctx context.Context, profileDir, apiOrigin, browserOrigin, label string, lifetime int, prepare, publish, markRead, noBrowser, reauthorize bool, flags *flag.FlagSet) error {
+func runBrowserLoginCommand(ctx context.Context, profileDir, apiOrigin, browserOrigin, label string, lifetime int, prepare, publish, workQueue, noBrowser, reauthorize bool, flags *flag.FlagSet) error {
 	store, err := toolclient.OpenStore(ctx, profileDir)
 	if err != nil {
 		return err
@@ -312,7 +304,7 @@ func runBrowserLoginCommand(ctx context.Context, profileDir, apiOrigin, browserO
 	browserOriginWasSet := flagWasSet(flags, "browser-origin")
 	labelWasSet := flagWasSet(flags, "label")
 	lifetimeWasSet := flagWasSet(flags, "lifetime-seconds")
-	capabilityFlagsSet := flagWasSet(flags, "prepare") || flagWasSet(flags, "publish") || flagWasSet(flags, "mark-read")
+	capabilityFlagsSet := flagWasSet(flags, "prepare") || flagWasSet(flags, "publish") || flagWasSet(flags, "work-queue")
 	explicitConfig := apiWasSet || browserOriginWasSet || labelWasSet || lifetimeWasSet || capabilityFlagsSet
 	if (apiWasSet && apiOrigin == "") || (browserOriginWasSet && browserOrigin == "") || (labelWasSet && label == "") || (lifetimeWasSet && lifetime == 0) {
 		return errors.New("explicit browser configuration values cannot be empty or zero")
@@ -346,9 +338,13 @@ func runBrowserLoginCommand(ctx context.Context, profileDir, apiOrigin, browserO
 		}
 	}
 	if previous != nil && pending == nil && !reauthorize {
+		capabilities := previous.Config.Capabilities
+		if capabilityFlagsSet {
+			capabilities = requestedCapabilities(prepare, publish, workQueue)
+		}
 		if !toolclient.BrowserConfigMatchesProfile(previous, toolclient.BrowserConfig{
 			APIOrigin: apiOrigin, BrowserOrigin: browserOrigin, Label: label,
-			Capabilities:    browserCapabilities(prepare, publish, markRead, capabilityFlagsSet, previous),
+			Capabilities:    capabilities,
 			LifetimeSeconds: int32(lifetime),
 		}) {
 			if explicitConfig {
@@ -418,16 +414,7 @@ func runBrowserLoginCommand(ctx context.Context, profileDir, apiOrigin, browserO
 	var capabilities []v1.ToolCapability
 	switch {
 	case capabilityFlagsSet:
-		capabilities = []v1.ToolCapability{v1.ToolCapability_TOOL_CAPABILITY_READ}
-		if prepare {
-			capabilities = append(capabilities, v1.ToolCapability_TOOL_CAPABILITY_PREPARE)
-		}
-		if publish {
-			capabilities = append(capabilities, v1.ToolCapability_TOOL_CAPABILITY_PUBLISH)
-		}
-		if markRead {
-			capabilities = append(capabilities, v1.ToolCapability_TOOL_CAPABILITY_MARK_READ)
-		}
+		capabilities = requestedCapabilities(prepare, publish, workQueue)
 	case pending != nil:
 		capabilities = append([]v1.ToolCapability(nil), pending.Config.Capabilities...)
 	case previous != nil:
@@ -466,10 +453,7 @@ func runBrowserLoginCommand(ctx context.Context, profileDir, apiOrigin, browserO
 	return nil
 }
 
-func browserCapabilities(prepare, publish, markRead, capabilityFlagsSet bool, previous *toolclient.Profile) []v1.ToolCapability {
-	if !capabilityFlagsSet && previous != nil {
-		return append([]v1.ToolCapability(nil), previous.Config.Capabilities...)
-	}
+func requestedCapabilities(prepare, publish, workQueue bool) []v1.ToolCapability {
 	caps := []v1.ToolCapability{v1.ToolCapability_TOOL_CAPABILITY_READ}
 	if prepare {
 		caps = append(caps, v1.ToolCapability_TOOL_CAPABILITY_PREPARE)
@@ -477,8 +461,8 @@ func browserCapabilities(prepare, publish, markRead, capabilityFlagsSet bool, pr
 	if publish {
 		caps = append(caps, v1.ToolCapability_TOOL_CAPABILITY_PUBLISH)
 	}
-	if markRead {
-		caps = append(caps, v1.ToolCapability_TOOL_CAPABILITY_MARK_READ)
+	if workQueue {
+		caps = append(caps, v1.ToolCapability_TOOL_CAPABILITY_WORK_QUEUE)
 	}
 	return caps
 }

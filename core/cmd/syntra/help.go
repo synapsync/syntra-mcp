@@ -13,7 +13,7 @@ type helpEntry struct{ purpose, flags, example, output string }
 
 var helpEntries = map[string]helpEntry{
 	"version":             {"Print native binary version.", "", "syntra version", "Native binary version."},
-	"login":               {"Connect a human account.", "[--method browser|otp] [--api URL] [--browser-origin URL] [--provider URL] [--publishable-key KEY] [--no-browser] [--reauthorize] [--prepare] [--publish] [--label TEXT] [--lifetime-seconds N]", "syntra login --prepare", "Connection metadata; browser consent or human OTP authentication."},
+	"login":               {"Connect a human account.", "[--method browser|otp] [--api URL] [--browser-origin URL] [--provider URL] [--publishable-key KEY] [--no-browser] [--reauthorize] [--prepare] [--publish] [--work-queue] [--label TEXT] [--lifetime-seconds N]", "syntra login --prepare", "Connection metadata; browser consent or human OTP authentication."},
 	"status":              {"Show local connection status.", "", "syntra status", "Local profile metadata."},
 	"identity":            {"Verify the current identity.", "", "syntra identity", "Account and connection metadata."},
 	"disconnect":          {"Revoke the connection and remove the profile.", "", "syntra disconnect", "Confirmation."},
@@ -42,8 +42,13 @@ var helpEntries = map[string]helpEntry{
 	"upload-attachment":   {"Stage an explicitly selected regular file (1 byte to 10 MiB). Requires prepare capability.", "--approval reviewed|skip-review --workspace UUID --file PATH --request-id UUID", "syntra upload-attachment --approval reviewed --workspace WORKSPACE_UUID --file report.pdf --request-id REQUEST_UUID", "Stored descriptor JSON. Repeat the same UUID, filename and bytes after an uncertain result."},
 	"delete-attachment":   {"Delete your own staged upload. Requires prepare capability.", "--attachment UUID", "syntra delete-attachment --attachment ATTACHMENT_UUID", "Deletion confirmation."},
 	"download-attachment": {"Verify the stored size and SHA-256 and save to a new explicit file. Requires read capability.", "--attachment UUID --sha256 HEX --size BYTES --output PATH", "syntra download-attachment --attachment ATTACHMENT_UUID --sha256 STORED_HASH --size STORED_BYTES --output report.pdf", "Verified descriptor and saved path. Copy the hash and size from trusted Syntra attachment metadata."},
+	"queue-list":          {"List your personal work queue, oldest first. Requires WORK_QUEUE.", "--workspace UUID [--state queued|in_progress|done|dismissed] [--page-size N] [--page-token TOKEN]", "syntra queue-list --workspace WORKSPACE_UUID --state queued --page-size 1", "Queue item metadata and your instructions, with a source-message link for HTTPS browser-login profiles when available. Read the source with syntra messages. Continue with nextPageToken, keeping the same state and page size."},
+	"queue-take":          {"Claim a queued item when the owner asks. Requires WORK_QUEUE.", "--workspace UUID (--item UUID | --expected-next-item-id UUID) --revision REVISION --request-id UUID", "syntra queue-take --workspace WORKSPACE_UUID --expected-next-item-id HEAD_UUID --revision 1 --request-id REQUEST_UUID", "Claimed item and replay status. To take the next item, copy the ID and revision from the first queued result."},
+	"queue-heartbeat":     {"Renew your work queue claim for 30 minutes. Requires WORK_QUEUE.", "--workspace UUID --item UUID --revision REVISION --request-id UUID", "syntra queue-heartbeat --workspace WORKSPACE_UUID --item ITEM_UUID --revision 2 --request-id REQUEST_UUID", "Item with the new revision and claim expiry, and replay status."},
+	"queue-release":       {"Return your claimed item to the queue and clear its pending proposal. Requires WORK_QUEUE.", "--workspace UUID --item UUID --revision REVISION --request-id UUID", "syntra queue-release --workspace WORKSPACE_UUID --item ITEM_UUID --revision 2 --request-id REQUEST_UUID", "Queued item and replay status."},
+	"queue-complete":      {"Propose an outcome for a work queue item you currently hold. Requires WORK_QUEUE.", "--workspace UUID --item UUID --revision REVISION --request-id UUID --outcome resolved|consulted|no_action --approval reviewed|skip-review", "syntra queue-complete --workspace WORKSPACE_UUID --item ITEM_UUID --revision 2 --request-id REQUEST_UUID --outcome consulted --approval reviewed", "Item and replay status. With reviewed it is done; with skip-review it stays in progress with a proposal."},
 }
-var helpOrder = []string{"version", "login", "status", "identity", "disconnect", "forget", "mcp", "workspaces", "projects", "teams", "members", "resolve", "threads", "thread", "messages", "ancestry", "reply", "prepare", "link", "publish", "discard", "snapshot", "retry", "edit-message", "close-thread", "add-participant", "fork", "upload-attachment", "delete-attachment", "download-attachment"}
+var helpOrder = []string{"version", "login", "status", "identity", "disconnect", "forget", "mcp", "workspaces", "projects", "teams", "members", "resolve", "threads", "thread", "messages", "ancestry", "reply", "prepare", "link", "publish", "discard", "snapshot", "retry", "edit-message", "close-thread", "add-participant", "fork", "upload-attachment", "delete-attachment", "download-attachment", "queue-list", "queue-take", "queue-heartbeat", "queue-release", "queue-complete"}
 
 func usage(name string) string {
 	e := helpEntries[name]
@@ -69,6 +74,12 @@ func printHelp(name string) {
 	if toolclient.OutboundApproval(name) {
 		fmt.Fprintln(os.Stdout, toolclient.OutboundApprovalInstructions)
 	}
+	if name == "queue-complete" {
+		fmt.Fprintln(os.Stdout, toolclient.QueueApprovalInstructions)
+	}
+	if toolclient.IsQueueCommand(name) && name != "queue-list" {
+		fmt.Fprintln(os.Stdout, "Use the current revision and a fresh request ID for each new mutation. After an uncertain result, resend the same arguments and request ID. If replayed is true, list the current queue before acting on the historical result.")
+	}
 	if name == "messages" {
 		fmt.Fprintln(os.Stdout, toolclient.PublishedCorrectionGuidance)
 	}
@@ -84,6 +95,7 @@ Supply permission flags to request only the listed optional permissions.
 OTP login without permission flags grants read only.
   --prepare    Create threads and prepare or link private prepared messages.
   --publish    Publish explicitly. Requires --prepare.
+  --work-queue Access your personal work queue. Requires neither prepare nor publish.
 After login, run syntra setup --agent codex, claude-code, or opencode using the npm client.
 Use --reauthorize to request new permissions for the installed connection.
 Include any optional permissions you want to keep and approve in the browser.`)

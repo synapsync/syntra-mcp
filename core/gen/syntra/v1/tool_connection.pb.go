@@ -30,6 +30,7 @@ const (
 	ToolCapability_TOOL_CAPABILITY_PREPARE     ToolCapability = 2
 	ToolCapability_TOOL_CAPABILITY_PUBLISH     ToolCapability = 3
 	ToolCapability_TOOL_CAPABILITY_MARK_READ   ToolCapability = 4
+	ToolCapability_TOOL_CAPABILITY_WORK_QUEUE  ToolCapability = 5
 )
 
 // Enum value maps for ToolCapability.
@@ -40,6 +41,7 @@ var (
 		2: "TOOL_CAPABILITY_PREPARE",
 		3: "TOOL_CAPABILITY_PUBLISH",
 		4: "TOOL_CAPABILITY_MARK_READ",
+		5: "TOOL_CAPABILITY_WORK_QUEUE",
 	}
 	ToolCapability_value = map[string]int32{
 		"TOOL_CAPABILITY_UNSPECIFIED": 0,
@@ -47,6 +49,7 @@ var (
 		"TOOL_CAPABILITY_PREPARE":     2,
 		"TOOL_CAPABILITY_PUBLISH":     3,
 		"TOOL_CAPABILITY_MARK_READ":   4,
+		"TOOL_CAPABILITY_WORK_QUEUE":  5,
 	}
 )
 
@@ -937,13 +940,14 @@ const file_syntra_v1_tool_connection_proto_rawDesc = "" +
 	"\x12DisconnectResponse\x129\n" +
 	"\n" +
 	"connection\x18\x01 \x01(\v2\x19.syntra.v1.ToolConnectionR\n" +
-	"connection*\xa4\x01\n" +
+	"connection*\xc4\x01\n" +
 	"\x0eToolCapability\x12\x1f\n" +
 	"\x1bTOOL_CAPABILITY_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14TOOL_CAPABILITY_READ\x10\x01\x12\x1b\n" +
 	"\x17TOOL_CAPABILITY_PREPARE\x10\x02\x12\x1b\n" +
 	"\x17TOOL_CAPABILITY_PUBLISH\x10\x03\x12\x1d\n" +
-	"\x19TOOL_CAPABILITY_MARK_READ\x10\x04*\xa4\x01\n" +
+	"\x19TOOL_CAPABILITY_MARK_READ\x10\x04\x12\x1e\n" +
+	"\x1aTOOL_CAPABILITY_WORK_QUEUE\x10\x05*\xa4\x01\n" +
 	"\x13ToolConnectionState\x12%\n" +
 	"!TOOL_CONNECTION_STATE_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1cTOOL_CONNECTION_STATE_ACTIVE\x10\x01\x12!\n" +

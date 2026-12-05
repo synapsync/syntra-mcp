@@ -23,8 +23,9 @@ func isContentCommand(c string) bool {
 	case "workspaces", "projects", "teams", "members", "resolve", "prepare", "reply", "link", "publish", "discard", "retry", "snapshot", "threads", "thread", "messages", "ancestry", "edit-message", "close-thread", "add-participant", "fork", "upload-attachment", "delete-attachment", "download-attachment":
 		return true
 	}
-	return false
+	return toolclient.IsQueueCommand(c)
 }
+
 func runContent(parent context.Context, args []string) error {
 	f := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	f.SetOutput(io.Discard)
@@ -67,6 +68,12 @@ func runContent(parent context.Context, args []string) error {
 		return nil
 	})
 	requestID := f.String("request-id", "", "fresh canonical UUID; resend it to retry")
+	state := f.String("state", "queued", "queue-list: queued, in_progress, done or dismissed")
+	pageSize := f.Int("page-size", 0, "queue-list: page size up to 100 (default 25)")
+	pageToken := f.String("page-token", "", "queue-list: nextPageToken from the previous page")
+	itemID := f.String("item", "", "work queue item UUID")
+	nextItemID := f.String("expected-next-item-id", "", "queue-take: UUID from the first queued result")
+	outcome := f.String("outcome", "", "queue-complete: resolved, consulted or no_action")
 	attachmentID := f.String("attachment", "", "attachment UUID")
 	sha := f.String("sha256", "", "expected lowercase SHA-256 from attachment metadata")
 	size := f.Uint("size", 0, "expected stored size in bytes")
@@ -129,6 +136,20 @@ func runContent(parent context.Context, args []string) error {
 	case "close-thread":
 		for _, s := range []string{"workspace", "thread", "revision", "kind", "reason", "request-id"} {
 			allowed[s] = true
+		}
+	case "queue-list":
+		for _, s := range []string{"workspace", "state", "page-size", "page-token"} {
+			allowed[s] = true
+		}
+	case "queue-take", "queue-heartbeat", "queue-release", "queue-complete":
+		for _, s := range []string{"workspace", "item", "revision", "request-id"} {
+			allowed[s] = true
+		}
+		if args[0] == "queue-take" {
+			allowed["expected-next-item-id"] = true
+		}
+		if args[0] == "queue-complete" {
+			allowed["outcome"], allowed["approval"] = true, true
 		}
 	case "upload-attachment":
 		allowed["workspace"], allowed["file"], allowed["request-id"] = true, true, true
@@ -292,6 +313,22 @@ func runContent(parent context.Context, args []string) error {
 			return err
 		}
 	}
+	var queueRequest proto.Message
+	if toolclient.IsQueueCommand(args[0]) {
+		if *pageSize < 0 || *pageSize > 100 {
+			return optionError(args[0], errors.New("--page-size must be between 0 and 100"))
+		}
+		input := toolclient.QueueInput{
+			WorkspaceID: *workspace, ItemID: *itemID, ExpectedNextItemID: *nextItemID,
+			RequestID: *requestID, Revision: *revision, State: *state, PageSize: int32(*pageSize),
+			PageToken: *pageToken, Outcome: *outcome, Approval: *approval,
+		}
+		var err error
+		queueRequest, err = input.Request(args[0])
+		if err != nil {
+			return fmt.Errorf("%w. %s", err, usage(args[0]))
+		}
+	}
 	if *dir == "" {
 		resolved, e := toolclient.DefaultProfileDir()
 		if e != nil {
@@ -333,6 +370,14 @@ func runContent(parent context.Context, args []string) error {
 	app, e := toolclient.NewApp(ctx, client, store)
 	if e != nil {
 		return e
+	}
+	if queueRequest != nil {
+		raw, err := app.WorkQueue(ctx, queueRequest)
+		if err != nil {
+			return err
+		}
+		_, err = fmt.Fprintln(os.Stdout, string(raw))
+		return err
 	}
 	if args[0] == "reply" {
 		replyOpts.Account = p.AccountID

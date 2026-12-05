@@ -117,11 +117,29 @@ func TestOriginAndCapabilityGuards(t *testing.T) {
 			t.Fatal("accepted", s)
 		}
 	}
-	for _, caps := range [][]v1.ToolCapability{{}, {2}, {1, 1}, {1, 3}, {1, 5}, {2, 1}, {1, 2, 4, 3}} {
-		c := config()
-		c.Capabilities = caps
-		if c.Validate() == nil {
-			t.Fatal("accepted invalid capabilities")
+}
+
+func TestWorkQueueProfileCapabilityCombinations(t *testing.T) {
+	allowed := [][]v1.ToolCapability{
+		{1}, {1, 2}, {1, 2, 3}, {1, 4}, {1, 2, 4}, {1, 2, 3, 4},
+		{1, 5}, {1, 2, 5}, {1, 2, 3, 5}, {1, 4, 5}, {1, 2, 4, 5}, {1, 2, 3, 4, 5},
+	}
+	forbidden := [][]v1.ToolCapability{
+		{}, {2}, {5}, {2, 5}, {1, 1}, {1, 3}, {1, 3, 5}, {1, 3, 4, 5}, {1, 5, 5},
+		{2, 1}, {5, 1}, {1, 2, 4, 3}, {1, 0, 5}, {1, 5, 6},
+	}
+	for _, group := range []struct {
+		values [][]v1.ToolCapability
+		valid  bool
+	}{{allowed, true}, {forbidden, false}} {
+		for _, caps := range group.values {
+			c := config()
+			c.Capabilities = caps
+			browser := BrowserConfig{APIOrigin: c.APIOrigin, BrowserOrigin: c.APIOrigin, Label: c.Label,
+				Capabilities: caps, LifetimeSeconds: c.LifetimeSeconds}
+			if (c.Validate() == nil) != group.valid || (browser.Validate() == nil) != group.valid {
+				t.Errorf("capabilities %v: expected valid=%t in OTP and browser profiles", caps, group.valid)
+			}
 		}
 	}
 }
