@@ -55,6 +55,8 @@ service MessageService {
   rpc MarkThreadRead(MarkThreadReadRequest) returns (MarkThreadReadResponse);
   rpc MarkReviewed(MarkReviewedRequest) returns (MarkReviewedResponse);
   rpc SetMessageReaction(SetMessageReactionRequest) returns (SetMessageReactionResponse);
+  // Human-only read for visible, published, non-deleted messages.
+  rpc ListMessageReactors(ListMessageReactorsRequest) returns (ListMessageReactorsResponse);
 }
 
 // InboxService uses current workspace authorization on every request and retry.
@@ -337,6 +339,25 @@ message SetMessageReactionResponse {
   repeated MessageReactionSummary reactions = 1;
 }
 
+message ListMessageReactorsRequest {
+  string workspace_id = 1;
+  string thread_id = 2;
+  string message_id = 3;
+}
+
+message MessageReactorGroup {
+  MessageReactionEmoji emoji = 1;
+  // Exact count, including reactors beyond the user_ids limit.
+  int32 count = 2;
+  // At most 100 canonical user IDs, sorted in ascending order.
+  repeated string user_ids = 3;
+}
+
+message ListMessageReactorsResponse {
+  // Nonempty reaction groups in ascending emoji enum order.
+  repeated MessageReactorGroup groups = 1;
+}
+
 message ReplyParentPreview {
   string author_user_id = 1;
   string body_excerpt = 2;
@@ -547,7 +568,9 @@ message ListThreadsRequest {
   ThreadState state = 4;
   // Only threads in which this person participates (creator, author/recipient of a published message, or added without a message).
   optional string participant_user_id = 5;
-  // Exact literal case-sensitive substring of title or captured source text, 0..120 scalars/480 bytes. Own preparations search title only.
+  // Literal substring of title or captured source text, case and accent insensitive
+  // using the same fold as message search. 0..120 scalars and at most 480 bytes.
+  // Own preparations search title only.
   string query = 6;
   ThreadVisibility visibility = 7;
   // Zero defaults to 25; explicit 1..100 only.

@@ -758,6 +758,26 @@
           "toSha256": "777a83167474850329c1e29107022e81ab5455ab9c91ef8e8a4e8efefafe5a61"
         }
       ]
+    },
+    {
+      "sourceCommit": "fae1d998578ef16d3d9f1a3fb2e5510d8b117eff",
+      "files": [
+        {
+          "path": "core/gen/syntra/v1/collaboration.pb.go",
+          "fromSha256": "0bc9f1f7d576dddc7a625b3d7901ed629f6208d28f1e150ef9e1879e0c49ad99",
+          "toSha256": "c5d61fe696c8b96fb973a7226ab5e61d5ec200daa92fe2f196195ea3e1262607"
+        },
+        {
+          "path": "core/gen/syntra/v1/syntrav1connect/collaboration.connect.go",
+          "fromSha256": "3b3c57e35e0c353e51002dc31e5c5fc4ac1ee999744838f6594f7f001ac9aa5d",
+          "toSha256": "a5edf4267a1dff559126ad9d5bc23e0c1acbc4daa959f169e6b83cd2dfbc77e2"
+        },
+        {
+          "path": "reference/proto/syntra/v1/collaboration.proto",
+          "fromSha256": "b87c174fad245d5cc73b9b77cfbd3914a03c57f47ac13baa7e6d8b0b1feb0d6b",
+          "toSha256": "08b5017725dfe4c027fbf39ed5d8b249830b2154c5deb92bf4d1bc4b50c0902c"
+        }
+      ]
     }
   ]
 }
