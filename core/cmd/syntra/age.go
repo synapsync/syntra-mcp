@@ -9,6 +9,7 @@ import (
 	"unicode"
 
 	v1 "syntra.local/mcp/gen/syntra/v1"
+	"syntra.local/mcp/internal/toolclient"
 )
 
 // relativeAge renders how long ago then was, in whole units of the largest fitting
@@ -61,4 +62,45 @@ func plainLine(s string) string {
 		}
 		return r
 	}, s)
+}
+
+// writeReferencesText prints a human-readable summary of one references page.
+// Untrusted titles and excerpts are flattened to single printable lines.
+func writeReferencesText(w io.Writer, page *toolclient.ThreadReferencesPage) error {
+	if page == nil {
+		return nil
+	}
+	if len(page.References) == 0 {
+		_, err := fmt.Fprintf(w, "No %s references for thread %s.\n", page.Direction, page.ThreadID)
+		return err
+	}
+	for _, ref := range page.References {
+		ts := ref.SourcePublishedAt
+		if ts == "" {
+			ts = "-"
+		}
+		target := ref.TargetThreadID
+		if ref.TargetMessageID != nil && *ref.TargetMessageID != "" {
+			target += "/m/" + *ref.TargetMessageID
+		}
+		if _, err := fmt.Fprintf(w, "[%s] %s  %s (%s/m/%s) -> %s (%s)\n",
+			page.Direction, ts, plainLine(ref.SourceThreadTitle), ref.SourceThreadID, ref.SourceMessageID,
+			plainLine(ref.TargetThreadTitle), target); err != nil {
+			return err
+		}
+		if _, err := fmt.Fprintf(w, "  author: %s\n  source: %s\n  target: %s\n",
+			ref.SourceAuthorUserID, ref.SourceURL, ref.URL); err != nil {
+			return err
+		}
+		if ref.SourceBodyExcerpt != "" {
+			if _, err := fmt.Fprintf(w, "  excerpt: %s\n", plainLine(ref.SourceBodyExcerpt)); err != nil {
+				return err
+			}
+		}
+	}
+	if page.NextPageToken != "" {
+		_, err := fmt.Fprintf(w, "next_cursor: %s\n", page.NextPageToken)
+		return err
+	}
+	return nil
 }

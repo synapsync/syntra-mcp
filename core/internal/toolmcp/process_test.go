@@ -92,6 +92,7 @@ type apiFixture struct {
 	ancestryMessages, ancestryBody int
 	externalSource                 *v1.ExternalThreadSource
 	attachments                    []*v1.AttachmentDescriptor
+	listThreadRefs                 func(*v1.ListThreadReferencesRequest) (*connect.Response[v1.ListThreadReferencesResponse], error)
 }
 
 func (f *apiFixture) ForkThread(_ context.Context, r *connect.Request[v1.ForkThreadRequest]) (*connect.Response[v1.ForkThreadResponse], error) {
@@ -193,6 +194,16 @@ func (f *apiFixture) GetThread(_ context.Context, r *connect.Request[v1.GetThrea
 		thread.ExternalSource = f.externalSource
 	}
 	return connect.NewResponse(&v1.GetThreadResponse{Thread: thread}), nil
+}
+
+func (f *apiFixture) ListThreadReferences(ctx context.Context, r *connect.Request[v1.ListThreadReferencesRequest]) (*connect.Response[v1.ListThreadReferencesResponse], error) {
+	f.mu.Lock()
+	handler := f.listThreadRefs
+	f.mu.Unlock()
+	if handler != nil {
+		return handler(r.Msg)
+	}
+	return f.UnimplementedThreadServiceHandler.ListThreadReferences(ctx, r)
 }
 
 var lastMessageAt = time.Now().Add(-3 * time.Hour).UTC().Truncate(time.Second)
@@ -1015,7 +1026,7 @@ func TestForkProcessCLIParity(t *testing.T) {
 }
 
 func TestMCPActualProcessCLIParity(t *testing.T) {
-	expectedTools := []string{"identity", "workspaces", "projects", "teams", "members", "resolve", "threads", "thread", "messages", "ancestry", "snapshot", "prepare", "link", "publish", "discard", "retry", "add-participant", "fork", "reply", "upload_attachment", "delete_staged_attachment", "download_attachment", "read_attachment_text", "queue-list", "queue-take", "queue-heartbeat", "queue-release", "queue-complete"}
+	expectedTools := []string{"identity", "workspaces", "projects", "teams", "members", "resolve", "threads", "thread", "messages", "ancestry", "references", "snapshot", "prepare", "link", "publish", "discard", "retry", "add-participant", "fork", "reply", "upload_attachment", "delete_staged_attachment", "download_attachment", "read_attachment_text", "queue-list", "queue-take", "queue-heartbeat", "queue-release", "queue-complete"}
 	f := fixture(t)
 	p := spawn(t, f)
 	p.init(t)
@@ -1222,7 +1233,7 @@ func TestBrowserCLIRecoveryThenMCPProcess(t *testing.T) {
 	process.next++
 	process.send(t, []byte(fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"method":"tools/list","params":{}}`, process.next)))
 	listed := process.receive(t)
-	expectedTools := []string{"identity", "workspaces", "projects", "teams", "members", "resolve", "threads", "thread", "messages", "ancestry", "snapshot", "prepare", "link", "publish", "discard", "retry", "add-participant", "fork", "reply", "upload_attachment", "delete_staged_attachment", "download_attachment", "read_attachment_text", "queue-list", "queue-take", "queue-heartbeat", "queue-release", "queue-complete"}
+	expectedTools := []string{"identity", "workspaces", "projects", "teams", "members", "resolve", "threads", "thread", "messages", "ancestry", "references", "snapshot", "prepare", "link", "publish", "discard", "retry", "add-participant", "fork", "reply", "upload_attachment", "delete_staged_attachment", "download_attachment", "read_attachment_text", "queue-list", "queue-take", "queue-heartbeat", "queue-release", "queue-complete"}
 	var catalog struct {
 		Tools []struct {
 			Name string `json:"name"`

@@ -11,7 +11,7 @@ import (
 )
 
 func TestLinkCommandRejectsMixedOptionsBeforeProfile(t *testing.T) {
-	for _, name := range []string{"thread", "messages", "ancestry", "add-participant", "fork", "reply"} {
+	for _, name := range []string{"thread", "messages", "ancestry", "references", "add-participant", "fork", "reply"} {
 		for _, option := range []string{"--workspace", "--thread"} {
 			assertForkOptionError(t, []string{name, "--link=synthetic", option + "="}, "mutually exclusive")
 		}
