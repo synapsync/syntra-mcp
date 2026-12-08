@@ -14,12 +14,16 @@ import (
 )
 
 // DecodeStrictJSON is the raw-byte gate required before protobuf JSON decoding.
-// AuthoredContentService invokes this gate before its lossy protobuf JSON codec.
+// Use this gate before a lossy protobuf JSON codec accepts user input.
 // It rejects aliases/unknown/duplicate keys, null, ambiguous oneofs and invalid
 // UTF-8/UTF-16 escapes. Never inspect only an already-decoded Go message.
 func DecodeStrictJSON(data []byte, target proto.Message) error {
 	switch target.(type) {
 	case *v1.PrepareContentRequest, *v1.LinkContentRequest, *v1.PublishContentRequest, *v1.GetContentSnapshotRequest, *v1.DiscardContentRequest:
+	case *v1.PublishMilestoneFromToolRequest:
+		if len(data) > 512*1024 {
+			return ErrWire
+		}
 	default:
 		return ErrWire
 	}

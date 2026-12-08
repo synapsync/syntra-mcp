@@ -6,7 +6,7 @@ import "errors"
 // publish it, change its destination or retry an earlier transmission.
 func OutboundApproval(command string) bool {
 	switch command {
-	case "prepare", "reply", "link", "publish", "retry", "upload-attachment", "upload_attachment", "close-thread", "edit-message":
+	case "prepare", "reply", "link", "publish", "publish-milestone", "retry", "upload-attachment", "upload_attachment", "close-thread", "edit-message":
 		return true
 	default:
 		return false
@@ -14,6 +14,21 @@ func OutboundApproval(command string) bool {
 }
 
 const OutboundApprovalInstructions = "Show the user the full draft, destination and attachment list in the current conversation before any preparation, upload or publish call. Wait for explicit approval of that exact material. Use reviewed only after that approval, or skip-review only if the user explicitly asks to send without reviewing. Ask again after any change. For retry, retain the same approved request and content."
+
+const MilestoneApprovalInstructions = "Show the user the exact workspace, thread, name, description, mode and every step in order in this conversation. Explain that the published definition is fixed. Wait for explicit approval before publishing. Any change requires fresh approval and a new request ID."
+
+var ErrMilestoneReview = errors.New("milestone publication requires approval reviewed. " + MilestoneApprovalInstructions)
+
+// ValidateOperationApproval keeps review mandatory for milestone publication.
+func ValidateOperationApproval(command, value string) error {
+	if command == "publish-milestone" {
+		if value != "reviewed" {
+			return ErrMilestoneReview
+		}
+		return nil
+	}
+	return ValidateOutboundApproval(value)
+}
 
 // ValidateOutboundApproval checks the caller's explicit attestation. The local
 // client cannot independently authenticate a human instruction in a host chat.

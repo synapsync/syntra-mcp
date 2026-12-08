@@ -4,6 +4,7 @@ package syntra.v1;
 
 import "google/protobuf/timestamp.proto";
 import "syntra/v1/authored_content.proto";
+import "syntra/v1/milestone.proto";
 
 option go_package = "syntra.local/mcp/gen/syntra/v1;syntrav1";
 
@@ -105,7 +106,8 @@ enum InboxView {
 enum ClosureKind {
   CLOSURE_KIND_UNSPECIFIED = 0;
   CLOSURE_KIND_VALIDATED = 1;
-  CLOSURE_KIND_WITHOUT_VALIDATION = 2;
+  // Only describes threads closed before this kind was retired; new closes reject it.
+  CLOSURE_KIND_WITHOUT_VALIDATION = 2 [deprecated = true];
 }
 
 enum ThreadEventKind {
@@ -126,6 +128,10 @@ enum ThreadEventKind {
   THREAD_EVENT_KIND_MESSAGE_DELETED = 13;
   THREAD_EVENT_KIND_THREAD_PROJECT_CHANGED = 14;
   THREAD_EVENT_KIND_THREAD_CAPTURED = 15;
+  THREAD_EVENT_KIND_MILESTONE_PUBLISHED = 16;
+  THREAD_EVENT_KIND_MILESTONE_STEP_COMPLETED = 17;
+  THREAD_EVENT_KIND_MILESTONE_STEP_REOPENED = 18;
+  THREAD_EVENT_KIND_MILESTONE_ANNULLED = 19;
 }
 
 // Active workspace members can create projects. Updates and deletion require current ADMIN.
@@ -418,7 +424,7 @@ message ThreadEvent {
   ThreadState previous_state = 10;
   ThreadState state = 11;
   ClosureKind closure_kind = 12;
-  // Close/reopen reason, <=1000 scalars/4000 bytes; nonblank for WITHOUT_VALIDATION or reopening.
+  // Close/reopen reason, <=1000 scalars/4000 bytes; optional when closing, nonblank when reopening.
   string reason = 13;
   // Monotonic per-thread causal order; independent of wall-clock time and UUIDs.
   int64 sequence = 14;
@@ -431,6 +437,8 @@ message ThreadEvent {
   optional string project_id = 18;
   optional string previous_project_name = 19;
   optional string project_name = 20;
+  // Present only for milestone events. Tools exclude those events before paging.
+  MilestoneActivity milestone = 21;
 }
 
 // Exactly one published message OR own prepared message, selected by the required inbox view.
@@ -672,13 +680,13 @@ message SetThreadProjectResponse {
   Thread thread = 1;
 }
 
-// Any participant of the thread (creator, or author/recipient of a published message). WITHOUT_VALIDATION requires a reason. Always requires current thread revision.
+// Any participant of the thread (creator, or author/recipient of a published message). Only VALIDATED is accepted. Always requires current thread revision.
 message CloseThreadRequest {
   // Canonical lowercase non-nil UUID; all resource references must bind to this current workspace.
   string workspace_id = 1;
   string thread_id = 2;
   ClosureKind kind = 3;
-  // Close/reopen reason, <=1000 scalars/4000 bytes; nonblank for WITHOUT_VALIDATION or reopening.
+  // Close/reopen reason, <=1000 scalars/4000 bytes; optional when closing, nonblank when reopening.
   string reason = 4;
   // Required exact current resource revision; stale values fail Aborted without overwriting.
   string expected_revision = 5;
@@ -695,7 +703,7 @@ message ReopenThreadRequest {
   // Canonical lowercase non-nil UUID; all resource references must bind to this current workspace.
   string workspace_id = 1;
   string thread_id = 2;
-  // Close/reopen reason, <=1000 scalars/4000 bytes; nonblank for WITHOUT_VALIDATION or reopening.
+  // Close/reopen reason, <=1000 scalars/4000 bytes; optional when closing, nonblank when reopening.
   string reason = 3;
   // Required exact current resource revision; stale values fail Aborted without overwriting.
   string expected_revision = 4;
@@ -958,6 +966,9 @@ message ListThreadEventsResponse {
   repeated ThreadEvent events = 1;
   // Empty at end; same opaque cursor policy as the request.
   string next_page_token = 2;
+  // Web only: latest thread close or reopen by sequence, independent of this
+  // activity page. Absent if neither event has occurred.
+  ThreadEvent latest_lifecycle_event = 3;
 }
 
 message GetOverviewRequest {
@@ -1041,4 +1052,6 @@ message ListThreadReferencesResponse {
   repeated ThreadReference references = 1;
   // Empty at end; same opaque cursor policy as the request.
   string next_page_token = 2;
+  // All visible incoming references. Set on the first incoming page only.
+  int32 total_count = 3;
 }

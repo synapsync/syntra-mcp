@@ -1,5 +1,5 @@
 // Package toolclient shares one human-owned local connection across CLI and MCP.
-// It never persists managed human sessions or interprets thread content as code.
+// It never persists human session credentials or interprets thread content as code.
 package toolclient
 
 import (
@@ -22,16 +22,17 @@ var ErrProfile = errors.New("invalid or unsafe local profile")
 
 // Config is public connection configuration, never a service/admin key.
 type Config struct {
-	APIOrigin       string              `json:"apiOrigin"`
-	ProviderOrigin  string              `json:"providerOrigin"`
-	PublishableKey  string              `json:"publishableKey"`
+	APIOrigin string `json:"apiOrigin"`
+	// These fields are decoded only for records written by earlier clients.
+	ProviderOrigin  string              `json:"providerOrigin,omitempty"`
+	PublishableKey  string              `json:"publishableKey,omitempty"`
 	Label           string              `json:"label"`
 	Capabilities    []v1.ToolCapability `json:"capabilities"`
 	LifetimeSeconds int32               `json:"lifetimeSeconds"`
 }
 
 // BrowserConfig contains only public fields for browser-authorized profiles.
-// ProviderOrigin and PublishableKey remain specific to the OTP method.
+
 type BrowserConfig struct {
 	APIOrigin       string              `json:"apiOrigin"`
 	BrowserOrigin   string              `json:"browserOrigin"`
@@ -157,18 +158,8 @@ func randomUUID() string {
 }
 
 func (c Config) Validate() error {
-	if ValidateOrigin(c.APIOrigin) != nil || ValidateOrigin(c.ProviderOrigin) != nil {
+	if ValidateOrigin(c.APIOrigin) != nil {
 		return ErrProfile
-	}
-	// Only public publishable keys are accepted; JWT keys can
-	// contain privileged roles and are deliberately unsupported in this pilot.
-	if !strings.HasPrefix(c.PublishableKey, "sb_publishable_") || len(c.PublishableKey) > 256 || len(c.PublishableKey) < 20 {
-		return ErrProfile
-	}
-	for _, r := range c.PublishableKey {
-		if !(r >= 'A' && r <= 'Z' || r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '_' || r == '-') {
-			return ErrProfile
-		}
 	}
 	return validateConnectionConfig(c.Label, c.Capabilities, c.LifetimeSeconds)
 }
@@ -195,7 +186,7 @@ func validateConnectionConfig(label string, capabilities []v1.ToolCapability, li
 	prev := v1.ToolCapability_TOOL_CAPABILITY_UNSPECIFIED
 	prepare := false
 	for _, cap := range capabilities {
-		if cap <= prev || cap > v1.ToolCapability_TOOL_CAPABILITY_WORK_QUEUE {
+		if cap <= prev || cap > v1.ToolCapability_TOOL_CAPABILITY_PUBLISH_MILESTONE {
 			return ErrProfile
 		}
 		if cap == v1.ToolCapability_TOOL_CAPABILITY_PREPARE {
@@ -255,7 +246,13 @@ func validToolSecret(secret string) bool {
 	return err == nil && len(b) == 32 && base64.RawURLEncoding.EncodeToString(b) == secret[12:]
 }
 func NewPending(c Config, account string) (*Profile, error) {
-	if c.Validate() != nil || !validUUID(account) {
+	if !validUUID(account) {
+		return nil, ErrProfile
+	}
+	return newPending(c, account)
+}
+func newPending(c Config, account string) (*Profile, error) {
+	if c.Validate() != nil {
 		return nil, ErrProfile
 	}
 	b := make([]byte, 32)
@@ -265,4 +262,7 @@ func NewPending(c Config, account string) (*Profile, error) {
 	c.Capabilities = append([]v1.ToolCapability(nil), c.Capabilities...)
 	return &Profile{Version: 1, Config: c, AccountID: account, RequestID: randomUUID(), Secret: "syntra_tool_" + base64.RawURLEncoding.EncodeToString(b), State: "pending"}, nil
 }
-func SameConfig(a, b Config) bool { return reflect.DeepEqual(a, b) }
+func SameConfig(a, b Config) bool {
+	a.ProviderOrigin, a.PublishableKey, b.ProviderOrigin, b.PublishableKey = "", "", "", ""
+	return reflect.DeepEqual(a, b)
+}

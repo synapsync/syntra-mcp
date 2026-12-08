@@ -1,18 +1,13 @@
 package toolclient
 
 import (
-	"bytes"
 	"context"
-	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
-	"os"
-	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -172,151 +167,4 @@ func equalCaps(a, b []v1.ToolCapability) bool {
 		}
 	}
 	return true
-}
-
-// OTPProvider implements the managed email OTP endpoints, without refresh flow.
-// Human access/refresh fields never enter Profile or any output.
-type OTPProvider struct {
-	client *Client
-	key    string
-}
-
-func NewOTPProvider(origin, key string, roots *x509.CertPool) (*OTPProvider, error) {
-	c, e := NewClient(origin, roots)
-	if e != nil {
-		return nil, e
-	}
-	test := Config{APIOrigin: origin, ProviderOrigin: origin, PublishableKey: key, Label: "validation", Capabilities: []v1.ToolCapability{1}, LifetimeSeconds: 300}
-	if test.Validate() != nil {
-		return nil, errors.New("expected public Supabase publishable key")
-	}
-	return &OTPProvider{client: c, key: key}, nil
-}
-func (p *OTPProvider) post(ctx context.Context, path string, payload any) ([]byte, error) {
-	raw, e := json.Marshal(payload)
-	if e != nil {
-		return nil, errors.New("invalid managed auth request")
-	}
-	r, e := http.NewRequestWithContext(ctx, http.MethodPost, p.client.origin+path, bytes.NewReader(raw))
-	if e != nil {
-		return nil, errors.New("invalid managed auth request")
-	}
-	r.Header.Set("Content-Type", "application/json")
-	r.Header.Set("apikey", p.key)
-	res, e := p.client.Do(r)
-	if e != nil {
-		return nil, errors.New("managed auth transport failed")
-	}
-	defer res.Body.Close()
-	body, e := io.ReadAll(res.Body)
-	if e != nil {
-		return nil, errors.New("invalid managed auth response")
-	}
-	if res.StatusCode < 200 || res.StatusCode >= 300 {
-		return nil, errors.New("managed email OTP rejected or expired")
-	}
-	return body, nil
-}
-func (p *OTPProvider) Request(ctx context.Context, email string) error {
-	if len(email) > 254 || !strings.Contains(email, "@") || strings.ContainsAny(email, "\r\n\x00") {
-		return errors.New("invalid email")
-	}
-	_, e := p.post(ctx, "/auth/v1/otp", struct {
-		Email      string `json:"email"`
-		CreateUser bool   `json:"create_user"`
-	}{email, false})
-	return e
-}
-
-// Verify returns only an ephemeral access token. The bounded provider response,
-// including any refresh token/provider subject, dies with the login process.
-func (p *OTPProvider) Verify(ctx context.Context, email string, code []byte) (string, error) {
-	if len(code) < 6 || len(code) > 10 {
-		return "", errors.New("invalid OTP")
-	}
-	for _, b := range code {
-		if b < '0' || b > '9' {
-			return "", errors.New("invalid OTP")
-		}
-	}
-	raw, e := p.post(ctx, "/auth/v1/verify", struct {
-		Email string `json:"email"`
-		Token string `json:"token"`
-		Type  string `json:"type"`
-	}{email, string(code), "email"})
-	if e != nil {
-		return "", e
-	}
-	var out struct {
-		AccessToken string `json:"access_token"`
-		TokenType   string `json:"token_type"`
-	}
-	if json.Unmarshal(raw, &out) != nil || out.AccessToken == "" || len(out.AccessToken) > 16384 || !strings.EqualFold(out.TokenType, "bearer") || strings.ContainsAny(out.AccessToken, "\r\n\x00") {
-		return "", errors.New("invalid managed auth session")
-	}
-	return out.AccessToken, nil
-}
-
-// CompleteLogin consumes a transient human JWT. The caller must have acquired
-// Store before requesting OTP. Pending is saved+fsynced before digest issuance.
-func (c *Client) CompleteLogin(ctx context.Context, store *Store, config Config, humanJWT string) (*Profile, error) {
-	if config.Validate() != nil || config.APIOrigin != c.origin {
-		return nil, ErrProfile
-	}
-	existing, e := store.Load()
-	if e != nil && !errors.Is(e, os.ErrNotExist) {
-		return nil, e
-	}
-	if existing != nil && existing.Method == browserLoginMethod {
-		return nil, errors.New("browser profile cannot be replaced through OTP login")
-	}
-	if existing != nil && !SameConfig(existing.Config, config) {
-		return nil, errors.New("existing profile configuration differs; retained without replacement")
-	}
-	users := syntrav1connect.NewUserServiceClient(c, c.origin, RPCOptions()...)
-	me, e := users.GetMe(ctx, bearer(connect.NewRequest(&v1.GetMeRequest{}), humanJWT))
-	if e != nil {
-		return nil, SafeRPCError(e)
-	}
-	account := me.Msg.GetProfile().GetId()
-	if !validUUID(account) {
-		return nil, errors.New("application account not admitted")
-	}
-	if existing != nil && existing.AccountID != account {
-		return nil, errors.New("existing profile belongs to another application account")
-	}
-	if existing != nil && existing.State == "active" {
-		if _, e = c.Identity(ctx, existing); e != nil {
-			return nil, e
-		}
-		return existing, nil
-	}
-	p := existing
-	if p == nil {
-		p, e = NewPending(config, account)
-		if e != nil {
-			return nil, e
-		}
-		if e = store.Save(p); e != nil {
-			return nil, e
-		}
-	}
-	sum := sha256.Sum256([]byte(p.Secret))
-	req := &v1.HumanCreateRequest{Label: p.Config.Label, Capabilities: append([]v1.ToolCapability(nil), p.Config.Capabilities...), ExpiresInSeconds: p.Config.LifetimeSeconds, RequestId: p.RequestID, SecretDigest: sum[:]}
-	result, e := c.Tools().HumanCreate(ctx, bearer(connect.NewRequest(req), humanJWT))
-	if e != nil {
-		return nil, SafeRPCError(e)
-	}
-	if e = validateConnection(p, result.Msg.Connection, false); e != nil {
-		return nil, e
-	}
-	q := result.Msg.Connection
-	p.State = "active"
-	p.ConnectionID = q.Id
-	p.CreatedAt = q.CreatedAt.AsTime().Format(time.RFC3339Nano)
-	p.ExpiresAt = q.ExpiresAt.AsTime().Format(time.RFC3339Nano)
-	if e = store.Save(p); e != nil {
-		return nil, e
-	}
-	return p, nil
 }

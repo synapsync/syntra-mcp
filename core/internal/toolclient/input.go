@@ -115,7 +115,9 @@ func normalizeRoot(b []byte, contentKey, expectationKey string, report func(stri
 
 func decodeClientContent(b []byte, target proto.Message, report func(string)) error {
 	contentKey, expectationKey := "", ""
-	switch target.(type) {
+	switch q := target.(type) {
+	case *v1.PublishMilestoneFromToolRequest:
+		return decodeMilestoneInput(b, q)
 	case *v1.PrepareContentRequest:
 		contentKey, expectationKey = "content", "update"
 	case *v1.LinkContentRequest:

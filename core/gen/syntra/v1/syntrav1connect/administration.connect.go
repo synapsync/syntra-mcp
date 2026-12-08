@@ -51,6 +51,9 @@ const (
 	// AdministrationServiceListDirectoryMembersProcedure is the fully-qualified name of the
 	// AdministrationService's ListDirectoryMembers RPC.
 	AdministrationServiceListDirectoryMembersProcedure = "/syntra.v1.AdministrationService/ListDirectoryMembers"
+	// AdministrationServiceGetMemberProfileProcedure is the fully-qualified name of the
+	// AdministrationService's GetMemberProfile RPC.
+	AdministrationServiceGetMemberProfileProcedure = "/syntra.v1.AdministrationService/GetMemberProfile"
 	// AdministrationServiceChangeMemberProcedure is the fully-qualified name of the
 	// AdministrationService's ChangeMember RPC.
 	AdministrationServiceChangeMemberProcedure = "/syntra.v1.AdministrationService/ChangeMember"
@@ -103,6 +106,8 @@ type AdministrationServiceClient interface {
 	CreateWorkspace(context.Context, *connect.Request[v1.CreateWorkspaceRequest]) (*connect.Response[v1.CreateWorkspaceResponse], error)
 	RenameWorkspace(context.Context, *connect.Request[v1.RenameWorkspaceRequest]) (*connect.Response[v1.RenameWorkspaceResponse], error)
 	ListDirectoryMembers(context.Context, *connect.Request[v1.ListDirectoryMembersRequest]) (*connect.Response[v1.ListDirectoryMembersResponse], error)
+	// Read by an active member. Departed people are visible only through published participation.
+	GetMemberProfile(context.Context, *connect.Request[v1.GetMemberProfileRequest]) (*connect.Response[v1.GetMemberProfileResponse], error)
 	ChangeMember(context.Context, *connect.Request[v1.ChangeMemberRequest]) (*connect.Response[v1.ChangeMemberResponse], error)
 	GetMemberSlackId(context.Context, *connect.Request[v1.GetMemberSlackIdRequest]) (*connect.Response[v1.GetMemberSlackIdResponse], error)
 	SetMemberSlackId(context.Context, *connect.Request[v1.SetMemberSlackIdRequest]) (*connect.Response[v1.SetMemberSlackIdResponse], error)
@@ -164,6 +169,12 @@ func NewAdministrationServiceClient(httpClient connect.HTTPClient, baseURL strin
 			httpClient,
 			baseURL+AdministrationServiceListDirectoryMembersProcedure,
 			connect.WithSchema(administrationServiceMethods.ByName("ListDirectoryMembers")),
+			connect.WithClientOptions(opts...),
+		),
+		getMemberProfile: connect.NewClient[v1.GetMemberProfileRequest, v1.GetMemberProfileResponse](
+			httpClient,
+			baseURL+AdministrationServiceGetMemberProfileProcedure,
+			connect.WithSchema(administrationServiceMethods.ByName("GetMemberProfile")),
 			connect.WithClientOptions(opts...),
 		),
 		changeMember: connect.NewClient[v1.ChangeMemberRequest, v1.ChangeMemberResponse](
@@ -261,6 +272,7 @@ type administrationServiceClient struct {
 	createWorkspace        *connect.Client[v1.CreateWorkspaceRequest, v1.CreateWorkspaceResponse]
 	renameWorkspace        *connect.Client[v1.RenameWorkspaceRequest, v1.RenameWorkspaceResponse]
 	listDirectoryMembers   *connect.Client[v1.ListDirectoryMembersRequest, v1.ListDirectoryMembersResponse]
+	getMemberProfile       *connect.Client[v1.GetMemberProfileRequest, v1.GetMemberProfileResponse]
 	changeMember           *connect.Client[v1.ChangeMemberRequest, v1.ChangeMemberResponse]
 	getMemberSlackId       *connect.Client[v1.GetMemberSlackIdRequest, v1.GetMemberSlackIdResponse]
 	setMemberSlackId       *connect.Client[v1.SetMemberSlackIdRequest, v1.SetMemberSlackIdResponse]
@@ -305,6 +317,11 @@ func (c *administrationServiceClient) RenameWorkspace(ctx context.Context, req *
 // ListDirectoryMembers calls syntra.v1.AdministrationService.ListDirectoryMembers.
 func (c *administrationServiceClient) ListDirectoryMembers(ctx context.Context, req *connect.Request[v1.ListDirectoryMembersRequest]) (*connect.Response[v1.ListDirectoryMembersResponse], error) {
 	return c.listDirectoryMembers.CallUnary(ctx, req)
+}
+
+// GetMemberProfile calls syntra.v1.AdministrationService.GetMemberProfile.
+func (c *administrationServiceClient) GetMemberProfile(ctx context.Context, req *connect.Request[v1.GetMemberProfileRequest]) (*connect.Response[v1.GetMemberProfileResponse], error) {
+	return c.getMemberProfile.CallUnary(ctx, req)
 }
 
 // ChangeMember calls syntra.v1.AdministrationService.ChangeMember.
@@ -385,6 +402,8 @@ type AdministrationServiceHandler interface {
 	CreateWorkspace(context.Context, *connect.Request[v1.CreateWorkspaceRequest]) (*connect.Response[v1.CreateWorkspaceResponse], error)
 	RenameWorkspace(context.Context, *connect.Request[v1.RenameWorkspaceRequest]) (*connect.Response[v1.RenameWorkspaceResponse], error)
 	ListDirectoryMembers(context.Context, *connect.Request[v1.ListDirectoryMembersRequest]) (*connect.Response[v1.ListDirectoryMembersResponse], error)
+	// Read by an active member. Departed people are visible only through published participation.
+	GetMemberProfile(context.Context, *connect.Request[v1.GetMemberProfileRequest]) (*connect.Response[v1.GetMemberProfileResponse], error)
 	ChangeMember(context.Context, *connect.Request[v1.ChangeMemberRequest]) (*connect.Response[v1.ChangeMemberResponse], error)
 	GetMemberSlackId(context.Context, *connect.Request[v1.GetMemberSlackIdRequest]) (*connect.Response[v1.GetMemberSlackIdResponse], error)
 	SetMemberSlackId(context.Context, *connect.Request[v1.SetMemberSlackIdRequest]) (*connect.Response[v1.SetMemberSlackIdResponse], error)
@@ -442,6 +461,12 @@ func NewAdministrationServiceHandler(svc AdministrationServiceHandler, opts ...c
 		AdministrationServiceListDirectoryMembersProcedure,
 		svc.ListDirectoryMembers,
 		connect.WithSchema(administrationServiceMethods.ByName("ListDirectoryMembers")),
+		connect.WithHandlerOptions(opts...),
+	)
+	administrationServiceGetMemberProfileHandler := connect.NewUnaryHandler(
+		AdministrationServiceGetMemberProfileProcedure,
+		svc.GetMemberProfile,
+		connect.WithSchema(administrationServiceMethods.ByName("GetMemberProfile")),
 		connect.WithHandlerOptions(opts...),
 	)
 	administrationServiceChangeMemberHandler := connect.NewUnaryHandler(
@@ -542,6 +567,8 @@ func NewAdministrationServiceHandler(svc AdministrationServiceHandler, opts ...c
 			administrationServiceRenameWorkspaceHandler.ServeHTTP(w, r)
 		case AdministrationServiceListDirectoryMembersProcedure:
 			administrationServiceListDirectoryMembersHandler.ServeHTTP(w, r)
+		case AdministrationServiceGetMemberProfileProcedure:
+			administrationServiceGetMemberProfileHandler.ServeHTTP(w, r)
 		case AdministrationServiceChangeMemberProcedure:
 			administrationServiceChangeMemberHandler.ServeHTTP(w, r)
 		case AdministrationServiceGetMemberSlackIdProcedure:
@@ -601,6 +628,10 @@ func (UnimplementedAdministrationServiceHandler) RenameWorkspace(context.Context
 
 func (UnimplementedAdministrationServiceHandler) ListDirectoryMembers(context.Context, *connect.Request[v1.ListDirectoryMembersRequest]) (*connect.Response[v1.ListDirectoryMembersResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.AdministrationService.ListDirectoryMembers is not implemented"))
+}
+
+func (UnimplementedAdministrationServiceHandler) GetMemberProfile(context.Context, *connect.Request[v1.GetMemberProfileRequest]) (*connect.Response[v1.GetMemberProfileResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.AdministrationService.GetMemberProfile is not implemented"))
 }
 
 func (UnimplementedAdministrationServiceHandler) ChangeMember(context.Context, *connect.Request[v1.ChangeMemberRequest]) (*connect.Response[v1.ChangeMemberResponse], error) {

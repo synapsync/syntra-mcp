@@ -20,7 +20,7 @@ import (
 
 func isContentCommand(c string) bool {
 	switch c {
-	case "workspaces", "projects", "teams", "members", "resolve", "prepare", "reply", "link", "publish", "discard", "retry", "snapshot", "threads", "thread", "messages", "ancestry", "references", "edit-message", "close-thread", "add-participant", "fork", "upload-attachment", "delete-attachment", "download-attachment":
+	case "workspaces", "projects", "teams", "members", "resolve", "prepare", "reply", "link", "publish", "publish-milestone", "discard", "retry", "snapshot", "threads", "thread", "messages", "ancestry", "references", "edit-message", "close-thread", "add-participant", "fork", "upload-attachment", "delete-attachment", "download-attachment":
 		return true
 	}
 	return toolclient.IsQueueCommand(c)
@@ -50,7 +50,6 @@ func runContent(parent context.Context, args []string) error {
 	asTeam := f.Bool("as-team", false, "resolve: address the whole selected --team")
 	thread := f.String("thread", "", "thread ID")
 	revision := f.String("revision", "", "exact revision of the target thread or published message")
-	kind := f.String("kind", "", "close-thread: validated or without-validation")
 	reason := f.String("reason", "", "close-thread: reason for closure")
 	link := f.String("link", "", "Syntra thread or message link")
 	view := f.String("view", "published", "messages: published or own-prepared")
@@ -130,6 +129,8 @@ func runContent(parent context.Context, args []string) error {
 		}
 	case "retry":
 		allowed["request"] = true
+	case "publish-milestone":
+		allowed["file"] = true
 	case "fork":
 		for _, s := range []string{"workspace", "thread", "message", "title", "member", "source-member", "no-source-members", "request-id"} {
 			allowed[s] = true
@@ -143,7 +144,7 @@ func runContent(parent context.Context, args []string) error {
 			allowed[s] = true
 		}
 	case "close-thread":
-		for _, s := range []string{"workspace", "thread", "revision", "kind", "reason", "request-id"} {
+		for _, s := range []string{"workspace", "thread", "revision", "reason", "request-id"} {
 			allowed[s] = true
 		}
 	case "queue-list":
@@ -259,15 +260,6 @@ func runContent(parent context.Context, args []string) error {
 		if (!linkSet && (*workspace == "" || *thread == "")) || *revision == "" || *requestID == "" {
 			return optionError(args[0], nil)
 		}
-		switch *kind {
-		case "validated":
-		case "without-validation":
-			if strings.TrimSpace(*reason) == "" {
-				return errors.New("--reason is required for --kind without-validation")
-			}
-		default:
-			return errors.New("--kind must be validated or without-validation")
-		}
 	case "upload-attachment":
 		if *workspace == "" || *file == "" || *file == "-" || *requestID == "" {
 			return optionError(args[0], nil)
@@ -297,6 +289,11 @@ func runContent(parent context.Context, args []string) error {
 		target = &v1.LinkContentRequest{}
 	case "publish":
 		target = &v1.PublishContentRequest{}
+	case "publish-milestone":
+		if err := toolclient.ValidateOperationApproval(args[0], *approval); err != nil {
+			return err
+		}
+		target = &v1.PublishMilestoneFromToolRequest{}
 	case "discard":
 		target = &v1.DiscardContentRequest{}
 	case "snapshot":
@@ -313,6 +310,9 @@ func runContent(parent context.Context, args []string) error {
 		defer closeInput()
 		if err = readContentWithContext(ctx, input, target); err != nil {
 			return err
+		}
+		if q, ok := target.(*v1.PublishMilestoneFromToolRequest); ok {
+			q.OutboundApproval = *approval
 		}
 		if q, ok := target.(*v1.PrepareContentRequest); ok && len(uploads) > 0 {
 			if err = toolclient.BindAttachments(q.Content, uploads); err != nil {
@@ -346,7 +346,7 @@ func runContent(parent context.Context, args []string) error {
 		}
 	}
 	if requiresApproval {
-		if err := toolclient.ValidateOutboundApproval(*approval); err != nil {
+		if err := toolclient.ValidateOperationApproval(args[0], *approval); err != nil {
 			return err
 		}
 	}
@@ -380,6 +380,9 @@ func runContent(parent context.Context, args []string) error {
 	defer store.Close()
 	p, e := store.Load()
 	if e != nil {
+		if args[0] == "retry" {
+			return store.RetryProfileError(*request, e)
+		}
 		return toolclient.ProfileError(*dir, e)
 	}
 	if *api != "" && *api != p.Config.APIOrigin {
@@ -404,7 +407,12 @@ func runContent(parent context.Context, args []string) error {
 	if e != nil {
 		return e
 	}
-	app, e := toolclient.NewApp(ctx, client, store)
+	var app *toolclient.App
+	if args[0] == "retry" || args[0] == "publish-milestone" {
+		app, e = toolclient.NewRetryApp(client, store)
+	} else {
+		app, e = toolclient.NewApp(ctx, client, store)
+	}
 	if e != nil {
 		return e
 	}
@@ -540,16 +548,13 @@ func runContent(parent context.Context, args []string) error {
 			RequestId: *requestID, ContextMarkdown: string(body),
 		})
 	case "close-thread":
-		closure := v1.ClosureKind_CLOSURE_KIND_VALIDATED
-		if *kind == "without-validation" {
-			closure = v1.ClosureKind_CLOSURE_KIND_WITHOUT_VALIDATION
-		}
 		message, e = app.CloseThread(ctx, &v1.CloseThreadRequest{
 			WorkspaceId: *workspace, ThreadId: *thread, ExpectedRevision: *revision,
-			RequestId: *requestID, Kind: closure, Reason: *reason,
+			RequestId: *requestID, Kind: v1.ClosureKind_CLOSURE_KIND_VALIDATED, Reason: *reason,
 		})
 	case "retry":
-		message, e = app.Retry(ctx, *request)
+		result, e = app.RetryOutbound(ctx, *request, *approval)
+		message, _ = result.(proto.Message)
 	default:
 
 		switch q := target.(type) {
@@ -559,6 +564,8 @@ func runContent(parent context.Context, args []string) error {
 			message, e = app.Link(ctx, q, *base)
 		case *v1.PublishContentRequest:
 			message, e = app.Publish(ctx, q, *base)
+		case *v1.PublishMilestoneFromToolRequest:
+			result, e = app.PublishMilestone(ctx, q)
 		case *v1.DiscardContentRequest:
 			message, e = app.Discard(ctx, q)
 		case *v1.GetContentSnapshotRequest:

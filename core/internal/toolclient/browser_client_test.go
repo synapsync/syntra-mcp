@@ -596,6 +596,7 @@ func saveExistingActiveProfile(t *testing.T, h *browserHarness, dir, owner strin
 
 func TestBrowserReauthorizationExpandsScopeOnlyWithConsent(t *testing.T) {
 	h := newBrowserHarness(t, fixtures.TestHarnessOptions{AcceptFirstValidRequestID: true, VerificationURI: testBrowserOrigin + "/auth/device"}, nil)
+	h.config.Capabilities = append(h.config.Capabilities, milestoneCapability)
 	transport := useBrowserTransport(t, h)
 	dir := filepath.Join(t.TempDir(), "profile")
 	before := saveExistingActiveProfile(t, h, dir, "33333333-3333-4333-8333-333333333333", []v1.ToolCapability{v1.ToolCapability_TOOL_CAPABILITY_READ}, h.config.LifetimeSeconds)
@@ -614,7 +615,7 @@ func TestBrowserReauthorizationExpandsScopeOnlyWithConsent(t *testing.T) {
 	if err != nil || !equalCaps(got.Config.Capabilities, h.config.Capabilities) || transport.beginCalls.Load() != 1 {
 		t.Fatal("approved permission expansion was not activated", err)
 	}
-	if !strings.Contains(output.String(), "Requested permissions: read, prepare") {
+	if !strings.Contains(output.String(), "Requested permissions: read, prepare, publish, publish-milestone") {
 		t.Fatal("missing requested permission preview")
 	}
 	if _, err = os.Stat(filepath.Join(dir, browserAttemptFilename)); !errors.Is(err, os.ErrNotExist) {

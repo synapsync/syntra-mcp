@@ -29,12 +29,13 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 	v1 "syntra.local/mcp/gen/syntra/v1"
 	"syntra.local/mcp/gen/syntra/v1/syntrav1connect"
+	"syntra.local/mcp/internal/enrollmentwire"
 	"syntra.local/mcp/internal/toolclient"
 )
 
 const fixtureEmail = "human-fixture@example.invalid"
 const fixtureCode = "739126"
-const fixtureJWT = "fixture-human-access-secret"
+const fixtureJWT = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 const fixtureRefresh = "fixture-human-refresh-secret"
 const fixtureAccount = "11111111-1111-4111-8111-111111111111"
 
@@ -65,11 +66,11 @@ func newFixture(t *testing.T) *cliFixture {
 	mux := http.NewServeMux()
 	mux.Handle(syntrav1connect.NewToolConnectionServiceHandler(f))
 	mux.Handle(syntrav1connect.NewUserServiceHandler(f))
-	mux.HandleFunc("/auth/v1/otp", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc(enrollmentwire.Prefix+"/request", func(w http.ResponseWriter, r *http.Request) {
 		f.otpCalls.Add(1)
-		var p map[string]any
-		if json.NewDecoder(r.Body).Decode(&p) != nil || len(p) != 2 || p["email"] != fixtureEmail || p["create_user"] != false || r.Header.Get("apikey") != "sb_publishable_fixtureOnlyPublicKey" {
-			t.Error("invalid managed OTP/no-signup payload")
+		var p enrollmentwire.OTP
+		if json.NewDecoder(r.Body).Decode(&p) != nil || p.Address != fixtureEmail || len(p.Intent.SecretDigest) != 32 || p.Intent.RequestID == "" || len(p.Flow) != 43 {
+			t.Error("invalid enrollment request")
 			w.WriteHeader(400)
 			return
 		}
@@ -77,23 +78,45 @@ func newFixture(t *testing.T) *cliFixture {
 			http.Redirect(w, r, f.redirect, 307)
 			return
 		}
-		w.Header().Set("Content-Type", "application/json")
-		io.WriteString(w, `{}`)
+		w.WriteHeader(http.StatusAccepted)
+		_ = json.NewEncoder(w).Encode(enrollmentwire.Response{Challenge: "12345678-1234-4123-8123-123456781234"})
 	})
-	mux.HandleFunc("/auth/v1/verify", func(w http.ResponseWriter, r *http.Request) {
-		var p map[string]any
-		if json.NewDecoder(r.Body).Decode(&p) != nil || len(p) != 3 || p["email"] != fixtureEmail || p["token"] != fixtureCode || p["type"] != "email" {
-			t.Error("invalid managed OTP verify payload")
+	mux.HandleFunc(enrollmentwire.Prefix+"/verify", func(w http.ResponseWriter, r *http.Request) {
+		var p enrollmentwire.OTP
+		if json.NewDecoder(r.Body).Decode(&p) != nil || p.Address != fixtureEmail || p.Code != fixtureCode || p.Challenge != "12345678-1234-4123-8123-123456781234" {
+			t.Error("invalid enrollment verification")
 			w.WriteHeader(400)
 			return
 		}
-		w.Header().Set("Content-Type", "application/json")
 		if f.otpStatus != 0 {
 			w.WriteHeader(f.otpStatus)
 			fmt.Fprint(w, "provider-body-private "+fixtureJWT+" "+fixtureRefresh)
 			return
 		}
-		fmt.Fprintf(w, `{"access_token":%q,"refresh_token":%q,"token_type":"bearer","user":{"id":"22222222-2222-4222-8222-222222222222"}}`, fixtureJWT, fixtureRefresh)
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		_ = json.NewEncoder(w).Encode(enrollmentwire.Response{Proof: fixtureJWT, AccountID: f.owner})
+	})
+	mux.HandleFunc(enrollmentwire.Prefix+"/exchange", func(w http.ResponseWriter, r *http.Request) {
+		var in enrollmentwire.Intent
+		if json.NewDecoder(r.Body).Decode(&in) != nil {
+			w.WriteHeader(400)
+			return
+		}
+		caps := make([]v1.ToolCapability, len(in.Capabilities))
+		for i, capability := range in.Capabilities {
+			caps[i] = v1.ToolCapability(capability)
+		}
+		req := connect.NewRequest(&v1.HumanCreateRequest{RequestId: in.RequestID, SecretDigest: in.SecretDigest, Label: in.Label, Capabilities: caps, ExpiresInSeconds: in.Lifetime})
+		req.Header().Set(enrollmentwire.ProofHeader, r.Header.Get(enrollmentwire.ProofHeader))
+		result, err := f.HumanCreate(r.Context(), req)
+		if err != nil {
+			w.WriteHeader(503)
+			return
+		}
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		_ = json.NewEncoder(w).Encode(enrollmentwire.Response{AccountID: f.owner, Connection: result.Msg.Connection})
 	})
 	f.server = httptest.NewTLSServer(mux)
 	t.Cleanup(f.server.Close)
@@ -121,7 +144,7 @@ func (f *cliFixture) HumanCreate(ctx context.Context, r *connect.Request[v1.Huma
 		return nil, connect.NewError(connect.CodeInternal, errors.New("invalid pending"))
 	}
 	digest := sha256.Sum256([]byte(p.Secret))
-	if !bytes.Equal(digest[:], r.Msg.SecretDigest) || r.Msg.RequestId != p.RequestID || r.Header().Get("Authorization") != "Bearer "+fixtureJWT {
+	if !bytes.Equal(digest[:], r.Msg.SecretDigest) || r.Msg.RequestId != p.RequestID || r.Header().Get(enrollmentwire.ProofHeader) != fixtureJWT {
 		f.t.Error("not exact digest-only human issuance")
 	}
 	f.mu.Lock()
@@ -184,7 +207,7 @@ func buildCLI(t *testing.T) string {
 	return bin
 }
 func (f *cliFixture) args() []string {
-	return []string{"login", "--method", "otp", "--profile-dir", f.dir, "--api", f.server.URL, "--provider", f.server.URL, "--publishable-key", "sb_publishable_fixtureOnlyPublicKey", "--lifetime-seconds", "300", "--timeout", "20s"}
+	return []string{"login", "--method", "otp", "--profile-dir", f.dir, "--api", f.server.URL, "--lifetime-seconds", "300", "--timeout", "20s"}
 }
 func (f *cliFixture) env() []string {
 	root := filepath.Dir(f.dir)

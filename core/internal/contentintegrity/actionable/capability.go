@@ -24,6 +24,7 @@ func CapabilityFromConnect(err error) v1.ToolCapability {
 			v1.ToolCapability_TOOL_CAPABILITY_PUBLISH,
 			v1.ToolCapability_TOOL_CAPABILITY_MARK_READ,
 			v1.ToolCapability_TOOL_CAPABILITY_WORK_QUEUE,
+			v1.ToolCapability_TOOL_CAPABILITY_PUBLISH_MILESTONE,
 		} {
 			if remote.Message() == capabilityDenied+cap.String() {
 				return cap

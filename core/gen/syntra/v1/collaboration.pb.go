@@ -228,8 +228,11 @@ func (InboxView) EnumDescriptor() ([]byte, []int) {
 type ClosureKind int32
 
 const (
-	ClosureKind_CLOSURE_KIND_UNSPECIFIED        ClosureKind = 0
-	ClosureKind_CLOSURE_KIND_VALIDATED          ClosureKind = 1
+	ClosureKind_CLOSURE_KIND_UNSPECIFIED ClosureKind = 0
+	ClosureKind_CLOSURE_KIND_VALIDATED   ClosureKind = 1
+	// Only describes threads closed before this kind was retired; new closes reject it.
+	//
+	// Deprecated: Marked as deprecated in syntra/v1/collaboration.proto.
 	ClosureKind_CLOSURE_KIND_WITHOUT_VALIDATION ClosureKind = 2
 )
 
@@ -288,12 +291,16 @@ const (
 	ThreadEventKind_THREAD_EVENT_KIND_THREAD_CLOSED     ThreadEventKind = 8
 	ThreadEventKind_THREAD_EVENT_KIND_THREAD_REOPENED   ThreadEventKind = 9
 	// A person was included in a published thread without a message; actor is who added, target_user_id who was added.
-	ThreadEventKind_THREAD_EVENT_KIND_PARTICIPANT_ADDED      ThreadEventKind = 10
-	ThreadEventKind_THREAD_EVENT_KIND_THREAD_FORKED          ThreadEventKind = 11
-	ThreadEventKind_THREAD_EVENT_KIND_MESSAGE_EDITED         ThreadEventKind = 12
-	ThreadEventKind_THREAD_EVENT_KIND_MESSAGE_DELETED        ThreadEventKind = 13
-	ThreadEventKind_THREAD_EVENT_KIND_THREAD_PROJECT_CHANGED ThreadEventKind = 14
-	ThreadEventKind_THREAD_EVENT_KIND_THREAD_CAPTURED        ThreadEventKind = 15
+	ThreadEventKind_THREAD_EVENT_KIND_PARTICIPANT_ADDED        ThreadEventKind = 10
+	ThreadEventKind_THREAD_EVENT_KIND_THREAD_FORKED            ThreadEventKind = 11
+	ThreadEventKind_THREAD_EVENT_KIND_MESSAGE_EDITED           ThreadEventKind = 12
+	ThreadEventKind_THREAD_EVENT_KIND_MESSAGE_DELETED          ThreadEventKind = 13
+	ThreadEventKind_THREAD_EVENT_KIND_THREAD_PROJECT_CHANGED   ThreadEventKind = 14
+	ThreadEventKind_THREAD_EVENT_KIND_THREAD_CAPTURED          ThreadEventKind = 15
+	ThreadEventKind_THREAD_EVENT_KIND_MILESTONE_PUBLISHED      ThreadEventKind = 16
+	ThreadEventKind_THREAD_EVENT_KIND_MILESTONE_STEP_COMPLETED ThreadEventKind = 17
+	ThreadEventKind_THREAD_EVENT_KIND_MILESTONE_STEP_REOPENED  ThreadEventKind = 18
+	ThreadEventKind_THREAD_EVENT_KIND_MILESTONE_ANNULLED       ThreadEventKind = 19
 )
 
 // Enum value maps for ThreadEventKind.
@@ -314,23 +321,31 @@ var (
 		13: "THREAD_EVENT_KIND_MESSAGE_DELETED",
 		14: "THREAD_EVENT_KIND_THREAD_PROJECT_CHANGED",
 		15: "THREAD_EVENT_KIND_THREAD_CAPTURED",
+		16: "THREAD_EVENT_KIND_MILESTONE_PUBLISHED",
+		17: "THREAD_EVENT_KIND_MILESTONE_STEP_COMPLETED",
+		18: "THREAD_EVENT_KIND_MILESTONE_STEP_REOPENED",
+		19: "THREAD_EVENT_KIND_MILESTONE_ANNULLED",
 	}
 	ThreadEventKind_value = map[string]int32{
-		"THREAD_EVENT_KIND_UNSPECIFIED":            0,
-		"THREAD_EVENT_KIND_THREAD_PUBLISHED":       1,
-		"THREAD_EVENT_KIND_THREAD_UPDATED":         2,
-		"THREAD_EVENT_KIND_THREAD_ASSIGNED":        3,
-		"THREAD_EVENT_KIND_MESSAGE_PUBLISHED":      4,
-		"THREAD_EVENT_KIND_MESSAGE_READ":           5,
-		"THREAD_EVENT_KIND_MESSAGE_REVIEWED":       6,
-		"THREAD_EVENT_KIND_THREAD_CLOSED":          8,
-		"THREAD_EVENT_KIND_THREAD_REOPENED":        9,
-		"THREAD_EVENT_KIND_PARTICIPANT_ADDED":      10,
-		"THREAD_EVENT_KIND_THREAD_FORKED":          11,
-		"THREAD_EVENT_KIND_MESSAGE_EDITED":         12,
-		"THREAD_EVENT_KIND_MESSAGE_DELETED":        13,
-		"THREAD_EVENT_KIND_THREAD_PROJECT_CHANGED": 14,
-		"THREAD_EVENT_KIND_THREAD_CAPTURED":        15,
+		"THREAD_EVENT_KIND_UNSPECIFIED":              0,
+		"THREAD_EVENT_KIND_THREAD_PUBLISHED":         1,
+		"THREAD_EVENT_KIND_THREAD_UPDATED":           2,
+		"THREAD_EVENT_KIND_THREAD_ASSIGNED":          3,
+		"THREAD_EVENT_KIND_MESSAGE_PUBLISHED":        4,
+		"THREAD_EVENT_KIND_MESSAGE_READ":             5,
+		"THREAD_EVENT_KIND_MESSAGE_REVIEWED":         6,
+		"THREAD_EVENT_KIND_THREAD_CLOSED":            8,
+		"THREAD_EVENT_KIND_THREAD_REOPENED":          9,
+		"THREAD_EVENT_KIND_PARTICIPANT_ADDED":        10,
+		"THREAD_EVENT_KIND_THREAD_FORKED":            11,
+		"THREAD_EVENT_KIND_MESSAGE_EDITED":           12,
+		"THREAD_EVENT_KIND_MESSAGE_DELETED":          13,
+		"THREAD_EVENT_KIND_THREAD_PROJECT_CHANGED":   14,
+		"THREAD_EVENT_KIND_THREAD_CAPTURED":          15,
+		"THREAD_EVENT_KIND_MILESTONE_PUBLISHED":      16,
+		"THREAD_EVENT_KIND_MILESTONE_STEP_COMPLETED": 17,
+		"THREAD_EVENT_KIND_MILESTONE_STEP_REOPENED":  18,
+		"THREAD_EVENT_KIND_MILESTONE_ANNULLED":       19,
 	}
 )
 
@@ -2360,7 +2375,7 @@ type ThreadEvent struct {
 	PreviousState ThreadState            `protobuf:"varint,10,opt,name=previous_state,json=previousState,proto3,enum=syntra.v1.ThreadState" json:"previous_state,omitempty"`
 	State         ThreadState            `protobuf:"varint,11,opt,name=state,proto3,enum=syntra.v1.ThreadState" json:"state,omitempty"`
 	ClosureKind   ClosureKind            `protobuf:"varint,12,opt,name=closure_kind,json=closureKind,proto3,enum=syntra.v1.ClosureKind" json:"closure_kind,omitempty"`
-	// Close/reopen reason, <=1000 scalars/4000 bytes; nonblank for WITHOUT_VALIDATION or reopening.
+	// Close/reopen reason, <=1000 scalars/4000 bytes; optional when closing, nonblank when reopening.
 	Reason string `protobuf:"bytes,13,opt,name=reason,proto3" json:"reason,omitempty"`
 	// Monotonic per-thread causal order; independent of wall-clock time and UUIDs.
 	Sequence int64 `protobuf:"varint,14,opt,name=sequence,proto3" json:"sequence,omitempty"`
@@ -2373,8 +2388,10 @@ type ThreadEvent struct {
 	ProjectId           *string `protobuf:"bytes,18,opt,name=project_id,json=projectId,proto3,oneof" json:"project_id,omitempty"`
 	PreviousProjectName *string `protobuf:"bytes,19,opt,name=previous_project_name,json=previousProjectName,proto3,oneof" json:"previous_project_name,omitempty"`
 	ProjectName         *string `protobuf:"bytes,20,opt,name=project_name,json=projectName,proto3,oneof" json:"project_name,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// Present only for milestone events. Tools exclude those events before paging.
+	Milestone     *MilestoneActivity `protobuf:"bytes,21,opt,name=milestone,proto3" json:"milestone,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ThreadEvent) Reset() {
@@ -2531,6 +2548,13 @@ func (x *ThreadEvent) GetProjectName() string {
 		return *x.ProjectName
 	}
 	return ""
+}
+
+func (x *ThreadEvent) GetMilestone() *MilestoneActivity {
+	if x != nil {
+		return x.Milestone
+	}
+	return nil
 }
 
 // Exactly one published message OR own prepared message, selected by the required inbox view.
@@ -4333,14 +4357,14 @@ func (x *SetThreadProjectResponse) GetThread() *Thread {
 	return nil
 }
 
-// Any participant of the thread (creator, or author/recipient of a published message). WITHOUT_VALIDATION requires a reason. Always requires current thread revision.
+// Any participant of the thread (creator, or author/recipient of a published message). Only VALIDATED is accepted. Always requires current thread revision.
 type CloseThreadRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Canonical lowercase non-nil UUID; all resource references must bind to this current workspace.
 	WorkspaceId string      `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
 	ThreadId    string      `protobuf:"bytes,2,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
 	Kind        ClosureKind `protobuf:"varint,3,opt,name=kind,proto3,enum=syntra.v1.ClosureKind" json:"kind,omitempty"`
-	// Close/reopen reason, <=1000 scalars/4000 bytes; nonblank for WITHOUT_VALIDATION or reopening.
+	// Close/reopen reason, <=1000 scalars/4000 bytes; optional when closing, nonblank when reopening.
 	Reason string `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
 	// Required exact current resource revision; stale values fail Aborted without overwriting.
 	ExpectedRevision string `protobuf:"bytes,5,opt,name=expected_revision,json=expectedRevision,proto3" json:"expected_revision,omitempty"`
@@ -4472,7 +4496,7 @@ type ReopenThreadRequest struct {
 	// Canonical lowercase non-nil UUID; all resource references must bind to this current workspace.
 	WorkspaceId string `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
 	ThreadId    string `protobuf:"bytes,2,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
-	// Close/reopen reason, <=1000 scalars/4000 bytes; nonblank for WITHOUT_VALIDATION or reopening.
+	// Close/reopen reason, <=1000 scalars/4000 bytes; optional when closing, nonblank when reopening.
 	Reason string `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
 	// Required exact current resource revision; stale values fail Aborted without overwriting.
 	ExpectedRevision string `protobuf:"bytes,4,opt,name=expected_revision,json=expectedRevision,proto3" json:"expected_revision,omitempty"`
@@ -6263,8 +6287,11 @@ type ListThreadEventsResponse struct {
 	Events []*ThreadEvent         `protobuf:"bytes,1,rep,name=events,proto3" json:"events,omitempty"`
 	// Empty at end; same opaque cursor policy as the request.
 	NextPageToken string `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Web only: latest thread close or reopen by sequence, independent of this
+	// activity page. Absent if neither event has occurred.
+	LatestLifecycleEvent *ThreadEvent `protobuf:"bytes,3,opt,name=latest_lifecycle_event,json=latestLifecycleEvent,proto3" json:"latest_lifecycle_event,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *ListThreadEventsResponse) Reset() {
@@ -6309,6 +6336,13 @@ func (x *ListThreadEventsResponse) GetNextPageToken() string {
 		return x.NextPageToken
 	}
 	return ""
+}
+
+func (x *ListThreadEventsResponse) GetLatestLifecycleEvent() *ThreadEvent {
+	if x != nil {
+		return x.LatestLifecycleEvent
+	}
+	return nil
 }
 
 type GetOverviewRequest struct {
@@ -6971,6 +7005,8 @@ type ListThreadReferencesResponse struct {
 	References []*ThreadReference     `protobuf:"bytes,1,rep,name=references,proto3" json:"references,omitempty"`
 	// Empty at end; same opaque cursor policy as the request.
 	NextPageToken string `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	// All visible incoming references. Set on the first incoming page only.
+	TotalCount    int32 `protobuf:"varint,3,opt,name=total_count,json=totalCount,proto3" json:"total_count,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -7019,11 +7055,18 @@ func (x *ListThreadReferencesResponse) GetNextPageToken() string {
 	return ""
 }
 
+func (x *ListThreadReferencesResponse) GetTotalCount() int32 {
+	if x != nil {
+		return x.TotalCount
+	}
+	return 0
+}
+
 var File_syntra_v1_collaboration_proto protoreflect.FileDescriptor
 
 const file_syntra_v1_collaboration_proto_rawDesc = "" +
 	"\n" +
-	"\x1dsyntra/v1/collaboration.proto\x12\tsyntra.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a syntra/v1/authored_content.proto\"\xb5\x03\n" +
+	"\x1dsyntra/v1/collaboration.proto\x12\tsyntra.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a syntra/v1/authored_content.proto\x1a\x19syntra/v1/milestone.proto\"\xb5\x03\n" +
 	"\aProject\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
 	"\fworkspace_id\x18\x02 \x01(\tR\vworkspaceId\x12\x12\n" +
@@ -7212,7 +7255,7 @@ const file_syntra_v1_collaboration_proto_rawDesc = "" +
 	"\x11recipient_user_id\x18\x02 \x01(\tR\x0frecipientUserId\x123\n" +
 	"\aread_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x06readAt\x12;\n" +
 	"\vreviewed_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"reviewedAt\"\xbe\a\n" +
+	"reviewedAt\"\xfa\a\n" +
 	"\vThreadEvent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
 	"\fworkspace_id\x18\x02 \x01(\tR\vworkspaceId\x12\x1b\n" +
@@ -7236,7 +7279,8 @@ const file_syntra_v1_collaboration_proto_rawDesc = "" +
 	"\n" +
 	"project_id\x18\x12 \x01(\tH\x03R\tprojectId\x88\x01\x01\x127\n" +
 	"\x15previous_project_name\x18\x13 \x01(\tH\x04R\x13previousProjectName\x88\x01\x01\x12&\n" +
-	"\fproject_name\x18\x14 \x01(\tH\x05R\vprojectName\x88\x01\x01B\r\n" +
+	"\fproject_name\x18\x14 \x01(\tH\x05R\vprojectName\x88\x01\x01\x12:\n" +
+	"\tmilestone\x18\x15 \x01(\v2\x1c.syntra.v1.MilestoneActivityR\tmilestoneB\r\n" +
 	"\v_message_idB\x11\n" +
 	"\x0f_target_user_idB\x16\n" +
 	"\x14_previous_project_idB\r\n" +
@@ -7542,10 +7586,11 @@ const file_syntra_v1_collaboration_proto_rawDesc = "" +
 	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
 	"page_token\x18\x04 \x01(\tR\tpageToken\x12!\n" +
-	"\fnewest_first\x18\x05 \x01(\bR\vnewestFirst\"r\n" +
+	"\fnewest_first\x18\x05 \x01(\bR\vnewestFirst\"\xc0\x01\n" +
 	"\x18ListThreadEventsResponse\x12.\n" +
 	"\x06events\x18\x01 \x03(\v2\x16.syntra.v1.ThreadEventR\x06events\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"7\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x12L\n" +
+	"\x16latest_lifecycle_event\x18\x03 \x01(\v2\x16.syntra.v1.ThreadEventR\x14latestLifecycleEvent\"7\n" +
 	"\x12GetOverviewRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\"F\n" +
 	"\x13GetOverviewResponse\x12/\n" +
@@ -7599,12 +7644,14 @@ const file_syntra_v1_collaboration_proto_rawDesc = "" +
 	"\tdirection\x18\x03 \x01(\x0e2#.syntra.v1.ThreadReferenceDirectionR\tdirection\x12\x1b\n" +
 	"\tpage_size\x18\x04 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
-	"page_token\x18\x05 \x01(\tR\tpageToken\"\x82\x01\n" +
+	"page_token\x18\x05 \x01(\tR\tpageToken\"\xa3\x01\n" +
 	"\x1cListThreadReferencesResponse\x12:\n" +
 	"\n" +
 	"references\x18\x01 \x03(\v2\x1a.syntra.v1.ThreadReferenceR\n" +
 	"references\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken*u\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x12\x1f\n" +
+	"\vtotal_count\x18\x03 \x01(\x05R\n" +
+	"totalCount*u\n" +
 	"\vThreadState\x12\x1c\n" +
 	"\x18THREAD_STATE_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14THREAD_STATE_PENDING\x10\x01\x12\x15\n" +
@@ -7622,11 +7669,11 @@ const file_syntra_v1_collaboration_proto_rawDesc = "" +
 	"\x16INBOX_VIEW_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17INBOX_VIEW_OWN_PREPARED\x10\x01\x12\x1d\n" +
 	"\x19INBOX_VIEW_AWAITING_REPLY\x10\x02\x12\x1d\n" +
-	"\x19INBOX_VIEW_PENDING_REVIEW\x10\x03*l\n" +
+	"\x19INBOX_VIEW_PENDING_REVIEW\x10\x03*p\n" +
 	"\vClosureKind\x12\x1c\n" +
 	"\x18CLOSURE_KIND_UNSPECIFIED\x10\x00\x12\x1a\n" +
-	"\x16CLOSURE_KIND_VALIDATED\x10\x01\x12#\n" +
-	"\x1fCLOSURE_KIND_WITHOUT_VALIDATION\x10\x02*\xda\x04\n" +
+	"\x16CLOSURE_KIND_VALIDATED\x10\x01\x12'\n" +
+	"\x1fCLOSURE_KIND_WITHOUT_VALIDATION\x10\x02\x1a\x02\b\x01*\x8e\x06\n" +
 	"\x0fThreadEventKind\x12!\n" +
 	"\x1dTHREAD_EVENT_KIND_UNSPECIFIED\x10\x00\x12&\n" +
 	"\"THREAD_EVENT_KIND_THREAD_PUBLISHED\x10\x01\x12$\n" +
@@ -7643,7 +7690,11 @@ const file_syntra_v1_collaboration_proto_rawDesc = "" +
 	" THREAD_EVENT_KIND_MESSAGE_EDITED\x10\f\x12%\n" +
 	"!THREAD_EVENT_KIND_MESSAGE_DELETED\x10\r\x12,\n" +
 	"(THREAD_EVENT_KIND_THREAD_PROJECT_CHANGED\x10\x0e\x12%\n" +
-	"!THREAD_EVENT_KIND_THREAD_CAPTURED\x10\x0f*\x92\x02\n" +
+	"!THREAD_EVENT_KIND_THREAD_CAPTURED\x10\x0f\x12)\n" +
+	"%THREAD_EVENT_KIND_MILESTONE_PUBLISHED\x10\x10\x12.\n" +
+	"*THREAD_EVENT_KIND_MILESTONE_STEP_COMPLETED\x10\x11\x12-\n" +
+	")THREAD_EVENT_KIND_MILESTONE_STEP_REOPENED\x10\x12\x12(\n" +
+	"$THREAD_EVENT_KIND_MILESTONE_ANNULLED\x10\x13*\x92\x02\n" +
 	"\x14MessageReactionEmoji\x12&\n" +
 	"\"MESSAGE_REACTION_EMOJI_UNSPECIFIED\x10\x00\x12$\n" +
 	" MESSAGE_REACTION_EMOJI_THUMBS_UP\x10\x01\x12\x1f\n" +
@@ -7818,6 +7869,7 @@ var file_syntra_v1_collaboration_proto_goTypes = []any{
 	(*ListThreadReferencesResponse)(nil),   // 97: syntra.v1.ListThreadReferencesResponse
 	(*timestamppb.Timestamp)(nil),          // 98: google.protobuf.Timestamp
 	(*AttachmentDescriptor)(nil),           // 99: syntra.v1.AttachmentDescriptor
+	(*MilestoneActivity)(nil),              // 100: syntra.v1.MilestoneActivity
 }
 var file_syntra_v1_collaboration_proto_depIdxs = []int32{
 	98,  // 0: syntra.v1.Project.created_at:type_name -> google.protobuf.Timestamp
@@ -7864,125 +7916,127 @@ var file_syntra_v1_collaboration_proto_depIdxs = []int32{
 	0,   // 41: syntra.v1.ThreadEvent.state:type_name -> syntra.v1.ThreadState
 	4,   // 42: syntra.v1.ThreadEvent.closure_kind:type_name -> syntra.v1.ClosureKind
 	15,  // 43: syntra.v1.ThreadEvent.forked_from:type_name -> syntra.v1.ThreadForkOrigin
-	17,  // 44: syntra.v1.InboxItem.message:type_name -> syntra.v1.PublishedMessage
-	13,  // 45: syntra.v1.InboxItem.thread:type_name -> syntra.v1.Thread
-	16,  // 46: syntra.v1.InboxItem.prepared_message:type_name -> syntra.v1.PreparedMessage
-	98,  // 47: syntra.v1.Overview.as_of:type_name -> google.protobuf.Timestamp
-	9,   // 48: syntra.v1.ListProjectsResponse.projects:type_name -> syntra.v1.Project
-	9,   // 49: syntra.v1.GetProjectResponse.project:type_name -> syntra.v1.Project
-	9,   // 50: syntra.v1.CreateProjectResponse.project:type_name -> syntra.v1.Project
-	9,   // 51: syntra.v1.UpdateProjectResponse.project:type_name -> syntra.v1.Project
-	10,  // 52: syntra.v1.ListProjectTeamsResponse.project_teams:type_name -> syntra.v1.ProjectTeam
-	10,  // 53: syntra.v1.SetProjectTeamResponse.project_team:type_name -> syntra.v1.ProjectTeam
-	0,   // 54: syntra.v1.ListThreadsRequest.state:type_name -> syntra.v1.ThreadState
-	1,   // 55: syntra.v1.ListThreadsRequest.visibility:type_name -> syntra.v1.ThreadVisibility
-	7,   // 56: syntra.v1.ListThreadsRequest.order:type_name -> syntra.v1.ThreadListOrder
-	13,  // 57: syntra.v1.ListThreadsResponse.threads:type_name -> syntra.v1.Thread
-	13,  // 58: syntra.v1.GetThreadResponse.thread:type_name -> syntra.v1.Thread
-	13,  // 59: syntra.v1.CreateThreadResponse.thread:type_name -> syntra.v1.Thread
-	16,  // 60: syntra.v1.CreateThreadResponse.initial_prepared_message:type_name -> syntra.v1.PreparedMessage
-	13,  // 61: syntra.v1.UpdateThreadResponse.thread:type_name -> syntra.v1.Thread
-	13,  // 62: syntra.v1.SetThreadProjectResponse.thread:type_name -> syntra.v1.Thread
-	4,   // 63: syntra.v1.CloseThreadRequest.kind:type_name -> syntra.v1.ClosureKind
-	13,  // 64: syntra.v1.CloseThreadResponse.thread:type_name -> syntra.v1.Thread
-	13,  // 65: syntra.v1.ReopenThreadResponse.thread:type_name -> syntra.v1.Thread
-	13,  // 66: syntra.v1.AddThreadParticipantResponse.thread:type_name -> syntra.v1.Thread
-	65,  // 67: syntra.v1.ForkThreadRequest.source_participants:type_name -> syntra.v1.ForkParticipantSelection
-	13,  // 68: syntra.v1.ForkThreadResponse.thread:type_name -> syntra.v1.Thread
-	2,   // 69: syntra.v1.ListMessagesRequest.view:type_name -> syntra.v1.MessageView
-	17,  // 70: syntra.v1.ListMessagesResponse.messages:type_name -> syntra.v1.PublishedMessage
-	16,  // 71: syntra.v1.ListMessagesResponse.prepared_messages:type_name -> syntra.v1.PreparedMessage
-	0,   // 72: syntra.v1.SearchMessagesRequest.state:type_name -> syntra.v1.ThreadState
-	71,  // 73: syntra.v1.SearchMessagesResponse.hits:type_name -> syntra.v1.MessageSearchHit
-	0,   // 74: syntra.v1.MessageSearchHit.thread_state:type_name -> syntra.v1.ThreadState
-	98,  // 75: syntra.v1.MessageSearchHit.published_at:type_name -> google.protobuf.Timestamp
-	72,  // 76: syntra.v1.MessageSearchHit.snippet:type_name -> syntra.v1.MessageSearchSnippetSegment
-	16,  // 77: syntra.v1.SavePreparedMessageResponse.prepared_message:type_name -> syntra.v1.PreparedMessage
-	13,  // 78: syntra.v1.SavePreparedMessageResponse.thread:type_name -> syntra.v1.Thread
-	13,  // 79: syntra.v1.PublishMessageResponse.thread:type_name -> syntra.v1.Thread
-	17,  // 80: syntra.v1.PublishMessageResponse.message:type_name -> syntra.v1.PublishedMessage
-	28,  // 81: syntra.v1.MarkThreadReadResponse.receipts:type_name -> syntra.v1.RecipientReceipt
-	28,  // 82: syntra.v1.MarkReviewedResponse.receipt:type_name -> syntra.v1.RecipientReceipt
-	3,   // 83: syntra.v1.ListInboxItemsRequest.view:type_name -> syntra.v1.InboxView
-	30,  // 84: syntra.v1.ListInboxItemsResponse.items:type_name -> syntra.v1.InboxItem
-	29,  // 85: syntra.v1.ListThreadEventsResponse.events:type_name -> syntra.v1.ThreadEvent
-	31,  // 86: syntra.v1.GetOverviewResponse.overview:type_name -> syntra.v1.Overview
-	17,  // 87: syntra.v1.EditPublishedMessageResponse.message:type_name -> syntra.v1.PublishedMessage
-	17,  // 88: syntra.v1.DeletePublishedMessageResponse.message:type_name -> syntra.v1.PublishedMessage
-	98,  // 89: syntra.v1.ThreadReference.source_published_at:type_name -> google.protobuf.Timestamp
-	8,   // 90: syntra.v1.ListThreadReferencesRequest.direction:type_name -> syntra.v1.ThreadReferenceDirection
-	95,  // 91: syntra.v1.ListThreadReferencesResponse.references:type_name -> syntra.v1.ThreadReference
-	32,  // 92: syntra.v1.ProjectService.ListProjects:input_type -> syntra.v1.ListProjectsRequest
-	34,  // 93: syntra.v1.ProjectService.GetProject:input_type -> syntra.v1.GetProjectRequest
-	36,  // 94: syntra.v1.ProjectService.CreateProject:input_type -> syntra.v1.CreateProjectRequest
-	38,  // 95: syntra.v1.ProjectService.UpdateProject:input_type -> syntra.v1.UpdateProjectRequest
-	40,  // 96: syntra.v1.ProjectService.DeleteProject:input_type -> syntra.v1.DeleteProjectRequest
-	42,  // 97: syntra.v1.ProjectTeamService.ListProjectTeams:input_type -> syntra.v1.ListProjectTeamsRequest
-	44,  // 98: syntra.v1.ProjectTeamService.SetProjectTeam:input_type -> syntra.v1.SetProjectTeamRequest
-	46,  // 99: syntra.v1.ProjectTeamService.RemoveProjectTeam:input_type -> syntra.v1.RemoveProjectTeamRequest
-	48,  // 100: syntra.v1.ThreadService.ListThreads:input_type -> syntra.v1.ListThreadsRequest
-	50,  // 101: syntra.v1.ThreadService.GetThread:input_type -> syntra.v1.GetThreadRequest
-	52,  // 102: syntra.v1.ThreadService.CreateThread:input_type -> syntra.v1.CreateThreadRequest
-	54,  // 103: syntra.v1.ThreadService.UpdateThread:input_type -> syntra.v1.UpdateThreadRequest
-	58,  // 104: syntra.v1.ThreadService.CloseThread:input_type -> syntra.v1.CloseThreadRequest
-	60,  // 105: syntra.v1.ThreadService.ReopenThread:input_type -> syntra.v1.ReopenThreadRequest
-	62,  // 106: syntra.v1.ThreadService.AddThreadParticipant:input_type -> syntra.v1.AddThreadParticipantRequest
-	64,  // 107: syntra.v1.ThreadService.ForkThread:input_type -> syntra.v1.ForkThreadRequest
-	56,  // 108: syntra.v1.ThreadService.SetThreadProject:input_type -> syntra.v1.SetThreadProjectRequest
-	93,  // 109: syntra.v1.ThreadService.DeleteSlackCapture:input_type -> syntra.v1.DeleteSlackCaptureRequest
-	96,  // 110: syntra.v1.ThreadService.ListThreadReferences:input_type -> syntra.v1.ListThreadReferencesRequest
-	67,  // 111: syntra.v1.MessageService.ListMessages:input_type -> syntra.v1.ListMessagesRequest
-	69,  // 112: syntra.v1.MessageService.SearchMessages:input_type -> syntra.v1.SearchMessagesRequest
-	73,  // 113: syntra.v1.MessageService.SavePreparedMessage:input_type -> syntra.v1.SavePreparedMessageRequest
-	75,  // 114: syntra.v1.MessageService.PublishMessage:input_type -> syntra.v1.PublishMessageRequest
-	77,  // 115: syntra.v1.MessageService.DiscardPreparedMessage:input_type -> syntra.v1.DiscardPreparedMessageRequest
-	89,  // 116: syntra.v1.MessageService.EditPublishedMessage:input_type -> syntra.v1.EditPublishedMessageRequest
-	91,  // 117: syntra.v1.MessageService.DeletePublishedMessage:input_type -> syntra.v1.DeletePublishedMessageRequest
-	79,  // 118: syntra.v1.MessageService.MarkThreadRead:input_type -> syntra.v1.MarkThreadReadRequest
-	81,  // 119: syntra.v1.MessageService.MarkReviewed:input_type -> syntra.v1.MarkReviewedRequest
-	19,  // 120: syntra.v1.MessageService.SetMessageReaction:input_type -> syntra.v1.SetMessageReactionRequest
-	21,  // 121: syntra.v1.MessageService.ListMessageReactors:input_type -> syntra.v1.ListMessageReactorsRequest
-	83,  // 122: syntra.v1.InboxService.ListInboxItems:input_type -> syntra.v1.ListInboxItemsRequest
-	85,  // 123: syntra.v1.ActivityService.ListThreadEvents:input_type -> syntra.v1.ListThreadEventsRequest
-	87,  // 124: syntra.v1.DashboardService.GetOverview:input_type -> syntra.v1.GetOverviewRequest
-	33,  // 125: syntra.v1.ProjectService.ListProjects:output_type -> syntra.v1.ListProjectsResponse
-	35,  // 126: syntra.v1.ProjectService.GetProject:output_type -> syntra.v1.GetProjectResponse
-	37,  // 127: syntra.v1.ProjectService.CreateProject:output_type -> syntra.v1.CreateProjectResponse
-	39,  // 128: syntra.v1.ProjectService.UpdateProject:output_type -> syntra.v1.UpdateProjectResponse
-	41,  // 129: syntra.v1.ProjectService.DeleteProject:output_type -> syntra.v1.DeleteProjectResponse
-	43,  // 130: syntra.v1.ProjectTeamService.ListProjectTeams:output_type -> syntra.v1.ListProjectTeamsResponse
-	45,  // 131: syntra.v1.ProjectTeamService.SetProjectTeam:output_type -> syntra.v1.SetProjectTeamResponse
-	47,  // 132: syntra.v1.ProjectTeamService.RemoveProjectTeam:output_type -> syntra.v1.RemoveProjectTeamResponse
-	49,  // 133: syntra.v1.ThreadService.ListThreads:output_type -> syntra.v1.ListThreadsResponse
-	51,  // 134: syntra.v1.ThreadService.GetThread:output_type -> syntra.v1.GetThreadResponse
-	53,  // 135: syntra.v1.ThreadService.CreateThread:output_type -> syntra.v1.CreateThreadResponse
-	55,  // 136: syntra.v1.ThreadService.UpdateThread:output_type -> syntra.v1.UpdateThreadResponse
-	59,  // 137: syntra.v1.ThreadService.CloseThread:output_type -> syntra.v1.CloseThreadResponse
-	61,  // 138: syntra.v1.ThreadService.ReopenThread:output_type -> syntra.v1.ReopenThreadResponse
-	63,  // 139: syntra.v1.ThreadService.AddThreadParticipant:output_type -> syntra.v1.AddThreadParticipantResponse
-	66,  // 140: syntra.v1.ThreadService.ForkThread:output_type -> syntra.v1.ForkThreadResponse
-	57,  // 141: syntra.v1.ThreadService.SetThreadProject:output_type -> syntra.v1.SetThreadProjectResponse
-	94,  // 142: syntra.v1.ThreadService.DeleteSlackCapture:output_type -> syntra.v1.DeleteSlackCaptureResponse
-	97,  // 143: syntra.v1.ThreadService.ListThreadReferences:output_type -> syntra.v1.ListThreadReferencesResponse
-	68,  // 144: syntra.v1.MessageService.ListMessages:output_type -> syntra.v1.ListMessagesResponse
-	70,  // 145: syntra.v1.MessageService.SearchMessages:output_type -> syntra.v1.SearchMessagesResponse
-	74,  // 146: syntra.v1.MessageService.SavePreparedMessage:output_type -> syntra.v1.SavePreparedMessageResponse
-	76,  // 147: syntra.v1.MessageService.PublishMessage:output_type -> syntra.v1.PublishMessageResponse
-	78,  // 148: syntra.v1.MessageService.DiscardPreparedMessage:output_type -> syntra.v1.DiscardPreparedMessageResponse
-	90,  // 149: syntra.v1.MessageService.EditPublishedMessage:output_type -> syntra.v1.EditPublishedMessageResponse
-	92,  // 150: syntra.v1.MessageService.DeletePublishedMessage:output_type -> syntra.v1.DeletePublishedMessageResponse
-	80,  // 151: syntra.v1.MessageService.MarkThreadRead:output_type -> syntra.v1.MarkThreadReadResponse
-	82,  // 152: syntra.v1.MessageService.MarkReviewed:output_type -> syntra.v1.MarkReviewedResponse
-	20,  // 153: syntra.v1.MessageService.SetMessageReaction:output_type -> syntra.v1.SetMessageReactionResponse
-	23,  // 154: syntra.v1.MessageService.ListMessageReactors:output_type -> syntra.v1.ListMessageReactorsResponse
-	84,  // 155: syntra.v1.InboxService.ListInboxItems:output_type -> syntra.v1.ListInboxItemsResponse
-	86,  // 156: syntra.v1.ActivityService.ListThreadEvents:output_type -> syntra.v1.ListThreadEventsResponse
-	88,  // 157: syntra.v1.DashboardService.GetOverview:output_type -> syntra.v1.GetOverviewResponse
-	125, // [125:158] is the sub-list for method output_type
-	92,  // [92:125] is the sub-list for method input_type
-	92,  // [92:92] is the sub-list for extension type_name
-	92,  // [92:92] is the sub-list for extension extendee
-	0,   // [0:92] is the sub-list for field type_name
+	100, // 44: syntra.v1.ThreadEvent.milestone:type_name -> syntra.v1.MilestoneActivity
+	17,  // 45: syntra.v1.InboxItem.message:type_name -> syntra.v1.PublishedMessage
+	13,  // 46: syntra.v1.InboxItem.thread:type_name -> syntra.v1.Thread
+	16,  // 47: syntra.v1.InboxItem.prepared_message:type_name -> syntra.v1.PreparedMessage
+	98,  // 48: syntra.v1.Overview.as_of:type_name -> google.protobuf.Timestamp
+	9,   // 49: syntra.v1.ListProjectsResponse.projects:type_name -> syntra.v1.Project
+	9,   // 50: syntra.v1.GetProjectResponse.project:type_name -> syntra.v1.Project
+	9,   // 51: syntra.v1.CreateProjectResponse.project:type_name -> syntra.v1.Project
+	9,   // 52: syntra.v1.UpdateProjectResponse.project:type_name -> syntra.v1.Project
+	10,  // 53: syntra.v1.ListProjectTeamsResponse.project_teams:type_name -> syntra.v1.ProjectTeam
+	10,  // 54: syntra.v1.SetProjectTeamResponse.project_team:type_name -> syntra.v1.ProjectTeam
+	0,   // 55: syntra.v1.ListThreadsRequest.state:type_name -> syntra.v1.ThreadState
+	1,   // 56: syntra.v1.ListThreadsRequest.visibility:type_name -> syntra.v1.ThreadVisibility
+	7,   // 57: syntra.v1.ListThreadsRequest.order:type_name -> syntra.v1.ThreadListOrder
+	13,  // 58: syntra.v1.ListThreadsResponse.threads:type_name -> syntra.v1.Thread
+	13,  // 59: syntra.v1.GetThreadResponse.thread:type_name -> syntra.v1.Thread
+	13,  // 60: syntra.v1.CreateThreadResponse.thread:type_name -> syntra.v1.Thread
+	16,  // 61: syntra.v1.CreateThreadResponse.initial_prepared_message:type_name -> syntra.v1.PreparedMessage
+	13,  // 62: syntra.v1.UpdateThreadResponse.thread:type_name -> syntra.v1.Thread
+	13,  // 63: syntra.v1.SetThreadProjectResponse.thread:type_name -> syntra.v1.Thread
+	4,   // 64: syntra.v1.CloseThreadRequest.kind:type_name -> syntra.v1.ClosureKind
+	13,  // 65: syntra.v1.CloseThreadResponse.thread:type_name -> syntra.v1.Thread
+	13,  // 66: syntra.v1.ReopenThreadResponse.thread:type_name -> syntra.v1.Thread
+	13,  // 67: syntra.v1.AddThreadParticipantResponse.thread:type_name -> syntra.v1.Thread
+	65,  // 68: syntra.v1.ForkThreadRequest.source_participants:type_name -> syntra.v1.ForkParticipantSelection
+	13,  // 69: syntra.v1.ForkThreadResponse.thread:type_name -> syntra.v1.Thread
+	2,   // 70: syntra.v1.ListMessagesRequest.view:type_name -> syntra.v1.MessageView
+	17,  // 71: syntra.v1.ListMessagesResponse.messages:type_name -> syntra.v1.PublishedMessage
+	16,  // 72: syntra.v1.ListMessagesResponse.prepared_messages:type_name -> syntra.v1.PreparedMessage
+	0,   // 73: syntra.v1.SearchMessagesRequest.state:type_name -> syntra.v1.ThreadState
+	71,  // 74: syntra.v1.SearchMessagesResponse.hits:type_name -> syntra.v1.MessageSearchHit
+	0,   // 75: syntra.v1.MessageSearchHit.thread_state:type_name -> syntra.v1.ThreadState
+	98,  // 76: syntra.v1.MessageSearchHit.published_at:type_name -> google.protobuf.Timestamp
+	72,  // 77: syntra.v1.MessageSearchHit.snippet:type_name -> syntra.v1.MessageSearchSnippetSegment
+	16,  // 78: syntra.v1.SavePreparedMessageResponse.prepared_message:type_name -> syntra.v1.PreparedMessage
+	13,  // 79: syntra.v1.SavePreparedMessageResponse.thread:type_name -> syntra.v1.Thread
+	13,  // 80: syntra.v1.PublishMessageResponse.thread:type_name -> syntra.v1.Thread
+	17,  // 81: syntra.v1.PublishMessageResponse.message:type_name -> syntra.v1.PublishedMessage
+	28,  // 82: syntra.v1.MarkThreadReadResponse.receipts:type_name -> syntra.v1.RecipientReceipt
+	28,  // 83: syntra.v1.MarkReviewedResponse.receipt:type_name -> syntra.v1.RecipientReceipt
+	3,   // 84: syntra.v1.ListInboxItemsRequest.view:type_name -> syntra.v1.InboxView
+	30,  // 85: syntra.v1.ListInboxItemsResponse.items:type_name -> syntra.v1.InboxItem
+	29,  // 86: syntra.v1.ListThreadEventsResponse.events:type_name -> syntra.v1.ThreadEvent
+	29,  // 87: syntra.v1.ListThreadEventsResponse.latest_lifecycle_event:type_name -> syntra.v1.ThreadEvent
+	31,  // 88: syntra.v1.GetOverviewResponse.overview:type_name -> syntra.v1.Overview
+	17,  // 89: syntra.v1.EditPublishedMessageResponse.message:type_name -> syntra.v1.PublishedMessage
+	17,  // 90: syntra.v1.DeletePublishedMessageResponse.message:type_name -> syntra.v1.PublishedMessage
+	98,  // 91: syntra.v1.ThreadReference.source_published_at:type_name -> google.protobuf.Timestamp
+	8,   // 92: syntra.v1.ListThreadReferencesRequest.direction:type_name -> syntra.v1.ThreadReferenceDirection
+	95,  // 93: syntra.v1.ListThreadReferencesResponse.references:type_name -> syntra.v1.ThreadReference
+	32,  // 94: syntra.v1.ProjectService.ListProjects:input_type -> syntra.v1.ListProjectsRequest
+	34,  // 95: syntra.v1.ProjectService.GetProject:input_type -> syntra.v1.GetProjectRequest
+	36,  // 96: syntra.v1.ProjectService.CreateProject:input_type -> syntra.v1.CreateProjectRequest
+	38,  // 97: syntra.v1.ProjectService.UpdateProject:input_type -> syntra.v1.UpdateProjectRequest
+	40,  // 98: syntra.v1.ProjectService.DeleteProject:input_type -> syntra.v1.DeleteProjectRequest
+	42,  // 99: syntra.v1.ProjectTeamService.ListProjectTeams:input_type -> syntra.v1.ListProjectTeamsRequest
+	44,  // 100: syntra.v1.ProjectTeamService.SetProjectTeam:input_type -> syntra.v1.SetProjectTeamRequest
+	46,  // 101: syntra.v1.ProjectTeamService.RemoveProjectTeam:input_type -> syntra.v1.RemoveProjectTeamRequest
+	48,  // 102: syntra.v1.ThreadService.ListThreads:input_type -> syntra.v1.ListThreadsRequest
+	50,  // 103: syntra.v1.ThreadService.GetThread:input_type -> syntra.v1.GetThreadRequest
+	52,  // 104: syntra.v1.ThreadService.CreateThread:input_type -> syntra.v1.CreateThreadRequest
+	54,  // 105: syntra.v1.ThreadService.UpdateThread:input_type -> syntra.v1.UpdateThreadRequest
+	58,  // 106: syntra.v1.ThreadService.CloseThread:input_type -> syntra.v1.CloseThreadRequest
+	60,  // 107: syntra.v1.ThreadService.ReopenThread:input_type -> syntra.v1.ReopenThreadRequest
+	62,  // 108: syntra.v1.ThreadService.AddThreadParticipant:input_type -> syntra.v1.AddThreadParticipantRequest
+	64,  // 109: syntra.v1.ThreadService.ForkThread:input_type -> syntra.v1.ForkThreadRequest
+	56,  // 110: syntra.v1.ThreadService.SetThreadProject:input_type -> syntra.v1.SetThreadProjectRequest
+	93,  // 111: syntra.v1.ThreadService.DeleteSlackCapture:input_type -> syntra.v1.DeleteSlackCaptureRequest
+	96,  // 112: syntra.v1.ThreadService.ListThreadReferences:input_type -> syntra.v1.ListThreadReferencesRequest
+	67,  // 113: syntra.v1.MessageService.ListMessages:input_type -> syntra.v1.ListMessagesRequest
+	69,  // 114: syntra.v1.MessageService.SearchMessages:input_type -> syntra.v1.SearchMessagesRequest
+	73,  // 115: syntra.v1.MessageService.SavePreparedMessage:input_type -> syntra.v1.SavePreparedMessageRequest
+	75,  // 116: syntra.v1.MessageService.PublishMessage:input_type -> syntra.v1.PublishMessageRequest
+	77,  // 117: syntra.v1.MessageService.DiscardPreparedMessage:input_type -> syntra.v1.DiscardPreparedMessageRequest
+	89,  // 118: syntra.v1.MessageService.EditPublishedMessage:input_type -> syntra.v1.EditPublishedMessageRequest
+	91,  // 119: syntra.v1.MessageService.DeletePublishedMessage:input_type -> syntra.v1.DeletePublishedMessageRequest
+	79,  // 120: syntra.v1.MessageService.MarkThreadRead:input_type -> syntra.v1.MarkThreadReadRequest
+	81,  // 121: syntra.v1.MessageService.MarkReviewed:input_type -> syntra.v1.MarkReviewedRequest
+	19,  // 122: syntra.v1.MessageService.SetMessageReaction:input_type -> syntra.v1.SetMessageReactionRequest
+	21,  // 123: syntra.v1.MessageService.ListMessageReactors:input_type -> syntra.v1.ListMessageReactorsRequest
+	83,  // 124: syntra.v1.InboxService.ListInboxItems:input_type -> syntra.v1.ListInboxItemsRequest
+	85,  // 125: syntra.v1.ActivityService.ListThreadEvents:input_type -> syntra.v1.ListThreadEventsRequest
+	87,  // 126: syntra.v1.DashboardService.GetOverview:input_type -> syntra.v1.GetOverviewRequest
+	33,  // 127: syntra.v1.ProjectService.ListProjects:output_type -> syntra.v1.ListProjectsResponse
+	35,  // 128: syntra.v1.ProjectService.GetProject:output_type -> syntra.v1.GetProjectResponse
+	37,  // 129: syntra.v1.ProjectService.CreateProject:output_type -> syntra.v1.CreateProjectResponse
+	39,  // 130: syntra.v1.ProjectService.UpdateProject:output_type -> syntra.v1.UpdateProjectResponse
+	41,  // 131: syntra.v1.ProjectService.DeleteProject:output_type -> syntra.v1.DeleteProjectResponse
+	43,  // 132: syntra.v1.ProjectTeamService.ListProjectTeams:output_type -> syntra.v1.ListProjectTeamsResponse
+	45,  // 133: syntra.v1.ProjectTeamService.SetProjectTeam:output_type -> syntra.v1.SetProjectTeamResponse
+	47,  // 134: syntra.v1.ProjectTeamService.RemoveProjectTeam:output_type -> syntra.v1.RemoveProjectTeamResponse
+	49,  // 135: syntra.v1.ThreadService.ListThreads:output_type -> syntra.v1.ListThreadsResponse
+	51,  // 136: syntra.v1.ThreadService.GetThread:output_type -> syntra.v1.GetThreadResponse
+	53,  // 137: syntra.v1.ThreadService.CreateThread:output_type -> syntra.v1.CreateThreadResponse
+	55,  // 138: syntra.v1.ThreadService.UpdateThread:output_type -> syntra.v1.UpdateThreadResponse
+	59,  // 139: syntra.v1.ThreadService.CloseThread:output_type -> syntra.v1.CloseThreadResponse
+	61,  // 140: syntra.v1.ThreadService.ReopenThread:output_type -> syntra.v1.ReopenThreadResponse
+	63,  // 141: syntra.v1.ThreadService.AddThreadParticipant:output_type -> syntra.v1.AddThreadParticipantResponse
+	66,  // 142: syntra.v1.ThreadService.ForkThread:output_type -> syntra.v1.ForkThreadResponse
+	57,  // 143: syntra.v1.ThreadService.SetThreadProject:output_type -> syntra.v1.SetThreadProjectResponse
+	94,  // 144: syntra.v1.ThreadService.DeleteSlackCapture:output_type -> syntra.v1.DeleteSlackCaptureResponse
+	97,  // 145: syntra.v1.ThreadService.ListThreadReferences:output_type -> syntra.v1.ListThreadReferencesResponse
+	68,  // 146: syntra.v1.MessageService.ListMessages:output_type -> syntra.v1.ListMessagesResponse
+	70,  // 147: syntra.v1.MessageService.SearchMessages:output_type -> syntra.v1.SearchMessagesResponse
+	74,  // 148: syntra.v1.MessageService.SavePreparedMessage:output_type -> syntra.v1.SavePreparedMessageResponse
+	76,  // 149: syntra.v1.MessageService.PublishMessage:output_type -> syntra.v1.PublishMessageResponse
+	78,  // 150: syntra.v1.MessageService.DiscardPreparedMessage:output_type -> syntra.v1.DiscardPreparedMessageResponse
+	90,  // 151: syntra.v1.MessageService.EditPublishedMessage:output_type -> syntra.v1.EditPublishedMessageResponse
+	92,  // 152: syntra.v1.MessageService.DeletePublishedMessage:output_type -> syntra.v1.DeletePublishedMessageResponse
+	80,  // 153: syntra.v1.MessageService.MarkThreadRead:output_type -> syntra.v1.MarkThreadReadResponse
+	82,  // 154: syntra.v1.MessageService.MarkReviewed:output_type -> syntra.v1.MarkReviewedResponse
+	20,  // 155: syntra.v1.MessageService.SetMessageReaction:output_type -> syntra.v1.SetMessageReactionResponse
+	23,  // 156: syntra.v1.MessageService.ListMessageReactors:output_type -> syntra.v1.ListMessageReactorsResponse
+	84,  // 157: syntra.v1.InboxService.ListInboxItems:output_type -> syntra.v1.ListInboxItemsResponse
+	86,  // 158: syntra.v1.ActivityService.ListThreadEvents:output_type -> syntra.v1.ListThreadEventsResponse
+	88,  // 159: syntra.v1.DashboardService.GetOverview:output_type -> syntra.v1.GetOverviewResponse
+	127, // [127:160] is the sub-list for method output_type
+	94,  // [94:127] is the sub-list for method input_type
+	94,  // [94:94] is the sub-list for extension type_name
+	94,  // [94:94] is the sub-list for extension extendee
+	0,   // [0:94] is the sub-list for field type_name
 }
 
 func init() { file_syntra_v1_collaboration_proto_init() }
@@ -7991,6 +8045,7 @@ func file_syntra_v1_collaboration_proto_init() {
 		return
 	}
 	file_syntra_v1_authored_content_proto_init()
+	file_syntra_v1_milestone_proto_init()
 	file_syntra_v1_collaboration_proto_msgTypes[4].OneofWrappers = []any{}
 	file_syntra_v1_collaboration_proto_msgTypes[7].OneofWrappers = []any{}
 	file_syntra_v1_collaboration_proto_msgTypes[8].OneofWrappers = []any{}

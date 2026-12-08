@@ -119,14 +119,15 @@ func TestOriginAndCapabilityGuards(t *testing.T) {
 	}
 }
 
-func TestWorkQueueProfileCapabilityCombinations(t *testing.T) {
+func TestProfileCapabilityCombinations(t *testing.T) {
 	allowed := [][]v1.ToolCapability{
 		{1}, {1, 2}, {1, 2, 3}, {1, 4}, {1, 2, 4}, {1, 2, 3, 4},
 		{1, 5}, {1, 2, 5}, {1, 2, 3, 5}, {1, 4, 5}, {1, 2, 4, 5}, {1, 2, 3, 4, 5},
+		{1, 6}, {1, 5, 6}, {1, 2, 3, 4, 5, 6},
 	}
 	forbidden := [][]v1.ToolCapability{
 		{}, {2}, {5}, {2, 5}, {1, 1}, {1, 3}, {1, 3, 5}, {1, 3, 4, 5}, {1, 5, 5},
-		{2, 1}, {5, 1}, {1, 2, 4, 3}, {1, 0, 5}, {1, 5, 6},
+		{2, 1}, {5, 1}, {1, 2, 4, 3}, {1, 0, 5}, {1, 5, 7}, {1, 3, 6},
 	}
 	for _, group := range []struct {
 		values [][]v1.ToolCapability

@@ -30,6 +30,8 @@ Prepare the user's intended message using `prepare`: author, recipient intent an
 
 ## Personal work queue
 
+`publish-milestone` publishes a named list of steps inside an open thread and needs its own opt-in capability (`syntra login --publish-milestone`). Show the exact workspace, thread, name, optional description, mode and ordered steps, and call it with `approval: "reviewed"` only after the owner approves that preview. The published definition is fixed. If the outcome is unknown, use `retry` with the original attempt; never publish again. Tools cannot read, pin or progress milestones.
+
 A person can save any message they can read for their own agent, with an optional instruction. `queue-list`, `queue-take`, `queue-heartbeat`, `queue-release` and `queue-complete` need the independently granted WORK_QUEUE capability. Take an item only when the owner asks, for example “take my next pending item”. Taking does not authorize publishing, running commands, changing code or deploying. Help with the item, then show the exact proposed outcome and call `queue-complete` with `approval: "reviewed"` only after the owner approves it in this session. Use `skip-review` only when the owner asks to submit an unconfirmed proposal for web confirmation. Read the source through normal authorized reads; queue operations never mark it read or reviewed. Follow the [tool guide](references/tools.md) for the exact fields and retry rules.
 
 ## Formatting the context

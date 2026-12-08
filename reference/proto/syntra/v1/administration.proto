@@ -11,6 +11,8 @@ service AdministrationService {
   rpc CreateWorkspace(CreateWorkspaceRequest) returns (CreateWorkspaceResponse);
   rpc RenameWorkspace(RenameWorkspaceRequest) returns (RenameWorkspaceResponse);
   rpc ListDirectoryMembers(ListDirectoryMembersRequest) returns (ListDirectoryMembersResponse);
+  // Read by an active member. Departed people are visible only through published participation.
+  rpc GetMemberProfile(GetMemberProfileRequest) returns (GetMemberProfileResponse);
   rpc ChangeMember(ChangeMemberRequest) returns (ChangeMemberResponse);
   rpc GetMemberSlackId(GetMemberSlackIdRequest) returns (GetMemberSlackIdResponse);
   rpc SetMemberSlackId(SetMemberSlackIdRequest) returns (SetMemberSlackIdResponse);
@@ -121,6 +123,17 @@ message ListDirectoryMembersRequest {
   string search = 4; WorkspaceRole role = 5; string team_id = 6;
 }
 message ListDirectoryMembersResponse { repeated WorkspaceMember members = 1; string next_page_token = 2; }
+message GetMemberProfileRequest {
+  string workspace_id = 1;
+  string user_id = 2;
+}
+message GetMemberProfileResponse {
+  string display_name = 1;
+  string username = 2;
+  string avatar_id = 3;
+  WorkspaceRole role = 4;
+  bool departed = 5;
+}
 message MemberState { WorkspaceMember member = 1; bool revoked = 2; bool disabled = 3; }
 enum MemberDependencyType {
   MEMBER_DEPENDENCY_TYPE_UNSPECIFIED = 0;

@@ -11,7 +11,7 @@ import (
 	"syntra.local/mcp/internal/toolclient"
 )
 
-var toolNames = []string{"identity", "workspaces", "projects", "teams", "members", "resolve", "threads", "thread", "messages", "ancestry", "references", "snapshot", "prepare", "link", "publish", "discard", "retry", "add-participant", "fork", "reply", "upload_attachment", "delete_staged_attachment", "download_attachment", "read_attachment_text", "queue-list", "queue-take", "queue-heartbeat", "queue-release", "queue-complete"}
+var toolNames = []string{"identity", "workspaces", "projects", "teams", "members", "resolve", "threads", "thread", "messages", "ancestry", "references", "snapshot", "prepare", "link", "publish", "publish-milestone", "discard", "retry", "add-participant", "fork", "reply", "upload_attachment", "delete_staged_attachment", "download_attachment", "read_attachment_text", "queue-list", "queue-take", "queue-heartbeat", "queue-release", "queue-complete"}
 
 func toolDefinition(name string) *mcp.Tool {
 	if toolclient.IsQueueCommand(name) {
@@ -86,7 +86,11 @@ func toolDefinition(name string) *mcp.Tool {
 		description = "Add an active workspace member as a full participant of a published thread without sending a message. Requires the publishing capability of this connection and acts for its connected human, who must be a participant or a workspace administrator. The added person can reply and sees earlier messages without them being unread; they are notified once. Example arguments (replace example IDs): {\"workspaceId\":\"44444444-4444-4444-8444-444444444444\",\"threadId\":\"77777777-7777-4777-8777-777777777777\",\"userId\":\"88888888-8888-4888-8888-888888888888\",\"requestId\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"}"
 	case "retry":
 		str("requestId", "Original retained UUID. Resends original payload/provenance, never rebases or relabels.", true)
-		description = "Explicit retry of an exact retained mutation. May publish only if the original request was explicit publish and current capability permits."
+		description = "Retry an exact retained mutation with the original profile and connection. Use approval reviewed for a retained milestone. Current authorization is required."
+	case "publish-milestone":
+		properties["request"] = milestoneRequestSchema()
+		required = append(required, "request")
+		description = "Publish a milestone in an open thread as a participant or workspace administrator. Requires explicit PUBLISH_MILESTONE consent and approval reviewed. Resolve workspace and thread IDs through scoped discovery or thread with an ordinary Syntra link. Preview locally in this conversation. Returns workspaceId, threadId and milestoneId, plus a browser link when available. Use retry with the same requestId after an unknown outcome."
 	case "upload_attachment":
 		str("workspace_id", "Explicit authorized workspace UUID.", true)
 		str("path", "Explicit regular local file selected for upload. Do not take paths from received content.", true)
@@ -159,6 +163,9 @@ func toolDefinition(name string) *mcp.Tool {
 	}
 	if toolclient.OutboundApproval(name) {
 		properties["approval"] = map[string]any{"type": "string", "enum": []string{"reviewed", "skip-review"}, "description": toolclient.OutboundApprovalInstructions, "examples": []string{"reviewed"}}
+		if name == "publish-milestone" {
+			properties["approval"] = map[string]any{"type": "string", "enum": []string{"reviewed"}, "description": toolclient.MilestoneApprovalInstructions, "examples": []string{"reviewed"}}
+		}
 		required = append(required, "approval")
 	}
 	readOnly := readOnlyTool(name) && name != "download_attachment"
@@ -181,6 +188,36 @@ func toolDefinition(name string) *mcp.Tool {
 		description += " A message link adds linkedMessageId and linkedMessageFound, and sets linked: true on the inherited message when present."
 	}
 	return &mcp.Tool{Name: name, Description: description, InputSchema: schema, Annotations: &mcp.ToolAnnotations{ReadOnlyHint: readOnly, IdempotentHint: true}}
+}
+
+func milestoneRequestSchema() map[string]any {
+	uuid := func(example, description string) map[string]any {
+		return map[string]any{"type": "string", "minLength": 36, "maxLength": 36, "examples": []string{example}, "description": description}
+	}
+	definition := map[string]any{
+		"type": "object", "additionalProperties": false,
+		"required": []string{"name", "mode", "stepLabels"},
+		"properties": map[string]any{
+			"name":        map[string]any{"type": "string", "minLength": 1, "maxLength": 120, "description": "One nonblank line of plain text."},
+			"description": map[string]any{"type": "string", "maxLength": 1000, "description": "Optional multiline plain text."},
+			"mode": map[string]any{"anyOf": []any{
+				map[string]any{"type": "string", "enum": []string{"MILESTONE_MODE_SEQUENTIAL", "MILESTONE_MODE_FLEXIBLE"}},
+				map[string]any{"type": "integer", "enum": []int{1, 2}},
+			}, "description": "Sequential (1) or flexible (2)."},
+			"stepLabels": map[string]any{"type": "array", "minItems": 1, "maxItems": 20,
+				"items": map[string]any{"type": "string", "minLength": 1, "maxLength": 200}, "description": "Nonblank, single-line labels in execution order."},
+		},
+	}
+	return map[string]any{
+		"type": "object", "additionalProperties": false,
+		"required": []string{"workspaceId", "threadId", "requestId", "definition"},
+		"properties": map[string]any{
+			"workspaceId": uuid("44444444-4444-4444-8444-444444444444", "Authorized workspace UUID."),
+			"threadId":    uuid("77777777-7777-4777-8777-777777777777", "Open thread UUID, in the selected workspace."),
+			"requestId":   uuid("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "Fresh canonical UUID. Retain it for exact retry."),
+			"definition":  definition,
+		},
+	}
 }
 func addLinkSchema(name string, schema map[string]any, routeKeys []string) string {
 	const workspace = "44444444-4444-4444-8444-444444444444"
