@@ -36,7 +36,7 @@ func machineCommand(args []string) bool {
 	switch args[0] {
 	case "mcp":
 		return true
-	case "login", "status", "identity", "disconnect", "forget", "version", "help", "--help", "-h", "--version", "reply":
+	case "login", "relogin", "logout", "status", "identity", "disconnect", "forget", "version", "help", "--help", "-h", "--version", "reply":
 		return false
 	case "threads", "references":
 		for i, a := range args {
@@ -65,9 +65,10 @@ var spanishDiagnostics = map[string]string{
 	"browser authorization expired; pending intent retained":                                                                 "La autorización venció; se conservó el intento pendiente.",
 	"browser authorization ended without approval; pending intent retained":                                                  "La autorización terminó sin aprobación; se conservó el intento pendiente.",
 
-	"usage: syntra login|status|identity|disconnect|forget [options]":                                                    "Uso: syntra login|status|identity|disconnect|forget [opciones]",
+	"usage: syntra login|relogin|logout|status|identity|disconnect|forget [options]":                                     "Uso: syntra login|relogin|logout|status|identity|disconnect|forget [opciones]",
 	"login method must be browser or otp":                                                                                "El método de inicio de sesión debe ser browser u otp.",
 	"--publish-milestone requires browser consent":                                                                       "--publish-milestone requiere consentimiento en el navegador.",
+	"relogin uses browser consent; for OTP use login":                                                                    "relogin usa la autorización en el navegador; para OTP usa login.",
 	"--no-browser, --reauthorize and --browser-origin are available only with browser login":                             "--no-browser, --reauthorize y --browser-origin solo están disponibles al iniciar sesión con navegador.",
 	"OTP login requires a human terminal on stdin and stderr; use the human CLI outside MCP":                             "El inicio con OTP requiere una terminal humana en stdin y stderr; usa la CLI humana fuera de MCP.",
 	"invalid login configuration or capability selection":                                                                "La configuración de inicio o la selección de permisos no es válida.",
@@ -75,7 +76,7 @@ var spanishDiagnostics = map[string]string{
 	"API override does not match retained profile origin":                                                                "La API indicada no coincide con el origen del perfil guardado.",
 	"unresolved issuance; repeat the exact human login to recover":                                                       "La emisión está pendiente; repite exactamente el inicio de sesión humano para recuperarla.",
 	"explicit browser configuration values cannot be empty or zero":                                                      "Los valores explícitos de configuración del navegador no pueden estar vacíos ni ser cero.",
-	"requested browser configuration differs from the active connection; use --reauthorize for a compatible replacement": "La configuración solicitada difiere de la conexión activa; usa --reauthorize para reemplazarla de forma compatible.",
+	"requested browser configuration differs from the active connection; run syntra relogin to change permissions": "La configuración solicitada difiere de la conexión activa; ejecuta syntra relogin para cambiar los permisos.",
 	"could not resolve the installed profile's browser configuration":                                                    "No se pudo determinar la configuración del navegador del perfil instalado.",
 	"a self-hosted API requires an explicit --browser-origin trust":                                                      "Una API alojada por ti requiere indicar explícitamente un --browser-origin de confianza.",
 	"invalid browser login configuration or capability selection":                                                        "La configuración de inicio con navegador o la selección de permisos no es válida.",

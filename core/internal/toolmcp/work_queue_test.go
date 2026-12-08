@@ -148,7 +148,7 @@ func TestWorkQueueProcessCLIParity(t *testing.T) {
 	raw := toolResult(t, p.call(t, "queue-list", map[string]any{"workspaceId": workspaceID}), true)
 	out, err := cli("queue-list")
 	for _, diagnostic := range [][]byte{raw, out} {
-		if !bytes.Contains(diagnostic, []byte("Missing capability WORK-QUEUE")) || !bytes.Contains(diagnostic, []byte("--work-queue")) {
+		if !bytes.Contains(diagnostic, []byte("Missing capability WORK-QUEUE")) || !bytes.Contains(diagnostic, []byte("syntra relogin")) {
 			t.Fatalf("queue diagnostic missing: %s", diagnostic)
 		}
 	}

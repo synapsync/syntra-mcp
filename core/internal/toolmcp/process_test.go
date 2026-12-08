@@ -817,7 +817,7 @@ func TestMCPConnectionDiagnosticCLIParity(t *testing.T) {
 	f.api.mu.Lock()
 	f.api.mutationError = actionable.DeniedCapability(v1.ToolCapability_TOOL_CAPABILITY_PREPARE)
 	f.api.mu.Unlock()
-	prepare("Missing capability PREPARE: the server denied this permission for the connection. Run: syntra login --reauthorize --prepare --publish" + suffix)
+	prepare("Missing capability PREPARE: the server denied this permission for the connection. Run: syntra relogin" + suffix)
 
 	f.api.mu.Lock()
 	f.api.p.Config.Capabilities = []v1.ToolCapability{v1.ToolCapability_TOOL_CAPABILITY_READ}
@@ -835,7 +835,7 @@ func TestMCPConnectionDiagnosticCLIParity(t *testing.T) {
 		t.Fatal(err)
 	}
 	store.Close()
-	prepare("Missing capability PREPARE: this connection allows READ only. Run: syntra login --reauthorize --prepare" + suffix)
+	prepare("Missing capability PREPARE: this connection allows READ only. Run: syntra relogin" + suffix)
 	store, err = toolclient.OpenStore(context.Background(), f.dir)
 	if err != nil {
 		t.Fatal(err)
@@ -1144,7 +1144,7 @@ func TestMCPActualProcessCLIParity(t *testing.T) {
 	before := f.api.mutations
 	f.api.mu.Unlock()
 	raw = toolResult(t, p.call(t, "retry", map[string]any{"requestId": pub.RequestId, "approval": "reviewed"}), true)
-	if !bytes.Contains(raw, []byte("Missing capability PUBLISH")) || !bytes.Contains(raw, []byte("syntra login --reauthorize --prepare --publish")) {
+	if !bytes.Contains(raw, []byte("Missing capability PUBLISH")) || !bytes.Contains(raw, []byte("syntra relogin")) {
 		t.Fatalf("missing recovery guidance for read-only connection: %s", raw)
 	}
 	f.api.mu.Lock()

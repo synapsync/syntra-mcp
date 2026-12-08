@@ -184,7 +184,7 @@ func handle(parent context.Context, cfg Config, name string, raw json.RawMessage
 		if errors.As(e, &milestone) || toolclient.IsConnectionDiagnostic(e) || errors.Is(e, toolclient.ErrLinkOriginUnavailable) || errors.Is(e, toolclient.ErrLinkOriginMismatch) || errors.Is(e, toolclient.ErrInvalidLink) || errors.Is(e, toolclient.ErrShortLinkUnavailable) || errors.Is(e, toolclient.ErrShortLinkUnread) || errors.Is(e, errForkLink) {
 			return toolError(e.Error())
 		}
-		return toolError("local connection unavailable or unauthorized. Run syntra status in a terminal on this machine using the same profile as the MCP. If the connection expired, renew it with syntra login --reauthorize using that profile.")
+		return toolError("local connection unavailable or unauthorized. Run syntra status in a terminal on this machine using the same profile as the MCP. If the connection expired, renew it with syntra relogin using that profile.")
 	}
 	defer close()
 	var out any

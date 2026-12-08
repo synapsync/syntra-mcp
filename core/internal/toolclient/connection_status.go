@@ -59,7 +59,7 @@ func (e *ConnectionUnavailable) Error() string { return e.TerminalText(TerminalE
 
 func (e *ConnectionUnavailable) TerminalText(language TerminalLanguage) string {
 	if e.renew {
-		return language.Text("Syntra connection is expired or unavailable. Run: syntra login --reauthorize", "La conexión de Syntra venció o no está disponible. Ejecuta: syntra login --reauthorize") + profileFlag(e.dir) + language.Text(" (approve in the browser).", " (aprueba en el navegador).")
+		return language.Text("Syntra connection is expired or unavailable. Run: syntra relogin", "La conexión de Syntra venció o no está disponible. Ejecuta: syntra relogin") + profileFlag(e.dir) + language.Text(" (approve in the browser).", " (aprueba en el navegador).")
 	}
 	return language.Text("No Syntra connection. Run: syntra login", "No hay conexión de Syntra. Ejecuta: syntra login") + profileFlag(e.dir) + language.Text(" (choose permissions in the browser; use --prepare for prepared_messages, or --prepare --publish to send).", " (elige los permisos en el navegador; usa --prepare para prepared_messages o --prepare --publish para enviar).")
 }
@@ -101,25 +101,7 @@ type MissingCapability struct {
 func (e *MissingCapability) Error() string { return e.TerminalText(TerminalEnglish) }
 
 func (e *MissingCapability) TerminalText(language TerminalLanguage) string {
-	const (
-		prepare   = v1.ToolCapability_TOOL_CAPABILITY_PREPARE
-		publish   = v1.ToolCapability_TOOL_CAPABILITY_PUBLISH
-		queue     = v1.ToolCapability_TOOL_CAPABILITY_WORK_QUEUE
-		milestone = v1.ToolCapability_TOOL_CAPABILITY_PUBLISH_MILESTONE
-	)
-	command := "syntra login --reauthorize"
-	if e.Required == prepare || e.Required == publish || slices.Contains(e.granted, prepare) {
-		command += " --prepare"
-	}
-	if e.Required == publish || slices.Contains(e.granted, publish) {
-		command += " --publish"
-	}
-	if e.Required == queue || slices.Contains(e.granted, queue) {
-		command += " --work-queue"
-	}
-	if e.Required == milestone || slices.Contains(e.granted, milestone) {
-		command += " --publish-milestone"
-	}
+	command := "syntra relogin"
 	permission := strings.ToUpper(capabilityName(e.Required))
 	state := language.Text("the server denied this permission for the connection", "el servidor denegó este permiso para la conexión")
 	if len(e.granted) != 0 && !slices.Contains(e.granted, e.Required) {

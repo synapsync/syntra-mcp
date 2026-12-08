@@ -15,6 +15,8 @@ type helpEntry struct{ purpose, flags, example, output string }
 var helpEntries = map[string]helpEntry{
 	"version":             {"Print native binary version.", "", "syntra version", "Native binary version."},
 	"login":               {"Connect a human account.", "[--method browser|otp] [--api URL] [--browser-origin URL] [--no-browser] [--reauthorize] [--prepare] [--publish] [--work-queue] [--publish-milestone] [--label TEXT] [--lifetime-seconds N]", "syntra login --prepare", "Connection metadata; browser consent or human OTP authentication."},
+	"relogin":             {"Sign in again, or change permissions: opens the browser with every permission to choose from.", "[--no-browser] [--api URL] [--browser-origin URL]", "syntra relogin", "Connection metadata after browser consent."},
+	"logout":              {"Revoke the connection and remove the profile. Works when it already expired.", "", "syntra logout", "Confirmation."},
 	"status":              {"Show local connection status.", "", "syntra status", "Local profile metadata."},
 	"identity":            {"Verify the current identity.", "", "syntra identity", "Account and connection metadata."},
 	"disconnect":          {"Revoke the connection and remove the profile.", "", "syntra disconnect", "Confirmation."},
@@ -51,7 +53,7 @@ var helpEntries = map[string]helpEntry{
 	"queue-release":       {"Return your claimed item to the queue and clear its pending proposal. Requires WORK_QUEUE.", "--workspace UUID --item UUID --revision REVISION --request-id UUID", "syntra queue-release --workspace WORKSPACE_UUID --item ITEM_UUID --revision 2 --request-id REQUEST_UUID", "Queued item and replay status."},
 	"queue-complete":      {"Propose an outcome for a work queue item you currently hold. Requires WORK_QUEUE.", "--workspace UUID --item UUID --revision REVISION --request-id UUID --outcome resolved|consulted|no_action --approval reviewed|skip-review", "syntra queue-complete --workspace WORKSPACE_UUID --item ITEM_UUID --revision 2 --request-id REQUEST_UUID --outcome consulted --approval reviewed", "Item and replay status. With reviewed it is done; with skip-review it stays in progress with a proposal."},
 }
-var helpOrder = []string{"version", "login", "status", "identity", "disconnect", "forget", "mcp", "workspaces", "projects", "teams", "members", "resolve", "threads", "thread", "messages", "ancestry", "references", "reply", "prepare", "link", "publish", "publish-milestone", "discard", "snapshot", "retry", "edit-message", "close-thread", "add-participant", "fork", "upload-attachment", "delete-attachment", "download-attachment", "queue-list", "queue-take", "queue-heartbeat", "queue-release", "queue-complete"}
+var helpOrder = []string{"version", "login", "relogin", "logout", "status", "identity", "disconnect", "forget", "mcp", "workspaces", "projects", "teams", "members", "resolve", "threads", "thread", "messages", "ancestry", "references", "reply", "prepare", "link", "publish", "publish-milestone", "discard", "snapshot", "retry", "edit-message", "close-thread", "add-participant", "fork", "upload-attachment", "delete-attachment", "download-attachment", "queue-list", "queue-take", "queue-heartbeat", "queue-release", "queue-complete"}
 
 func localizedHelp(name string) helpEntry {
 	entry := helpEntries[name]
@@ -111,8 +113,7 @@ OTP login without permission flags grants read only.
   --work-queue Access your personal work queue. Requires neither prepare nor publish.
   --publish-milestone Publish milestones after explicit review. Browser consent only.
 After login, run syntra setup --agent codex, claude-code, or opencode using the npm client.
-Use --reauthorize to request new permissions for the installed connection.
-Include any optional permissions you want to keep and approve in the browser.`, loginHelpES))
+Run syntra relogin to renew the connection or change its permissions.`, loginHelpES))
 	}
 }
 func unknownCommand(s string) error {

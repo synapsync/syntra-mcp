@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"connectrpc.com/connect"
 	"golang.org/x/term"
 	v1 "syntra.local/mcp/gen/syntra/v1"
 	"syntra.local/mcp/internal/contentintegrity/actionable"
@@ -38,7 +39,7 @@ func main() {
 
 func run(parent context.Context, args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: syntra login|status|identity|disconnect|forget [options]")
+		return errors.New("usage: syntra login|relogin|logout|status|identity|disconnect|forget [options]")
 	}
 	command := args[0]
 	if command == "--help" || command == "-h" || command == "help" && len(args) == 1 {
@@ -66,7 +67,12 @@ func run(parent context.Context, args []string) error {
 	if isContentCommand(command) {
 		return runContent(parent, args)
 	}
-	if command != "login" && command != "status" && command != "identity" && command != "disconnect" && command != "forget" {
+	// relogin is a browser login that renews the connection and offers every permission.
+	relogin := command == "relogin"
+	if relogin {
+		command = "login"
+	}
+	if command != "login" && command != "status" && command != "identity" && command != "logout" && command != "disconnect" && command != "forget" {
 		return unknownCommand(command)
 	}
 	flags := flag.NewFlagSet(command, flag.ContinueOnError)
@@ -121,8 +127,11 @@ func run(parent context.Context, args []string) error {
 		if *method != "browser" && *method != "otp" {
 			return errors.New("login method must be browser or otp")
 		}
+		if relogin && *method != "browser" {
+			return errors.New("relogin uses browser consent; for OTP use login")
+		}
 		if *method == "browser" {
-			return runBrowserLoginCommand(ctx, *dir, *api, *browserOrigin, *label, *lifetime, requestedCapabilities(*prepare, *publish, *workQueue, *publishMilestone), *noBrowser, *reauthorize, flags)
+			return runBrowserLoginCommand(ctx, *dir, *api, *browserOrigin, *label, *lifetime, requestedCapabilities(*prepare, *publish, *workQueue, *publishMilestone), *noBrowser, *reauthorize, relogin, flags)
 		}
 		if flagWasSet(flags, "publish-milestone") {
 			return errors.New("--publish-milestone requires browser consent")
@@ -138,6 +147,10 @@ func run(parent context.Context, args []string) error {
 	if e != nil {
 		if command == "status" && errors.Is(e, os.ErrNotExist) {
 			printProfileStatus(ctx, os.Stderr, *dir, nil)
+		}
+		if command == "logout" && errors.Is(e, os.ErrNotExist) {
+			printLoggedOut(os.Stdout)
+			return nil
 		}
 		if command != "login" && command != "forget" {
 			return toolclient.ProfileError(*dir, e)
@@ -202,6 +215,14 @@ func run(parent context.Context, args []string) error {
 		return nil
 	}
 	p, e := store.Load()
+	if command == "logout" && (errors.Is(e, os.ErrNotExist) || e == nil && p.State != "active") {
+		// Nothing active to revoke: clear any unfinished attempt too.
+		if e = store.Remove(); e != nil && !errors.Is(e, os.ErrNotExist) {
+			return e
+		}
+		printLoggedOut(os.Stdout)
+		return nil
+	}
 	if e != nil {
 		if command == "status" && errors.Is(e, os.ErrNotExist) {
 			printProfileStatus(ctx, os.Stderr, *dir, nil)
@@ -229,6 +250,15 @@ func run(parent context.Context, args []string) error {
 			return toolclient.ConnectionError(*dir, p, e)
 		}
 		fmt.Fprintf(os.Stdout, terminalText("Account %s; connection %s; expires %s.\n", "Cuenta %s; conexión %s; vence %s.\n"), q.OwnerUserId, q.Id, p.ExpiresAt)
+	case "logout":
+		// An expired or already revoked connection still logs out locally.
+		if e = client.Disconnect(ctx, p); e != nil && connect.CodeOf(e) != connect.CodeUnauthenticated {
+			return toolclient.ConnectionError(*dir, p, e)
+		}
+		if e = store.Remove(); e != nil {
+			return e
+		}
+		printLoggedOut(os.Stdout)
 	case "disconnect":
 		if e = client.Disconnect(ctx, p); e != nil {
 			return toolclient.ConnectionError(*dir, p, e)
@@ -239,6 +269,10 @@ func run(parent context.Context, args []string) error {
 		fmt.Fprintln(os.Stdout, terminalText("Connection revoked; local profile removed.", "Conexión revocada; perfil local eliminado."))
 	}
 	return nil
+}
+
+func printLoggedOut(out io.Writer) {
+	fmt.Fprintln(out, terminalText("Logged out. Run syntra relogin to connect again.", "Sesión cerrada. Ejecuta syntra relogin para volver a conectar."))
 }
 
 // printProfileStatus writes the profile diagnosis to out: stdout for a retained
@@ -293,7 +327,7 @@ func flagWasSet(flags *flag.FlagSet, name string) bool {
 	return set
 }
 
-func runBrowserLoginCommand(ctx context.Context, profileDir, apiOrigin, browserOrigin, label string, lifetime int, requested []v1.ToolCapability, noBrowser, reauthorize bool, flags *flag.FlagSet) error {
+func runBrowserLoginCommand(ctx context.Context, profileDir, apiOrigin, browserOrigin, label string, lifetime int, requested []v1.ToolCapability, noBrowser, reauthorize, relogin bool, flags *flag.FlagSet) error {
 	store, err := toolclient.OpenStore(ctx, profileDir)
 	if err != nil {
 		return err
@@ -312,6 +346,13 @@ func runBrowserLoginCommand(ctx context.Context, profileDir, apiOrigin, browserO
 	labelWasSet := flagWasSet(flags, "label")
 	lifetimeWasSet := flagWasSet(flags, "lifetime-seconds")
 	capabilityFlagsSet := flagWasSet(flags, "prepare") || flagWasSet(flags, "publish") || flagWasSet(flags, "work-queue") || flagWasSet(flags, "publish-milestone")
+	if relogin {
+		reauthorize = true
+		// An unfinished browser attempt keeps its own permissions and is resumed.
+		if pending == nil && !capabilityFlagsSet {
+			requested, capabilityFlagsSet = requestedCapabilities(true, true, true, true), true
+		}
+	}
 	explicitConfig := apiWasSet || browserOriginWasSet || labelWasSet || lifetimeWasSet || capabilityFlagsSet
 	if (apiWasSet && apiOrigin == "") || (browserOriginWasSet && browserOrigin == "") || (labelWasSet && label == "") || (lifetimeWasSet && lifetime == 0) {
 		return errors.New("explicit browser configuration values cannot be empty or zero")
@@ -355,7 +396,7 @@ func runBrowserLoginCommand(ctx context.Context, profileDir, apiOrigin, browserO
 			LifetimeSeconds: int32(lifetime),
 		}) {
 			if explicitConfig {
-				return errors.New("requested browser configuration differs from the active connection; use --reauthorize for a compatible replacement")
+				return errors.New("requested browser configuration differs from the active connection; run syntra relogin to change permissions")
 			}
 			return errors.New("could not resolve the installed profile's browser configuration")
 		}

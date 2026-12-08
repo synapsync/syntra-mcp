@@ -40,7 +40,7 @@ func TestAddParticipantNeedsThePublishCapabilityBeforeAnyRequest(t *testing.T) {
 	if !errors.As(e, &missing) || missing.Required != v1.ToolCapability_TOOL_CAPABILITY_PUBLISH {
 		t.Fatalf("a connection without publish must be refused locally as a missing publish capability: %v", e)
 	}
-	if !strings.Contains(e.Error(), "--publish") {
+	if !strings.Contains(e.Error(), "syntra relogin") {
 		t.Fatalf("the denial must name the login step that grants publish: %q", e.Error())
 	}
 	f.mu.Lock()

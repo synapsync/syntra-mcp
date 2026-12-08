@@ -4,6 +4,8 @@ package main
 var spanishHelp = map[string]struct{ purpose, output string }{
 	"version": {"Muestra la versión del binario nativo.", "Versión del binario nativo."},
 	"login": {"Conecta tu cuenta de Syntra.", "Datos de la conexión tras autorizarla en el navegador o verificar el código OTP."},
+	"relogin": {"Vuelve a iniciar sesión o cambia permisos: abre el navegador con todos los permisos para elegir.", "Datos de la conexión tras autorizarla en el navegador."},
+	"logout": {"Revoca la conexión y elimina el perfil. Funciona aunque ya haya vencido.", "Confirmación."},
 	"status": {"Muestra el estado de la conexión local.", "Datos del perfil local."},
 	"identity": {"Verifica la identidad actual.", "Datos de la cuenta y de la conexión."},
 	"disconnect": {"Revoca la conexión y elimina el perfil local.", "Confirmación."},
@@ -58,5 +60,4 @@ Indica los permisos opcionales que deseas solicitar. El acceso por OTP sin opcio
   --work-queue Accede a tu cola personal. Es independiente de prepare y publish.
   --publish-milestone Publica hitos tras una revisión explícita. Requiere autorización en el navegador.
 Después, ejecuta syntra setup --agent con codex, claude-code u opencode desde el cliente npm.
-Usa --reauthorize para cambiar los permisos de la conexión instalada.
-Incluye todos los permisos opcionales que quieras conservar y aprueba la solicitud en el navegador.`
+Ejecuta syntra relogin para renovar la conexión o cambiar sus permisos.`

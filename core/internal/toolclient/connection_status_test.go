@@ -29,19 +29,18 @@ func TestConnectionRecoveryGuidance(t *testing.T) {
 	for _, tc := range []struct {
 		need    v1.ToolCapability
 		granted []v1.ToolCapability
-		flags   string
 	}{
-		{read, []v1.ToolCapability{read}, ""},
-		{prepare, []v1.ToolCapability{read}, " --prepare"},
-		{publish, []v1.ToolCapability{read}, " --prepare --publish"},
-		{mark, []v1.ToolCapability{read, prepare, publish}, " --prepare --publish"},
+		{read, []v1.ToolCapability{read}},
+		{prepare, []v1.ToolCapability{read}},
+		{publish, []v1.ToolCapability{read}},
+		{mark, []v1.ToolCapability{read, prepare, publish}},
 	} {
 		t.Run(capabilityName(tc.need), func(t *testing.T) {
 			profile := &Profile{Config: Config{Capabilities: tc.granted}}
 			err := ConnectionError(shared, profile, actionable.DeniedCapability(tc.need))
 			local := (&MissingCapability{Required: tc.need, dir: shared, granted: tc.granted}).Error()
 			if err.Error() != local || !strings.HasPrefix(local, "Missing capability "+strings.ToUpper(capabilityName(tc.need))+":") ||
-				!strings.HasSuffix(local, "syntra login --reauthorize"+tc.flags+" (approve in the browser).") {
+				!strings.HasSuffix(local, "syntra relogin (approve in the browser).") {
 				t.Fatalf("incorrect recovery command: %v", err)
 			}
 		})

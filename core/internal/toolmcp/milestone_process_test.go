@@ -284,7 +284,7 @@ func TestMilestoneUnsupportedServerAndPermissionDiagnostics(t *testing.T) {
 
 	setMilestoneProfile(t, f, connectionID, 1, 2, 3)
 	out, err := milestoneCLI(t, f, nil, "login", "--publish-milestone")
-	if err == nil || !strings.Contains(string(out), "--reauthorize") {
+	if err == nil || !strings.Contains(string(out), "syntra relogin") {
 		t.Fatalf("milestone grant cannot be added silently: %v %s", err, out)
 	}
 }
