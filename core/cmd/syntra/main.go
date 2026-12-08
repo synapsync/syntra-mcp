@@ -76,13 +76,12 @@ func run(parent context.Context, args []string) error {
 	browserOrigin := flags.String("browser-origin", "", "exact HTTPS origin trusted for browser consent")
 	noBrowser := flags.Bool("no-browser", false, "print the verification URL and code without opening a browser")
 	reauthorize := flags.Bool("reauthorize", false, "deliberately replace a compatible active connection through browser consent")
-	provider := flags.String("provider", "", "exact managed Supabase HTTPS origin (login --method otp)")
-	key := flags.String("publishable-key", "", "public Supabase publishable key (login --method otp)")
 	label := flags.String("label", "Syntra local tools", "connection label (login)")
 	lifetime := flags.Int("lifetime-seconds", 2592000, "absolute lifetime 300..7776000 (login)")
 	prepare := flags.Bool("prepare", false, "enable preparation (login)")
 	publish := flags.Bool("publish", false, "enable publication, requires --prepare (login)")
 	workQueue := flags.Bool("work-queue", false, "request access to the account's personal work queue (login)")
+	publishMilestone := flags.Bool("publish-milestone", false, "request milestone publication with explicit browser consent (login)")
 	markRead := flags.Bool("mark-read", false, "removed: agents never mark threads read")
 	timeout := flags.Duration("timeout", 5*time.Minute, "operation/lock deadline")
 	if err := flags.Parse(args[1:]); err != nil {
@@ -122,10 +121,10 @@ func run(parent context.Context, args []string) error {
 			return errors.New("login method must be browser or otp")
 		}
 		if *method == "browser" {
-			if flagWasSet(flags, "provider") || flagWasSet(flags, "publishable-key") {
-				return errors.New("provider credentials are accepted only with --method otp")
-			}
-			return runBrowserLoginCommand(ctx, *dir, *api, *browserOrigin, *label, *lifetime, *prepare, *publish, *workQueue, *noBrowser, *reauthorize, flags)
+			return runBrowserLoginCommand(ctx, *dir, *api, *browserOrigin, *label, *lifetime, requestedCapabilities(*prepare, *publish, *workQueue, *publishMilestone), *noBrowser, *reauthorize, flags)
+		}
+		if flagWasSet(flags, "publish-milestone") {
+			return errors.New("--publish-milestone requires browser consent")
 		}
 		if *noBrowser || *reauthorize || flagWasSet(flags, "browser-origin") {
 			return errors.New("--no-browser, --reauthorize and --browser-origin are available only with browser login")
@@ -149,26 +148,19 @@ func run(parent context.Context, args []string) error {
 		if *lifetime < 300 || *lifetime > 7776000 {
 			return toolclient.ErrProfile
 		}
-		caps := requestedCapabilities(*prepare, *publish, *workQueue)
-		config := toolclient.Config{APIOrigin: *api, ProviderOrigin: *provider, PublishableKey: *key, Label: *label, Capabilities: caps, LifetimeSeconds: int32(*lifetime)}
+		if *api == "" {
+			*api = toolclient.DefaultBrowserAPIOrigin
+		}
+		caps := requestedCapabilities(*prepare, *publish, *workQueue, false)
+		config := toolclient.Config{APIOrigin: *api, Label: *label, Capabilities: caps, LifetimeSeconds: int32(*lifetime)}
 		if config.Validate() != nil {
 			return errors.New("invalid login configuration or capability selection")
 		}
-		previous, e := store.Load()
-		if e != nil && !errors.Is(e, os.ErrNotExist) {
-			return e
-		}
-		if previous != nil && previous.Method == "browser" {
-			return errors.New("browser profile cannot be replaced through OTP login")
-		}
-		if previous != nil && !toolclient.SameConfig(previous.Config, config) {
-			return errors.New("existing profile configuration differs; retained without replacement")
-		}
-		p, e := toolclient.NewOTPProvider(*provider, *key, nil)
+		client, e := toolclient.NewClient(*api, nil)
 		if e != nil {
 			return e
 		}
-		client, e := toolclient.NewClient(*api, nil)
+		attempt, e := client.PrepareOTP(store, config)
 		if e != nil {
 			return e
 		}
@@ -177,7 +169,7 @@ func run(parent context.Context, args []string) error {
 			return e
 		}
 		defer clear(email)
-		if e = p.Request(ctx, string(email)); e != nil {
+		if e = client.RequestOTP(ctx, attempt, string(email)); e != nil {
 			return e
 		}
 		code, e := readHuman(ctx, "Email OTP (hidden): ")
@@ -185,13 +177,13 @@ func run(parent context.Context, args []string) error {
 			return e
 		}
 		defer clear(code)
-		jwt, e := p.Verify(ctx, string(email), code)
+		proof, e := client.VerifyOTP(ctx, attempt, string(email), code)
 		clear(code)
 		if e != nil {
 			return e
 		}
-		profile, e := client.CompleteLogin(ctx, store, config, jwt)
-		jwt = ""
+		profile, e := client.CompleteLogin(ctx, store, attempt, proof)
+		proof.Proof = ""
 		if e != nil {
 			return e
 		}
@@ -286,7 +278,7 @@ func flagWasSet(flags *flag.FlagSet, name string) bool {
 	return set
 }
 
-func runBrowserLoginCommand(ctx context.Context, profileDir, apiOrigin, browserOrigin, label string, lifetime int, prepare, publish, workQueue, noBrowser, reauthorize bool, flags *flag.FlagSet) error {
+func runBrowserLoginCommand(ctx context.Context, profileDir, apiOrigin, browserOrigin, label string, lifetime int, requested []v1.ToolCapability, noBrowser, reauthorize bool, flags *flag.FlagSet) error {
 	store, err := toolclient.OpenStore(ctx, profileDir)
 	if err != nil {
 		return err
@@ -304,7 +296,7 @@ func runBrowserLoginCommand(ctx context.Context, profileDir, apiOrigin, browserO
 	browserOriginWasSet := flagWasSet(flags, "browser-origin")
 	labelWasSet := flagWasSet(flags, "label")
 	lifetimeWasSet := flagWasSet(flags, "lifetime-seconds")
-	capabilityFlagsSet := flagWasSet(flags, "prepare") || flagWasSet(flags, "publish") || flagWasSet(flags, "work-queue")
+	capabilityFlagsSet := flagWasSet(flags, "prepare") || flagWasSet(flags, "publish") || flagWasSet(flags, "work-queue") || flagWasSet(flags, "publish-milestone")
 	explicitConfig := apiWasSet || browserOriginWasSet || labelWasSet || lifetimeWasSet || capabilityFlagsSet
 	if (apiWasSet && apiOrigin == "") || (browserOriginWasSet && browserOrigin == "") || (labelWasSet && label == "") || (lifetimeWasSet && lifetime == 0) {
 		return errors.New("explicit browser configuration values cannot be empty or zero")
@@ -340,7 +332,7 @@ func runBrowserLoginCommand(ctx context.Context, profileDir, apiOrigin, browserO
 	if previous != nil && pending == nil && !reauthorize {
 		capabilities := previous.Config.Capabilities
 		if capabilityFlagsSet {
-			capabilities = requestedCapabilities(prepare, publish, workQueue)
+			capabilities = requested
 		}
 		if !toolclient.BrowserConfigMatchesProfile(previous, toolclient.BrowserConfig{
 			APIOrigin: apiOrigin, BrowserOrigin: browserOrigin, Label: label,
@@ -414,7 +406,7 @@ func runBrowserLoginCommand(ctx context.Context, profileDir, apiOrigin, browserO
 	var capabilities []v1.ToolCapability
 	switch {
 	case capabilityFlagsSet:
-		capabilities = requestedCapabilities(prepare, publish, workQueue)
+		capabilities = requested
 	case pending != nil:
 		capabilities = append([]v1.ToolCapability(nil), pending.Config.Capabilities...)
 	case previous != nil:
@@ -453,7 +445,7 @@ func runBrowserLoginCommand(ctx context.Context, profileDir, apiOrigin, browserO
 	return nil
 }
 
-func requestedCapabilities(prepare, publish, workQueue bool) []v1.ToolCapability {
+func requestedCapabilities(prepare, publish, workQueue, publishMilestone bool) []v1.ToolCapability {
 	caps := []v1.ToolCapability{v1.ToolCapability_TOOL_CAPABILITY_READ}
 	if prepare {
 		caps = append(caps, v1.ToolCapability_TOOL_CAPABILITY_PREPARE)
@@ -463,6 +455,9 @@ func requestedCapabilities(prepare, publish, workQueue bool) []v1.ToolCapability
 	}
 	if workQueue {
 		caps = append(caps, v1.ToolCapability_TOOL_CAPABILITY_WORK_QUEUE)
+	}
+	if publishMilestone {
+		caps = append(caps, v1.ToolCapability_TOOL_CAPABILITY_PUBLISH_MILESTONE)
 	}
 	return caps
 }

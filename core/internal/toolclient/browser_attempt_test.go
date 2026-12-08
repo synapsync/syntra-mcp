@@ -381,7 +381,7 @@ func TestBrowserV2ProfileLoadsThroughSharedIdentityEntryPoint(t *testing.T) {
 
 	counter := &countingRoundTripper{}
 	client.http.Transport = counter
-	if _, err = client.CompleteLogin(context.Background(), store, otpConfig, "human-session-only"); err == nil {
+	if _, err = client.PrepareOTP(store, otpConfig); err == nil {
 		t.Fatal("OTP login replaced browser profile")
 	}
 	if counter.calls != 0 {

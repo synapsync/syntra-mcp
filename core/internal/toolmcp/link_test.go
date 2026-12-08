@@ -236,7 +236,7 @@ func TestLinkProcessParityAndCatalog(t *testing.T) {
 	f := fixture(t)
 	p := spawn(t, f)
 	p.init(t)
-	const registered = "identity workspaces projects teams members resolve threads thread messages ancestry references snapshot prepare link publish discard retry add-participant fork reply upload_attachment delete_staged_attachment download_attachment read_attachment_text queue-list queue-take queue-heartbeat queue-release queue-complete"
+	const registered = "identity workspaces projects teams members resolve threads thread messages ancestry references snapshot prepare link publish publish-milestone discard retry add-participant fork reply upload_attachment delete_staged_attachment download_attachment read_attachment_text queue-list queue-take queue-heartbeat queue-release queue-complete"
 	if !slices.Equal(toolNames, strings.Fields(registered)) {
 		t.Fatal("tool registration order changed")
 	}

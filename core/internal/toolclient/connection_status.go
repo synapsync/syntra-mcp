@@ -98,9 +98,10 @@ type MissingCapability struct {
 
 func (e *MissingCapability) Error() string {
 	const (
-		prepare = v1.ToolCapability_TOOL_CAPABILITY_PREPARE
-		publish = v1.ToolCapability_TOOL_CAPABILITY_PUBLISH
-		queue   = v1.ToolCapability_TOOL_CAPABILITY_WORK_QUEUE
+		prepare   = v1.ToolCapability_TOOL_CAPABILITY_PREPARE
+		publish   = v1.ToolCapability_TOOL_CAPABILITY_PUBLISH
+		queue     = v1.ToolCapability_TOOL_CAPABILITY_WORK_QUEUE
+		milestone = v1.ToolCapability_TOOL_CAPABILITY_PUBLISH_MILESTONE
 	)
 	command := "syntra login --reauthorize"
 	if e.Required == prepare || e.Required == publish || slices.Contains(e.granted, prepare) {
@@ -111,6 +112,9 @@ func (e *MissingCapability) Error() string {
 	}
 	if e.Required == queue || slices.Contains(e.granted, queue) {
 		command += " --work-queue"
+	}
+	if e.Required == milestone || slices.Contains(e.granted, milestone) {
+		command += " --publish-milestone"
 	}
 	permission := strings.ToUpper(capabilityName(e.Required))
 	state := "the server denied this permission for the connection"

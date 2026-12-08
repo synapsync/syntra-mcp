@@ -2396,6 +2396,134 @@ func (x *ListDirectoryMembersResponse) GetNextPageToken() string {
 	return ""
 }
 
+type GetMemberProfileRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	UserId        string                 `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetMemberProfileRequest) Reset() {
+	*x = GetMemberProfileRequest{}
+	mi := &file_syntra_v1_administration_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetMemberProfileRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetMemberProfileRequest) ProtoMessage() {}
+
+func (x *GetMemberProfileRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_syntra_v1_administration_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetMemberProfileRequest.ProtoReflect.Descriptor instead.
+func (*GetMemberProfileRequest) Descriptor() ([]byte, []int) {
+	return file_syntra_v1_administration_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *GetMemberProfileRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *GetMemberProfileRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+type GetMemberProfileResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	DisplayName   string                 `protobuf:"bytes,1,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	Username      string                 `protobuf:"bytes,2,opt,name=username,proto3" json:"username,omitempty"`
+	AvatarId      string                 `protobuf:"bytes,3,opt,name=avatar_id,json=avatarId,proto3" json:"avatar_id,omitempty"`
+	Role          WorkspaceRole          `protobuf:"varint,4,opt,name=role,proto3,enum=syntra.v1.WorkspaceRole" json:"role,omitempty"`
+	Departed      bool                   `protobuf:"varint,5,opt,name=departed,proto3" json:"departed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetMemberProfileResponse) Reset() {
+	*x = GetMemberProfileResponse{}
+	mi := &file_syntra_v1_administration_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetMemberProfileResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetMemberProfileResponse) ProtoMessage() {}
+
+func (x *GetMemberProfileResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_syntra_v1_administration_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetMemberProfileResponse.ProtoReflect.Descriptor instead.
+func (*GetMemberProfileResponse) Descriptor() ([]byte, []int) {
+	return file_syntra_v1_administration_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *GetMemberProfileResponse) GetDisplayName() string {
+	if x != nil {
+		return x.DisplayName
+	}
+	return ""
+}
+
+func (x *GetMemberProfileResponse) GetUsername() string {
+	if x != nil {
+		return x.Username
+	}
+	return ""
+}
+
+func (x *GetMemberProfileResponse) GetAvatarId() string {
+	if x != nil {
+		return x.AvatarId
+	}
+	return ""
+}
+
+func (x *GetMemberProfileResponse) GetRole() WorkspaceRole {
+	if x != nil {
+		return x.Role
+	}
+	return WorkspaceRole_WORKSPACE_ROLE_UNSPECIFIED
+}
+
+func (x *GetMemberProfileResponse) GetDeparted() bool {
+	if x != nil {
+		return x.Departed
+	}
+	return false
+}
+
 type MemberState struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Member        *WorkspaceMember       `protobuf:"bytes,1,opt,name=member,proto3" json:"member,omitempty"`
@@ -2407,7 +2535,7 @@ type MemberState struct {
 
 func (x *MemberState) Reset() {
 	*x = MemberState{}
-	mi := &file_syntra_v1_administration_proto_msgTypes[34]
+	mi := &file_syntra_v1_administration_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2419,7 +2547,7 @@ func (x *MemberState) String() string {
 func (*MemberState) ProtoMessage() {}
 
 func (x *MemberState) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_administration_proto_msgTypes[34]
+	mi := &file_syntra_v1_administration_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2432,7 +2560,7 @@ func (x *MemberState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemberState.ProtoReflect.Descriptor instead.
 func (*MemberState) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_administration_proto_rawDescGZIP(), []int{34}
+	return file_syntra_v1_administration_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *MemberState) GetMember() *WorkspaceMember {
@@ -2467,7 +2595,7 @@ type MemberChangeDetail struct {
 
 func (x *MemberChangeDetail) Reset() {
 	*x = MemberChangeDetail{}
-	mi := &file_syntra_v1_administration_proto_msgTypes[35]
+	mi := &file_syntra_v1_administration_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2479,7 +2607,7 @@ func (x *MemberChangeDetail) String() string {
 func (*MemberChangeDetail) ProtoMessage() {}
 
 func (x *MemberChangeDetail) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_administration_proto_msgTypes[35]
+	mi := &file_syntra_v1_administration_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2492,7 +2620,7 @@ func (x *MemberChangeDetail) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemberChangeDetail.ProtoReflect.Descriptor instead.
 func (*MemberChangeDetail) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_administration_proto_rawDescGZIP(), []int{35}
+	return file_syntra_v1_administration_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *MemberChangeDetail) GetMember() *MemberState {
@@ -2520,7 +2648,7 @@ type SaveTeamResponse struct {
 
 func (x *SaveTeamResponse) Reset() {
 	*x = SaveTeamResponse{}
-	mi := &file_syntra_v1_administration_proto_msgTypes[36]
+	mi := &file_syntra_v1_administration_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2532,7 +2660,7 @@ func (x *SaveTeamResponse) String() string {
 func (*SaveTeamResponse) ProtoMessage() {}
 
 func (x *SaveTeamResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_administration_proto_msgTypes[36]
+	mi := &file_syntra_v1_administration_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2545,7 +2673,7 @@ func (x *SaveTeamResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveTeamResponse.ProtoReflect.Descriptor instead.
 func (*SaveTeamResponse) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_administration_proto_rawDescGZIP(), []int{36}
+	return file_syntra_v1_administration_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *SaveTeamResponse) GetTeam() *Team {
@@ -2573,7 +2701,7 @@ type SetCreationPermissionResponse struct {
 
 func (x *SetCreationPermissionResponse) Reset() {
 	*x = SetCreationPermissionResponse{}
-	mi := &file_syntra_v1_administration_proto_msgTypes[37]
+	mi := &file_syntra_v1_administration_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2585,7 +2713,7 @@ func (x *SetCreationPermissionResponse) String() string {
 func (*SetCreationPermissionResponse) ProtoMessage() {}
 
 func (x *SetCreationPermissionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_administration_proto_msgTypes[37]
+	mi := &file_syntra_v1_administration_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2598,7 +2726,7 @@ func (x *SetCreationPermissionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetCreationPermissionResponse.ProtoReflect.Descriptor instead.
 func (*SetCreationPermissionResponse) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_administration_proto_rawDescGZIP(), []int{37}
+	return file_syntra_v1_administration_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *SetCreationPermissionResponse) GetAccount() *CreationAccount {
@@ -2635,7 +2763,7 @@ type ListTeamsRequest struct {
 
 func (x *ListTeamsRequest) Reset() {
 	*x = ListTeamsRequest{}
-	mi := &file_syntra_v1_administration_proto_msgTypes[38]
+	mi := &file_syntra_v1_administration_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2647,7 +2775,7 @@ func (x *ListTeamsRequest) String() string {
 func (*ListTeamsRequest) ProtoMessage() {}
 
 func (x *ListTeamsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_administration_proto_msgTypes[38]
+	mi := &file_syntra_v1_administration_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2660,7 +2788,7 @@ func (x *ListTeamsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTeamsRequest.ProtoReflect.Descriptor instead.
 func (*ListTeamsRequest) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_administration_proto_rawDescGZIP(), []int{38}
+	return file_syntra_v1_administration_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *ListTeamsRequest) GetWorkspaceId() string {
@@ -2708,7 +2836,7 @@ type GetTeamRequest struct {
 
 func (x *GetTeamRequest) Reset() {
 	*x = GetTeamRequest{}
-	mi := &file_syntra_v1_administration_proto_msgTypes[39]
+	mi := &file_syntra_v1_administration_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2720,7 +2848,7 @@ func (x *GetTeamRequest) String() string {
 func (*GetTeamRequest) ProtoMessage() {}
 
 func (x *GetTeamRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_administration_proto_msgTypes[39]
+	mi := &file_syntra_v1_administration_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2733,7 +2861,7 @@ func (x *GetTeamRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTeamRequest.ProtoReflect.Descriptor instead.
 func (*GetTeamRequest) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_administration_proto_rawDescGZIP(), []int{39}
+	return file_syntra_v1_administration_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *GetTeamRequest) GetWorkspaceId() string {
@@ -2759,7 +2887,7 @@ type GetTeamResponse struct {
 
 func (x *GetTeamResponse) Reset() {
 	*x = GetTeamResponse{}
-	mi := &file_syntra_v1_administration_proto_msgTypes[40]
+	mi := &file_syntra_v1_administration_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2771,7 +2899,7 @@ func (x *GetTeamResponse) String() string {
 func (*GetTeamResponse) ProtoMessage() {}
 
 func (x *GetTeamResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_administration_proto_msgTypes[40]
+	mi := &file_syntra_v1_administration_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2784,7 +2912,7 @@ func (x *GetTeamResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTeamResponse.ProtoReflect.Descriptor instead.
 func (*GetTeamResponse) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_administration_proto_rawDescGZIP(), []int{40}
+	return file_syntra_v1_administration_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *GetTeamResponse) GetTeam() *Team {
@@ -2811,7 +2939,7 @@ type ListTeamMembersRequest struct {
 
 func (x *ListTeamMembersRequest) Reset() {
 	*x = ListTeamMembersRequest{}
-	mi := &file_syntra_v1_administration_proto_msgTypes[41]
+	mi := &file_syntra_v1_administration_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2823,7 +2951,7 @@ func (x *ListTeamMembersRequest) String() string {
 func (*ListTeamMembersRequest) ProtoMessage() {}
 
 func (x *ListTeamMembersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_administration_proto_msgTypes[41]
+	mi := &file_syntra_v1_administration_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2836,7 +2964,7 @@ func (x *ListTeamMembersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTeamMembersRequest.ProtoReflect.Descriptor instead.
 func (*ListTeamMembersRequest) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_administration_proto_rawDescGZIP(), []int{41}
+	return file_syntra_v1_administration_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *ListTeamMembersRequest) GetWorkspaceId() string {
@@ -2899,7 +3027,7 @@ type ListTeamMembersResponse struct {
 
 func (x *ListTeamMembersResponse) Reset() {
 	*x = ListTeamMembersResponse{}
-	mi := &file_syntra_v1_administration_proto_msgTypes[42]
+	mi := &file_syntra_v1_administration_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2911,7 +3039,7 @@ func (x *ListTeamMembersResponse) String() string {
 func (*ListTeamMembersResponse) ProtoMessage() {}
 
 func (x *ListTeamMembersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_administration_proto_msgTypes[42]
+	mi := &file_syntra_v1_administration_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2924,7 +3052,7 @@ func (x *ListTeamMembersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTeamMembersResponse.ProtoReflect.Descriptor instead.
 func (*ListTeamMembersResponse) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_administration_proto_rawDescGZIP(), []int{42}
+	return file_syntra_v1_administration_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *ListTeamMembersResponse) GetMembers() []*WorkspaceMember {
@@ -2960,7 +3088,7 @@ type ListAuditRequest struct {
 
 func (x *ListAuditRequest) Reset() {
 	*x = ListAuditRequest{}
-	mi := &file_syntra_v1_administration_proto_msgTypes[43]
+	mi := &file_syntra_v1_administration_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2972,7 +3100,7 @@ func (x *ListAuditRequest) String() string {
 func (*ListAuditRequest) ProtoMessage() {}
 
 func (x *ListAuditRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_administration_proto_msgTypes[43]
+	mi := &file_syntra_v1_administration_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2985,7 +3113,7 @@ func (x *ListAuditRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAuditRequest.ProtoReflect.Descriptor instead.
 func (*ListAuditRequest) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_administration_proto_rawDescGZIP(), []int{43}
+	return file_syntra_v1_administration_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *ListAuditRequest) GetWorkspaceId() string {
@@ -3028,7 +3156,7 @@ type ListManagedWorkspacesRequest struct {
 
 func (x *ListManagedWorkspacesRequest) Reset() {
 	*x = ListManagedWorkspacesRequest{}
-	mi := &file_syntra_v1_administration_proto_msgTypes[44]
+	mi := &file_syntra_v1_administration_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3040,7 +3168,7 @@ func (x *ListManagedWorkspacesRequest) String() string {
 func (*ListManagedWorkspacesRequest) ProtoMessage() {}
 
 func (x *ListManagedWorkspacesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_administration_proto_msgTypes[44]
+	mi := &file_syntra_v1_administration_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3053,7 +3181,7 @@ func (x *ListManagedWorkspacesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListManagedWorkspacesRequest.ProtoReflect.Descriptor instead.
 func (*ListManagedWorkspacesRequest) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_administration_proto_rawDescGZIP(), []int{44}
+	return file_syntra_v1_administration_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *ListManagedWorkspacesRequest) GetWorkspaceId() string {
@@ -3096,7 +3224,7 @@ type CreateManagedWorkspaceResponse struct {
 
 func (x *CreateManagedWorkspaceResponse) Reset() {
 	*x = CreateManagedWorkspaceResponse{}
-	mi := &file_syntra_v1_administration_proto_msgTypes[45]
+	mi := &file_syntra_v1_administration_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3108,7 +3236,7 @@ func (x *CreateManagedWorkspaceResponse) String() string {
 func (*CreateManagedWorkspaceResponse) ProtoMessage() {}
 
 func (x *CreateManagedWorkspaceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_administration_proto_msgTypes[45]
+	mi := &file_syntra_v1_administration_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3121,7 +3249,7 @@ func (x *CreateManagedWorkspaceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateManagedWorkspaceResponse.ProtoReflect.Descriptor instead.
 func (*CreateManagedWorkspaceResponse) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_administration_proto_rawDescGZIP(), []int{45}
+	return file_syntra_v1_administration_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *CreateManagedWorkspaceResponse) GetInvitation() *Invitation {
@@ -3167,7 +3295,7 @@ type CreationAccount struct {
 
 func (x *CreationAccount) Reset() {
 	*x = CreationAccount{}
-	mi := &file_syntra_v1_administration_proto_msgTypes[46]
+	mi := &file_syntra_v1_administration_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3179,7 +3307,7 @@ func (x *CreationAccount) String() string {
 func (*CreationAccount) ProtoMessage() {}
 
 func (x *CreationAccount) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_administration_proto_msgTypes[46]
+	mi := &file_syntra_v1_administration_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3192,7 +3320,7 @@ func (x *CreationAccount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreationAccount.ProtoReflect.Descriptor instead.
 func (*CreationAccount) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_administration_proto_rawDescGZIP(), []int{46}
+	return file_syntra_v1_administration_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *CreationAccount) GetUserId() string {
@@ -3248,7 +3376,7 @@ type ListCreationAccountsRequest struct {
 
 func (x *ListCreationAccountsRequest) Reset() {
 	*x = ListCreationAccountsRequest{}
-	mi := &file_syntra_v1_administration_proto_msgTypes[47]
+	mi := &file_syntra_v1_administration_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3260,7 +3388,7 @@ func (x *ListCreationAccountsRequest) String() string {
 func (*ListCreationAccountsRequest) ProtoMessage() {}
 
 func (x *ListCreationAccountsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_administration_proto_msgTypes[47]
+	mi := &file_syntra_v1_administration_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3273,7 +3401,7 @@ func (x *ListCreationAccountsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCreationAccountsRequest.ProtoReflect.Descriptor instead.
 func (*ListCreationAccountsRequest) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_administration_proto_rawDescGZIP(), []int{47}
+	return file_syntra_v1_administration_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *ListCreationAccountsRequest) GetPageSize() int32 {
@@ -3307,7 +3435,7 @@ type ListCreationAccountsResponse struct {
 
 func (x *ListCreationAccountsResponse) Reset() {
 	*x = ListCreationAccountsResponse{}
-	mi := &file_syntra_v1_administration_proto_msgTypes[48]
+	mi := &file_syntra_v1_administration_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3319,7 +3447,7 @@ func (x *ListCreationAccountsResponse) String() string {
 func (*ListCreationAccountsResponse) ProtoMessage() {}
 
 func (x *ListCreationAccountsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_administration_proto_msgTypes[48]
+	mi := &file_syntra_v1_administration_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3332,7 +3460,7 @@ func (x *ListCreationAccountsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCreationAccountsResponse.ProtoReflect.Descriptor instead.
 func (*ListCreationAccountsResponse) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_administration_proto_rawDescGZIP(), []int{48}
+	return file_syntra_v1_administration_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *ListCreationAccountsResponse) GetAccounts() []*CreationAccount {
@@ -3358,7 +3486,7 @@ type GetWorkspaceSettingsRequest struct {
 
 func (x *GetWorkspaceSettingsRequest) Reset() {
 	*x = GetWorkspaceSettingsRequest{}
-	mi := &file_syntra_v1_administration_proto_msgTypes[49]
+	mi := &file_syntra_v1_administration_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3370,7 +3498,7 @@ func (x *GetWorkspaceSettingsRequest) String() string {
 func (*GetWorkspaceSettingsRequest) ProtoMessage() {}
 
 func (x *GetWorkspaceSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_administration_proto_msgTypes[49]
+	mi := &file_syntra_v1_administration_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3383,7 +3511,7 @@ func (x *GetWorkspaceSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWorkspaceSettingsRequest.ProtoReflect.Descriptor instead.
 func (*GetWorkspaceSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_administration_proto_rawDescGZIP(), []int{49}
+	return file_syntra_v1_administration_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *GetWorkspaceSettingsRequest) GetWorkspaceId() string {
@@ -3402,7 +3530,7 @@ type GetWorkspaceSettingsResponse struct {
 
 func (x *GetWorkspaceSettingsResponse) Reset() {
 	*x = GetWorkspaceSettingsResponse{}
-	mi := &file_syntra_v1_administration_proto_msgTypes[50]
+	mi := &file_syntra_v1_administration_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3414,7 +3542,7 @@ func (x *GetWorkspaceSettingsResponse) String() string {
 func (*GetWorkspaceSettingsResponse) ProtoMessage() {}
 
 func (x *GetWorkspaceSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_administration_proto_msgTypes[50]
+	mi := &file_syntra_v1_administration_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3427,7 +3555,7 @@ func (x *GetWorkspaceSettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWorkspaceSettingsResponse.ProtoReflect.Descriptor instead.
 func (*GetWorkspaceSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_administration_proto_rawDescGZIP(), []int{50}
+	return file_syntra_v1_administration_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *GetWorkspaceSettingsResponse) GetWorkspace() *Workspace {
@@ -3451,7 +3579,7 @@ type AdministrativeDetail struct {
 
 func (x *AdministrativeDetail) Reset() {
 	*x = AdministrativeDetail{}
-	mi := &file_syntra_v1_administration_proto_msgTypes[51]
+	mi := &file_syntra_v1_administration_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3463,7 +3591,7 @@ func (x *AdministrativeDetail) String() string {
 func (*AdministrativeDetail) ProtoMessage() {}
 
 func (x *AdministrativeDetail) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_administration_proto_msgTypes[51]
+	mi := &file_syntra_v1_administration_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3476,7 +3604,7 @@ func (x *AdministrativeDetail) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdministrativeDetail.ProtoReflect.Descriptor instead.
 func (*AdministrativeDetail) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_administration_proto_rawDescGZIP(), []int{51}
+	return file_syntra_v1_administration_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *AdministrativeDetail) GetName() string {
@@ -3687,7 +3815,16 @@ const file_syntra_v1_administration_proto_rawDesc = "" +
 	"\ateam_id\x18\x06 \x01(\tR\x06teamId\"|\n" +
 	"\x1cListDirectoryMembersResponse\x124\n" +
 	"\amembers\x18\x01 \x03(\v2\x1a.syntra.v1.WorkspaceMemberR\amembers\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"w\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"U\n" +
+	"\x17GetMemberProfileRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
+	"\auser_id\x18\x02 \x01(\tR\x06userId\"\xc0\x01\n" +
+	"\x18GetMemberProfileResponse\x12!\n" +
+	"\fdisplay_name\x18\x01 \x01(\tR\vdisplayName\x12\x1a\n" +
+	"\busername\x18\x02 \x01(\tR\busername\x12\x1b\n" +
+	"\tavatar_id\x18\x03 \x01(\tR\bavatarId\x12,\n" +
+	"\x04role\x18\x04 \x01(\x0e2\x18.syntra.v1.WorkspaceRoleR\x04role\x12\x1a\n" +
+	"\bdeparted\x18\x05 \x01(\bR\bdeparted\"w\n" +
 	"\vMemberState\x122\n" +
 	"\x06member\x18\x01 \x01(\v2\x1a.syntra.v1.WorkspaceMemberR\x06member\x12\x18\n" +
 	"\arevoked\x18\x02 \x01(\bR\arevoked\x12\x1a\n" +
@@ -3794,14 +3931,15 @@ const file_syntra_v1_administration_proto_rawDesc = "" +
 	" ADMINISTRATIVE_ACTION_TEAM_SAVED\x10\x04\x12&\n" +
 	"\"ADMINISTRATIVE_ACTION_ROLE_CHANGED\x10\x05\x12(\n" +
 	"$ADMINISTRATIVE_ACTION_ACCESS_REVOKED\x10\x06\x12-\n" +
-	")ADMINISTRATIVE_ACTION_CREATION_PERMISSION\x10\a2\xe7\x0e\n" +
+	")ADMINISTRATIVE_ACTION_CREATION_PERMISSION\x10\a2\xc4\x0f\n" +
 	"\x15AdministrationService\x12g\n" +
 	"\x14ListCreationAccounts\x12&.syntra.v1.ListCreationAccountsRequest\x1a'.syntra.v1.ListCreationAccountsResponse\x12g\n" +
 	"\x14GetWorkspaceSettings\x12&.syntra.v1.GetWorkspaceSettingsRequest\x1a'.syntra.v1.GetWorkspaceSettingsResponse\x12X\n" +
 	"\x0fGetCapabilities\x12!.syntra.v1.GetCapabilitiesRequest\x1a\".syntra.v1.GetCapabilitiesResponse\x12X\n" +
 	"\x0fCreateWorkspace\x12!.syntra.v1.CreateWorkspaceRequest\x1a\".syntra.v1.CreateWorkspaceResponse\x12X\n" +
 	"\x0fRenameWorkspace\x12!.syntra.v1.RenameWorkspaceRequest\x1a\".syntra.v1.RenameWorkspaceResponse\x12g\n" +
-	"\x14ListDirectoryMembers\x12&.syntra.v1.ListDirectoryMembersRequest\x1a'.syntra.v1.ListDirectoryMembersResponse\x12O\n" +
+	"\x14ListDirectoryMembers\x12&.syntra.v1.ListDirectoryMembersRequest\x1a'.syntra.v1.ListDirectoryMembersResponse\x12[\n" +
+	"\x10GetMemberProfile\x12\".syntra.v1.GetMemberProfileRequest\x1a#.syntra.v1.GetMemberProfileResponse\x12O\n" +
 	"\fChangeMember\x12\x1e.syntra.v1.ChangeMemberRequest\x1a\x1f.syntra.v1.ChangeMemberResponse\x12[\n" +
 	"\x10GetMemberSlackId\x12\".syntra.v1.GetMemberSlackIdRequest\x1a#.syntra.v1.GetMemberSlackIdResponse\x12[\n" +
 	"\x10SetMemberSlackId\x12\".syntra.v1.SetMemberSlackIdRequest\x1a#.syntra.v1.SetMemberSlackIdResponse\x12j\n" +
@@ -3830,7 +3968,7 @@ func file_syntra_v1_administration_proto_rawDescGZIP() []byte {
 }
 
 var file_syntra_v1_administration_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_syntra_v1_administration_proto_msgTypes = make([]protoimpl.MessageInfo, 52)
+var file_syntra_v1_administration_proto_msgTypes = make([]protoimpl.MessageInfo, 54)
 var file_syntra_v1_administration_proto_goTypes = []any{
 	(MemberDependencyType)(0),              // 0: syntra.v1.MemberDependencyType
 	(MemberChangeFailure)(0),               // 1: syntra.v1.MemberChangeFailure
@@ -3870,111 +4008,116 @@ var file_syntra_v1_administration_proto_goTypes = []any{
 	(*ChangeMemberResponse)(nil),           // 35: syntra.v1.ChangeMemberResponse
 	(*ListDirectoryMembersRequest)(nil),    // 36: syntra.v1.ListDirectoryMembersRequest
 	(*ListDirectoryMembersResponse)(nil),   // 37: syntra.v1.ListDirectoryMembersResponse
-	(*MemberState)(nil),                    // 38: syntra.v1.MemberState
-	(*MemberChangeDetail)(nil),             // 39: syntra.v1.MemberChangeDetail
-	(*SaveTeamResponse)(nil),               // 40: syntra.v1.SaveTeamResponse
-	(*SetCreationPermissionResponse)(nil),  // 41: syntra.v1.SetCreationPermissionResponse
-	(*ListTeamsRequest)(nil),               // 42: syntra.v1.ListTeamsRequest
-	(*GetTeamRequest)(nil),                 // 43: syntra.v1.GetTeamRequest
-	(*GetTeamResponse)(nil),                // 44: syntra.v1.GetTeamResponse
-	(*ListTeamMembersRequest)(nil),         // 45: syntra.v1.ListTeamMembersRequest
-	(*ListTeamMembersResponse)(nil),        // 46: syntra.v1.ListTeamMembersResponse
-	(*ListAuditRequest)(nil),               // 47: syntra.v1.ListAuditRequest
-	(*ListManagedWorkspacesRequest)(nil),   // 48: syntra.v1.ListManagedWorkspacesRequest
-	(*CreateManagedWorkspaceResponse)(nil), // 49: syntra.v1.CreateManagedWorkspaceResponse
-	(*CreationAccount)(nil),                // 50: syntra.v1.CreationAccount
-	(*ListCreationAccountsRequest)(nil),    // 51: syntra.v1.ListCreationAccountsRequest
-	(*ListCreationAccountsResponse)(nil),   // 52: syntra.v1.ListCreationAccountsResponse
-	(*GetWorkspaceSettingsRequest)(nil),    // 53: syntra.v1.GetWorkspaceSettingsRequest
-	(*GetWorkspaceSettingsResponse)(nil),   // 54: syntra.v1.GetWorkspaceSettingsResponse
-	(*AdministrativeDetail)(nil),           // 55: syntra.v1.AdministrativeDetail
-	(*Workspace)(nil),                      // 56: syntra.v1.Workspace
-	(WorkspaceRole)(0),                     // 57: syntra.v1.WorkspaceRole
-	(*timestamppb.Timestamp)(nil),          // 58: google.protobuf.Timestamp
-	(*WorkspaceMember)(nil),                // 59: syntra.v1.WorkspaceMember
-	(*Invitation)(nil),                     // 60: syntra.v1.Invitation
+	(*GetMemberProfileRequest)(nil),        // 38: syntra.v1.GetMemberProfileRequest
+	(*GetMemberProfileResponse)(nil),       // 39: syntra.v1.GetMemberProfileResponse
+	(*MemberState)(nil),                    // 40: syntra.v1.MemberState
+	(*MemberChangeDetail)(nil),             // 41: syntra.v1.MemberChangeDetail
+	(*SaveTeamResponse)(nil),               // 42: syntra.v1.SaveTeamResponse
+	(*SetCreationPermissionResponse)(nil),  // 43: syntra.v1.SetCreationPermissionResponse
+	(*ListTeamsRequest)(nil),               // 44: syntra.v1.ListTeamsRequest
+	(*GetTeamRequest)(nil),                 // 45: syntra.v1.GetTeamRequest
+	(*GetTeamResponse)(nil),                // 46: syntra.v1.GetTeamResponse
+	(*ListTeamMembersRequest)(nil),         // 47: syntra.v1.ListTeamMembersRequest
+	(*ListTeamMembersResponse)(nil),        // 48: syntra.v1.ListTeamMembersResponse
+	(*ListAuditRequest)(nil),               // 49: syntra.v1.ListAuditRequest
+	(*ListManagedWorkspacesRequest)(nil),   // 50: syntra.v1.ListManagedWorkspacesRequest
+	(*CreateManagedWorkspaceResponse)(nil), // 51: syntra.v1.CreateManagedWorkspaceResponse
+	(*CreationAccount)(nil),                // 52: syntra.v1.CreationAccount
+	(*ListCreationAccountsRequest)(nil),    // 53: syntra.v1.ListCreationAccountsRequest
+	(*ListCreationAccountsResponse)(nil),   // 54: syntra.v1.ListCreationAccountsResponse
+	(*GetWorkspaceSettingsRequest)(nil),    // 55: syntra.v1.GetWorkspaceSettingsRequest
+	(*GetWorkspaceSettingsResponse)(nil),   // 56: syntra.v1.GetWorkspaceSettingsResponse
+	(*AdministrativeDetail)(nil),           // 57: syntra.v1.AdministrativeDetail
+	(*Workspace)(nil),                      // 58: syntra.v1.Workspace
+	(WorkspaceRole)(0),                     // 59: syntra.v1.WorkspaceRole
+	(*timestamppb.Timestamp)(nil),          // 60: google.protobuf.Timestamp
+	(*WorkspaceMember)(nil),                // 61: syntra.v1.WorkspaceMember
+	(*Invitation)(nil),                     // 62: syntra.v1.Invitation
 }
 var file_syntra_v1_administration_proto_depIdxs = []int32{
-	56, // 0: syntra.v1.CreateWorkspaceResponse.workspace:type_name -> syntra.v1.Workspace
-	57, // 1: syntra.v1.ChangeMemberRequest.role:type_name -> syntra.v1.WorkspaceRole
-	57, // 2: syntra.v1.ChangeMemberRequest.expected_role:type_name -> syntra.v1.WorkspaceRole
+	58, // 0: syntra.v1.CreateWorkspaceResponse.workspace:type_name -> syntra.v1.Workspace
+	59, // 1: syntra.v1.ChangeMemberRequest.role:type_name -> syntra.v1.WorkspaceRole
+	59, // 2: syntra.v1.ChangeMemberRequest.expected_role:type_name -> syntra.v1.WorkspaceRole
 	15, // 3: syntra.v1.GetMemberSlackIdResponse.state:type_name -> syntra.v1.MemberSlackId
 	15, // 4: syntra.v1.SetMemberSlackIdResponse.state:type_name -> syntra.v1.MemberSlackId
 	20, // 5: syntra.v1.GetMemberGoogleChatIdResponse.state:type_name -> syntra.v1.MemberGoogleChatId
 	20, // 6: syntra.v1.SetMemberGoogleChatIdResponse.state:type_name -> syntra.v1.MemberGoogleChatId
 	0,  // 7: syntra.v1.MemberDependency.type:type_name -> syntra.v1.MemberDependencyType
 	22, // 8: syntra.v1.GetMemberDependenciesResponse.dependencies:type_name -> syntra.v1.MemberDependency
-	38, // 9: syntra.v1.GetMemberDependenciesResponse.member:type_name -> syntra.v1.MemberState
+	40, // 9: syntra.v1.GetMemberDependenciesResponse.member:type_name -> syntra.v1.MemberState
 	25, // 10: syntra.v1.ListTeamsResponse.teams:type_name -> syntra.v1.Team
 	3,  // 11: syntra.v1.AuditEntry.typed_action:type_name -> syntra.v1.AdministrativeAction
-	55, // 12: syntra.v1.AuditEntry.typed_detail:type_name -> syntra.v1.AdministrativeDetail
-	58, // 13: syntra.v1.AuditEntry.timestamp:type_name -> google.protobuf.Timestamp
+	57, // 12: syntra.v1.AuditEntry.typed_detail:type_name -> syntra.v1.AdministrativeDetail
+	60, // 13: syntra.v1.AuditEntry.timestamp:type_name -> google.protobuf.Timestamp
 	28, // 14: syntra.v1.ListAuditResponse.entries:type_name -> syntra.v1.AuditEntry
 	32, // 15: syntra.v1.ListManagedWorkspacesResponse.workspaces:type_name -> syntra.v1.OperationalWorkspace
-	56, // 16: syntra.v1.RenameWorkspaceResponse.workspace:type_name -> syntra.v1.Workspace
-	38, // 17: syntra.v1.ChangeMemberResponse.member:type_name -> syntra.v1.MemberState
-	57, // 18: syntra.v1.ListDirectoryMembersRequest.role:type_name -> syntra.v1.WorkspaceRole
-	59, // 19: syntra.v1.ListDirectoryMembersResponse.members:type_name -> syntra.v1.WorkspaceMember
-	59, // 20: syntra.v1.MemberState.member:type_name -> syntra.v1.WorkspaceMember
-	38, // 21: syntra.v1.MemberChangeDetail.member:type_name -> syntra.v1.MemberState
-	1,  // 22: syntra.v1.MemberChangeDetail.reason:type_name -> syntra.v1.MemberChangeFailure
-	25, // 23: syntra.v1.SaveTeamResponse.team:type_name -> syntra.v1.Team
-	50, // 24: syntra.v1.SetCreationPermissionResponse.account:type_name -> syntra.v1.CreationAccount
-	2,  // 25: syntra.v1.ListTeamsRequest.archive_filter:type_name -> syntra.v1.TeamArchiveFilter
-	25, // 26: syntra.v1.GetTeamResponse.team:type_name -> syntra.v1.Team
-	57, // 27: syntra.v1.ListTeamMembersRequest.role:type_name -> syntra.v1.WorkspaceRole
-	59, // 28: syntra.v1.ListTeamMembersResponse.members:type_name -> syntra.v1.WorkspaceMember
-	3,  // 29: syntra.v1.ListAuditRequest.action_filter:type_name -> syntra.v1.AdministrativeAction
-	60, // 30: syntra.v1.CreateManagedWorkspaceResponse.invitation:type_name -> syntra.v1.Invitation
-	56, // 31: syntra.v1.CreateManagedWorkspaceResponse.workspace:type_name -> syntra.v1.Workspace
-	50, // 32: syntra.v1.ListCreationAccountsResponse.accounts:type_name -> syntra.v1.CreationAccount
-	56, // 33: syntra.v1.GetWorkspaceSettingsResponse.workspace:type_name -> syntra.v1.Workspace
-	57, // 34: syntra.v1.AdministrativeDetail.role:type_name -> syntra.v1.WorkspaceRole
-	51, // 35: syntra.v1.AdministrationService.ListCreationAccounts:input_type -> syntra.v1.ListCreationAccountsRequest
-	53, // 36: syntra.v1.AdministrationService.GetWorkspaceSettings:input_type -> syntra.v1.GetWorkspaceSettingsRequest
-	4,  // 37: syntra.v1.AdministrationService.GetCapabilities:input_type -> syntra.v1.GetCapabilitiesRequest
-	6,  // 38: syntra.v1.AdministrationService.CreateWorkspace:input_type -> syntra.v1.CreateWorkspaceRequest
-	8,  // 39: syntra.v1.AdministrationService.RenameWorkspace:input_type -> syntra.v1.RenameWorkspaceRequest
-	36, // 40: syntra.v1.AdministrationService.ListDirectoryMembers:input_type -> syntra.v1.ListDirectoryMembersRequest
-	10, // 41: syntra.v1.AdministrationService.ChangeMember:input_type -> syntra.v1.ChangeMemberRequest
-	11, // 42: syntra.v1.AdministrationService.GetMemberSlackId:input_type -> syntra.v1.GetMemberSlackIdRequest
-	13, // 43: syntra.v1.AdministrationService.SetMemberSlackId:input_type -> syntra.v1.SetMemberSlackIdRequest
-	16, // 44: syntra.v1.AdministrationService.GetMemberGoogleChatId:input_type -> syntra.v1.GetMemberGoogleChatIdRequest
-	18, // 45: syntra.v1.AdministrationService.SetMemberGoogleChatId:input_type -> syntra.v1.SetMemberGoogleChatIdRequest
-	21, // 46: syntra.v1.AdministrationService.GetMemberDependencies:input_type -> syntra.v1.GetMemberDependenciesRequest
-	42, // 47: syntra.v1.AdministrationService.ListTeams:input_type -> syntra.v1.ListTeamsRequest
-	43, // 48: syntra.v1.AdministrationService.GetTeam:input_type -> syntra.v1.GetTeamRequest
-	45, // 49: syntra.v1.AdministrationService.ListTeamMembers:input_type -> syntra.v1.ListTeamMembersRequest
-	27, // 50: syntra.v1.AdministrationService.SaveTeam:input_type -> syntra.v1.SaveTeamRequest
-	47, // 51: syntra.v1.AdministrationService.ListAudit:input_type -> syntra.v1.ListAuditRequest
-	30, // 52: syntra.v1.AdministrationService.SetCreationPermission:input_type -> syntra.v1.SetCreationPermissionRequest
-	31, // 53: syntra.v1.AdministrationService.CreateManagedWorkspace:input_type -> syntra.v1.CreateManagedWorkspaceRequest
-	48, // 54: syntra.v1.AdministrationService.ListManagedWorkspaces:input_type -> syntra.v1.ListManagedWorkspacesRequest
-	52, // 55: syntra.v1.AdministrationService.ListCreationAccounts:output_type -> syntra.v1.ListCreationAccountsResponse
-	54, // 56: syntra.v1.AdministrationService.GetWorkspaceSettings:output_type -> syntra.v1.GetWorkspaceSettingsResponse
-	5,  // 57: syntra.v1.AdministrationService.GetCapabilities:output_type -> syntra.v1.GetCapabilitiesResponse
-	7,  // 58: syntra.v1.AdministrationService.CreateWorkspace:output_type -> syntra.v1.CreateWorkspaceResponse
-	34, // 59: syntra.v1.AdministrationService.RenameWorkspace:output_type -> syntra.v1.RenameWorkspaceResponse
-	37, // 60: syntra.v1.AdministrationService.ListDirectoryMembers:output_type -> syntra.v1.ListDirectoryMembersResponse
-	35, // 61: syntra.v1.AdministrationService.ChangeMember:output_type -> syntra.v1.ChangeMemberResponse
-	12, // 62: syntra.v1.AdministrationService.GetMemberSlackId:output_type -> syntra.v1.GetMemberSlackIdResponse
-	14, // 63: syntra.v1.AdministrationService.SetMemberSlackId:output_type -> syntra.v1.SetMemberSlackIdResponse
-	17, // 64: syntra.v1.AdministrationService.GetMemberGoogleChatId:output_type -> syntra.v1.GetMemberGoogleChatIdResponse
-	19, // 65: syntra.v1.AdministrationService.SetMemberGoogleChatId:output_type -> syntra.v1.SetMemberGoogleChatIdResponse
-	23, // 66: syntra.v1.AdministrationService.GetMemberDependencies:output_type -> syntra.v1.GetMemberDependenciesResponse
-	26, // 67: syntra.v1.AdministrationService.ListTeams:output_type -> syntra.v1.ListTeamsResponse
-	44, // 68: syntra.v1.AdministrationService.GetTeam:output_type -> syntra.v1.GetTeamResponse
-	46, // 69: syntra.v1.AdministrationService.ListTeamMembers:output_type -> syntra.v1.ListTeamMembersResponse
-	40, // 70: syntra.v1.AdministrationService.SaveTeam:output_type -> syntra.v1.SaveTeamResponse
-	29, // 71: syntra.v1.AdministrationService.ListAudit:output_type -> syntra.v1.ListAuditResponse
-	41, // 72: syntra.v1.AdministrationService.SetCreationPermission:output_type -> syntra.v1.SetCreationPermissionResponse
-	49, // 73: syntra.v1.AdministrationService.CreateManagedWorkspace:output_type -> syntra.v1.CreateManagedWorkspaceResponse
-	33, // 74: syntra.v1.AdministrationService.ListManagedWorkspaces:output_type -> syntra.v1.ListManagedWorkspacesResponse
-	55, // [55:75] is the sub-list for method output_type
-	35, // [35:55] is the sub-list for method input_type
-	35, // [35:35] is the sub-list for extension type_name
-	35, // [35:35] is the sub-list for extension extendee
-	0,  // [0:35] is the sub-list for field type_name
+	58, // 16: syntra.v1.RenameWorkspaceResponse.workspace:type_name -> syntra.v1.Workspace
+	40, // 17: syntra.v1.ChangeMemberResponse.member:type_name -> syntra.v1.MemberState
+	59, // 18: syntra.v1.ListDirectoryMembersRequest.role:type_name -> syntra.v1.WorkspaceRole
+	61, // 19: syntra.v1.ListDirectoryMembersResponse.members:type_name -> syntra.v1.WorkspaceMember
+	59, // 20: syntra.v1.GetMemberProfileResponse.role:type_name -> syntra.v1.WorkspaceRole
+	61, // 21: syntra.v1.MemberState.member:type_name -> syntra.v1.WorkspaceMember
+	40, // 22: syntra.v1.MemberChangeDetail.member:type_name -> syntra.v1.MemberState
+	1,  // 23: syntra.v1.MemberChangeDetail.reason:type_name -> syntra.v1.MemberChangeFailure
+	25, // 24: syntra.v1.SaveTeamResponse.team:type_name -> syntra.v1.Team
+	52, // 25: syntra.v1.SetCreationPermissionResponse.account:type_name -> syntra.v1.CreationAccount
+	2,  // 26: syntra.v1.ListTeamsRequest.archive_filter:type_name -> syntra.v1.TeamArchiveFilter
+	25, // 27: syntra.v1.GetTeamResponse.team:type_name -> syntra.v1.Team
+	59, // 28: syntra.v1.ListTeamMembersRequest.role:type_name -> syntra.v1.WorkspaceRole
+	61, // 29: syntra.v1.ListTeamMembersResponse.members:type_name -> syntra.v1.WorkspaceMember
+	3,  // 30: syntra.v1.ListAuditRequest.action_filter:type_name -> syntra.v1.AdministrativeAction
+	62, // 31: syntra.v1.CreateManagedWorkspaceResponse.invitation:type_name -> syntra.v1.Invitation
+	58, // 32: syntra.v1.CreateManagedWorkspaceResponse.workspace:type_name -> syntra.v1.Workspace
+	52, // 33: syntra.v1.ListCreationAccountsResponse.accounts:type_name -> syntra.v1.CreationAccount
+	58, // 34: syntra.v1.GetWorkspaceSettingsResponse.workspace:type_name -> syntra.v1.Workspace
+	59, // 35: syntra.v1.AdministrativeDetail.role:type_name -> syntra.v1.WorkspaceRole
+	53, // 36: syntra.v1.AdministrationService.ListCreationAccounts:input_type -> syntra.v1.ListCreationAccountsRequest
+	55, // 37: syntra.v1.AdministrationService.GetWorkspaceSettings:input_type -> syntra.v1.GetWorkspaceSettingsRequest
+	4,  // 38: syntra.v1.AdministrationService.GetCapabilities:input_type -> syntra.v1.GetCapabilitiesRequest
+	6,  // 39: syntra.v1.AdministrationService.CreateWorkspace:input_type -> syntra.v1.CreateWorkspaceRequest
+	8,  // 40: syntra.v1.AdministrationService.RenameWorkspace:input_type -> syntra.v1.RenameWorkspaceRequest
+	36, // 41: syntra.v1.AdministrationService.ListDirectoryMembers:input_type -> syntra.v1.ListDirectoryMembersRequest
+	38, // 42: syntra.v1.AdministrationService.GetMemberProfile:input_type -> syntra.v1.GetMemberProfileRequest
+	10, // 43: syntra.v1.AdministrationService.ChangeMember:input_type -> syntra.v1.ChangeMemberRequest
+	11, // 44: syntra.v1.AdministrationService.GetMemberSlackId:input_type -> syntra.v1.GetMemberSlackIdRequest
+	13, // 45: syntra.v1.AdministrationService.SetMemberSlackId:input_type -> syntra.v1.SetMemberSlackIdRequest
+	16, // 46: syntra.v1.AdministrationService.GetMemberGoogleChatId:input_type -> syntra.v1.GetMemberGoogleChatIdRequest
+	18, // 47: syntra.v1.AdministrationService.SetMemberGoogleChatId:input_type -> syntra.v1.SetMemberGoogleChatIdRequest
+	21, // 48: syntra.v1.AdministrationService.GetMemberDependencies:input_type -> syntra.v1.GetMemberDependenciesRequest
+	44, // 49: syntra.v1.AdministrationService.ListTeams:input_type -> syntra.v1.ListTeamsRequest
+	45, // 50: syntra.v1.AdministrationService.GetTeam:input_type -> syntra.v1.GetTeamRequest
+	47, // 51: syntra.v1.AdministrationService.ListTeamMembers:input_type -> syntra.v1.ListTeamMembersRequest
+	27, // 52: syntra.v1.AdministrationService.SaveTeam:input_type -> syntra.v1.SaveTeamRequest
+	49, // 53: syntra.v1.AdministrationService.ListAudit:input_type -> syntra.v1.ListAuditRequest
+	30, // 54: syntra.v1.AdministrationService.SetCreationPermission:input_type -> syntra.v1.SetCreationPermissionRequest
+	31, // 55: syntra.v1.AdministrationService.CreateManagedWorkspace:input_type -> syntra.v1.CreateManagedWorkspaceRequest
+	50, // 56: syntra.v1.AdministrationService.ListManagedWorkspaces:input_type -> syntra.v1.ListManagedWorkspacesRequest
+	54, // 57: syntra.v1.AdministrationService.ListCreationAccounts:output_type -> syntra.v1.ListCreationAccountsResponse
+	56, // 58: syntra.v1.AdministrationService.GetWorkspaceSettings:output_type -> syntra.v1.GetWorkspaceSettingsResponse
+	5,  // 59: syntra.v1.AdministrationService.GetCapabilities:output_type -> syntra.v1.GetCapabilitiesResponse
+	7,  // 60: syntra.v1.AdministrationService.CreateWorkspace:output_type -> syntra.v1.CreateWorkspaceResponse
+	34, // 61: syntra.v1.AdministrationService.RenameWorkspace:output_type -> syntra.v1.RenameWorkspaceResponse
+	37, // 62: syntra.v1.AdministrationService.ListDirectoryMembers:output_type -> syntra.v1.ListDirectoryMembersResponse
+	39, // 63: syntra.v1.AdministrationService.GetMemberProfile:output_type -> syntra.v1.GetMemberProfileResponse
+	35, // 64: syntra.v1.AdministrationService.ChangeMember:output_type -> syntra.v1.ChangeMemberResponse
+	12, // 65: syntra.v1.AdministrationService.GetMemberSlackId:output_type -> syntra.v1.GetMemberSlackIdResponse
+	14, // 66: syntra.v1.AdministrationService.SetMemberSlackId:output_type -> syntra.v1.SetMemberSlackIdResponse
+	17, // 67: syntra.v1.AdministrationService.GetMemberGoogleChatId:output_type -> syntra.v1.GetMemberGoogleChatIdResponse
+	19, // 68: syntra.v1.AdministrationService.SetMemberGoogleChatId:output_type -> syntra.v1.SetMemberGoogleChatIdResponse
+	23, // 69: syntra.v1.AdministrationService.GetMemberDependencies:output_type -> syntra.v1.GetMemberDependenciesResponse
+	26, // 70: syntra.v1.AdministrationService.ListTeams:output_type -> syntra.v1.ListTeamsResponse
+	46, // 71: syntra.v1.AdministrationService.GetTeam:output_type -> syntra.v1.GetTeamResponse
+	48, // 72: syntra.v1.AdministrationService.ListTeamMembers:output_type -> syntra.v1.ListTeamMembersResponse
+	42, // 73: syntra.v1.AdministrationService.SaveTeam:output_type -> syntra.v1.SaveTeamResponse
+	29, // 74: syntra.v1.AdministrationService.ListAudit:output_type -> syntra.v1.ListAuditResponse
+	43, // 75: syntra.v1.AdministrationService.SetCreationPermission:output_type -> syntra.v1.SetCreationPermissionResponse
+	51, // 76: syntra.v1.AdministrationService.CreateManagedWorkspace:output_type -> syntra.v1.CreateManagedWorkspaceResponse
+	33, // 77: syntra.v1.AdministrationService.ListManagedWorkspaces:output_type -> syntra.v1.ListManagedWorkspacesResponse
+	57, // [57:78] is the sub-list for method output_type
+	36, // [36:57] is the sub-list for method input_type
+	36, // [36:36] is the sub-list for extension type_name
+	36, // [36:36] is the sub-list for extension extendee
+	0,  // [0:36] is the sub-list for field type_name
 }
 
 func init() { file_syntra_v1_administration_proto_init() }
@@ -3984,14 +4127,14 @@ func file_syntra_v1_administration_proto_init() {
 	}
 	file_syntra_v1_identity_proto_init()
 	file_syntra_v1_administration_proto_msgTypes[26].OneofWrappers = []any{}
-	file_syntra_v1_administration_proto_msgTypes[51].OneofWrappers = []any{}
+	file_syntra_v1_administration_proto_msgTypes[53].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_syntra_v1_administration_proto_rawDesc), len(file_syntra_v1_administration_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   52,
+			NumMessages:   54,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -1,0 +1,283 @@
+syntax = "proto3";
+
+package syntra.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "syntra.local/mcp/gen/syntra/v1;syntrav1";
+
+// All IDs are canonical lowercase non-nil UUIDs scoped to the requested
+// workspace and thread. All revision tokens are opaque, canonical unpadded
+// base64url encodings of 32 bytes (43 characters).
+//
+// Each mutation requires a request_id. The server binds the exact versioned
+// request to workspace, actor, RPC and request_id, including the authenticated
+// connection for tool publication. After current authorization and visibility
+// checks, an exact committed replay skips fresh-write preconditions, including
+// thread state and revisions. Reusing the key with a different payload or
+// connection fails Aborted. Stale comparison tokens also fail Aborted.
+// Fresh writes require an open published thread. Visible closed threads are
+// read-only. Missing, inaccessible and pending threads fail NotFound.
+// Unauthorized operations on a visible thread fail PermissionDenied. A valid
+// request with an ineligible target or state fails FailedPrecondition.
+service MilestoneService {
+  // Web human only. Returns the bounded projection of the source thread.
+  rpc ListMilestones(ListMilestonesRequest) returns (ListMilestonesResponse);
+  // Web participant or workspace administrator. Publishes, optionally pins,
+  // and appends one publication event. A full thread fails ResourceExhausted.
+  rpc PublishMilestone(PublishMilestoneRequest) returns (PublishMilestoneResponse);
+  // Tool connection only, with explicit PUBLISH_MILESTONE capability.
+  // The account must be a participant or workspace administrator.
+  // A full thread fails ResourceExhausted. The receipt is minimal, even on replay.
+  rpc PublishMilestoneFromTool(PublishMilestoneFromToolRequest) returns (PublishMilestoneFromToolResponse);
+  // Web participant or administrator. A pending step is actionable if flexible
+  // or if it is the first incomplete step in sequential mode. One event records
+  // the confirmation, including a goal transition when the last step completes.
+  rpc CompleteMilestoneStep(CompleteMilestoneStepRequest) returns (CompleteMilestoneStepResponse);
+  // Web participant or administrator. Reopens a completed step and, in
+  // sequential mode, all later completed steps. Appends one event for the change.
+  rpc ReopenMilestoneStep(ReopenMilestoneStepRequest) returns (ReopenMilestoneStepResponse);
+  // Web publisher with current interaction rights or workspace administrator.
+  // Irreversible. Keeps existing confirmations, clears a matching pin and
+  // appends one annulment event.
+  rpc AnnulMilestone(AnnulMilestoneRequest) returns (AnnulMilestoneResponse);
+  // Web participant or administrator. Sets or replaces the shared pin.
+  // Annulled milestones are ineligible. Pin changes append no event.
+  rpc PinMilestone(PinMilestoneRequest) returns (PinMilestoneResponse);
+  // Web participant or administrator. Clears the shared pin with comparison.
+  // The cleared pin keeps its new revision. Unpinning appends no event.
+  rpc UnpinMilestone(UnpinMilestoneRequest) returns (UnpinMilestoneResponse);
+}
+
+enum MilestoneMode {
+  MILESTONE_MODE_UNSPECIFIED = 0;
+  MILESTONE_MODE_SEQUENTIAL = 1;
+  MILESTONE_MODE_FLEXIBLE = 2;
+}
+
+enum MilestoneStatus {
+  MILESTONE_STATUS_UNSPECIFIED = 0;
+  MILESTONE_STATUS_PENDING = 1;
+  MILESTONE_STATUS_IN_PROGRESS = 2;
+  MILESTONE_STATUS_COMPLETED = 3;
+  MILESTONE_STATUS_ANNULLED = 4;
+}
+
+enum MilestoneGoalTransitionKind {
+  MILESTONE_GOAL_TRANSITION_KIND_UNSPECIFIED = 0;
+  MILESTONE_GOAL_TRANSITION_KIND_COMPLETED = 1;
+  MILESTONE_GOAL_TRANSITION_KIND_REOPENED = 2;
+}
+
+// Shared web/tool publication input. The exact published definition is frozen.
+message MilestoneDefinition {
+  // Single-line plain text, nonblank, 1..120 Unicode scalars (at most 480 bytes).
+  string name = 1;
+  // Optional multiline plain text, 0..1000 scalars (at most 4000 bytes).
+  string description = 2;
+  // Required. Editors default to SEQUENTIAL before review.
+  MilestoneMode mode = 3;
+  // 1..20 single-line nonblank plain-text labels in execution order, each
+  // 1..200 scalars (at most 800 bytes). The collaboration RPC request budget
+  // (512 KiB) also applies.
+  repeated string step_labels = 4;
+}
+
+message MilestoneStep {
+  string id = 1;
+  string label = 2;
+  // Changes when this step is completed or reopened, including a cascade.
+  string revision = 3;
+  // Both completion fields are present together, absent for an incomplete step.
+  optional string completed_by_user_id = 4;
+  google.protobuf.Timestamp completed_at = 5;
+}
+
+message MilestoneGoalTransition {
+  MilestoneGoalTransitionKind kind = 1;
+  string actor_user_id = 2;
+  google.protobuf.Timestamp occurred_at = 3;
+}
+
+message Milestone {
+  string id = 1;
+  string author_user_id = 2;
+  string name = 3;
+  string description = 4;
+  MilestoneMode mode = 5;
+  // Stable publication position, independent of subsequent progress or pinning.
+  google.protobuf.Timestamp published_at = 6;
+  // Changes on every progress write and annulment. Pin changes leave it intact.
+  string revision = 7;
+  // All steps in frozen definition order. Derive the fraction from completed
+  // steps and the percentage by rounding 100 * completed / total.
+  repeated MilestoneStep steps = 8;
+  // Derived from zero, some or all steps complete, with annulment overriding it.
+  MilestoneStatus status = 9;
+  // Latest goal completion or reopening by event sequence, absent if neither
+  // occurred. Individual step changes below goal completion leave it intact.
+  MilestoneGoalTransition latest_goal_transition = 10;
+  // True only for a currently authorized publisher or administrator, in an
+  // open thread and on a milestone that has not already been annulled.
+  bool can_annul = 11;
+}
+
+message MilestonePin {
+  // Absent when clear.
+  optional string milestone_id = 1;
+  // Always present, including on a virgin or previously cleared pin. A change
+  // of selection advances the token. Reapplying the current selection is a no-op.
+  string revision = 2;
+}
+
+message ThreadMilestones {
+  string workspace_id = 1;
+  string thread_id = 2;
+  // At most 20, including annulled and completed. Sorted by (published_at, id)
+  // ascending. Only this thread's own cards are included.
+  repeated Milestone milestones = 3;
+  // Always present, even if clear.
+  MilestonePin pin = 4;
+  // True for a participant or workspace administrator in an open thread.
+  // Card status, step state and the publication cap impose further conditions.
+  bool can_interact = 5;
+}
+
+message ListMilestonesRequest {
+  string workspace_id = 1;
+  string thread_id = 2;
+}
+
+message ListMilestonesResponse {
+  ThreadMilestones projection = 1;
+}
+
+message PublishMilestoneRequest {
+  string workspace_id = 1;
+  string thread_id = 2;
+  string request_id = 3;
+  MilestoneDefinition definition = 4;
+  // Present to publish and pin atomically, including replacing a selection.
+  // Must equal the revision shown at confirmation, even for a clear pin.
+  optional string expected_pin_revision = 5;
+}
+
+message PublishMilestoneResponse {
+  // The original publication ID. Other web mutations need only the projection.
+  string milestone_id = 1;
+  // Current authorized projection, also when replaying a committed response.
+  ThreadMilestones projection = 2;
+}
+
+message PublishMilestoneFromToolRequest {
+  string workspace_id = 1;
+  string thread_id = 2;
+  string request_id = 3;
+  MilestoneDefinition definition = 4;
+  // Decode strictly: a pin key (even false or null), any other unknown JSON
+  // key, or an unknown wire field in this request or its definition is invalid.
+  reserved 5;
+  reserved "pin", "expected_pin_revision";
+  // Must equal "reviewed". This is the caller's attestation of explicit human
+  // approval of the exact destination and definition in the host conversation.
+  string outbound_approval = 6;
+}
+
+message PublishMilestoneFromToolResponse {
+  string workspace_id = 1;
+  string thread_id = 2;
+  string milestone_id = 3;
+}
+
+message CompleteMilestoneStepRequest {
+  string workspace_id = 1;
+  string thread_id = 2;
+  string milestone_id = 3;
+  string step_id = 4;
+  string request_id = 5;
+  // Compare only this step's revision, then enforce the current mode and prefix.
+  string expected_step_revision = 6;
+}
+
+message CompleteMilestoneStepResponse {
+  ThreadMilestones projection = 1;
+}
+
+message ReopenMilestoneStepRequest {
+  string workspace_id = 1;
+  string thread_id = 2;
+  string milestone_id = 3;
+  string step_id = 4;
+  string request_id = 5;
+  // Binds the previewed cascade to the exact milestone progress. On a stale
+  // revision, reload and confirm the affected step list again.
+  string expected_milestone_revision = 6;
+  // Nonblank multiline plain text, 1..1000 scalars (at most 4000 bytes).
+  string reason = 7;
+}
+
+message ReopenMilestoneStepResponse {
+  ThreadMilestones projection = 1;
+}
+
+message AnnulMilestoneRequest {
+  string workspace_id = 1;
+  string thread_id = 2;
+  string milestone_id = 3;
+  string request_id = 4;
+  string expected_milestone_revision = 5;
+  // Nonblank multiline plain text, 1..1000 scalars (at most 4000 bytes).
+  string reason = 6;
+}
+
+message AnnulMilestoneResponse {
+  ThreadMilestones projection = 1;
+}
+
+message PinMilestoneRequest {
+  string workspace_id = 1;
+  string thread_id = 2;
+  string milestone_id = 3;
+  string request_id = 4;
+  // Compare the pin shown at confirmation, including an empty selection.
+  string expected_pin_revision = 5;
+}
+
+message PinMilestoneResponse {
+  ThreadMilestones projection = 1;
+}
+
+message UnpinMilestoneRequest {
+  string workspace_id = 1;
+  string thread_id = 2;
+  string request_id = 3;
+  // Binds the exact pin selection to clear.
+  string expected_pin_revision = 4;
+}
+
+message UnpinMilestoneResponse {
+  ThreadMilestones projection = 1;
+}
+
+message MilestoneActivityStep {
+  string id = 1;
+  string label = 2;
+}
+
+// Human-only ThreadEvent payload. ThreadEvent carries actor, occurrence time
+// and the causal sequence. Labels come from the frozen milestone definition.
+message MilestoneActivity {
+  string milestone_id = 1;
+  string milestone_name = 2;
+  // The selected step for completion or reopening, otherwise absent.
+  MilestoneActivityStep step = 3;
+  // On reopening only. Includes the selected step first, then any later
+  // cleared steps in definition order. Empty for other event kinds.
+  repeated MilestoneActivityStep reopened_steps = 4;
+  // Required for step reopening and annulment, empty for other event kinds.
+  string reason = 5;
+  // Only set when this event reaches completion or reopens a completed goal.
+  MilestoneGoalTransitionKind goal_transition = 6;
+  // Only true for tool publication. Connection IDs and labels are private.
+  bool published_through_agent = 7;
+}

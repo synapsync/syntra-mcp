@@ -155,6 +155,8 @@ func clientContent(name string, c *v1.AuthoredContent, owner string) error {
 // loading a local profile. Authentication and retained-base checks remain in App.
 func ValidateLocalContentRequest(target proto.Message, baseID string) error {
 	switch q := target.(type) {
+	case *v1.PublishMilestoneFromToolRequest:
+		return validateMilestoneRequest(q)
 	case *v1.DiscardContentRequest:
 		if q == nil || baseID != "" {
 			return clientField("request", "is required and takes no --base")

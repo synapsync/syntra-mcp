@@ -1348,7 +1348,7 @@ func TestCompiledCLICloseThread(t *testing.T) {
 	app.store.Close()
 	requestID := request().RequestId
 	args := []string{"close-thread", "--profile-dir", dir, "--workspace", workspaceID, "--thread", threadID,
-		"--revision", rev(88), "--kind", "without-validation", "--reason", "Closed by workspace admin", "--request-id", requestID}
+		"--revision", rev(88), "--reason", "Closed by workspace admin", "--request-id", requestID}
 	raw, err := cliCall(t, binary, args...)
 	if err != nil {
 		t.Fatalf("close-thread: %v %s", err, raw)
@@ -1356,7 +1356,7 @@ func TestCompiledCLICloseThread(t *testing.T) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	want := &v1.CloseThreadRequest{WorkspaceId: workspaceID, ThreadId: threadID, ExpectedRevision: rev(88),
-		Kind: v1.ClosureKind_CLOSURE_KIND_WITHOUT_VALIDATION, Reason: "Closed by workspace admin", RequestId: requestID}
+		Kind: v1.ClosureKind_CLOSURE_KIND_VALIDATED, Reason: "Closed by workspace admin", RequestId: requestID}
 	if !proto.Equal(f.closeRequest, want) {
 		t.Fatalf("close payload: got %v, want %v", f.closeRequest, want)
 	}

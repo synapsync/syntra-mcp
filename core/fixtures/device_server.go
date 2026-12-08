@@ -333,7 +333,7 @@ func normalizeIntent(input *v1.BeginLoginRequest) (*v1.BeginLoginRequest, []byte
 		return nil, nil, errors.New("invalid capabilities")
 	}
 	for i, c := range in.Capabilities {
-		if c < 1 || c > v1.ToolCapability_TOOL_CAPABILITY_WORK_QUEUE || (i > 0 && c == in.Capabilities[i-1]) || (c == 3 && !slices.Contains(in.Capabilities, v1.ToolCapability_TOOL_CAPABILITY_PREPARE)) {
+		if c < 1 || c > v1.ToolCapability_TOOL_CAPABILITY_PUBLISH_MILESTONE || (i > 0 && c == in.Capabilities[i-1]) || (c == 3 && !slices.Contains(in.Capabilities, v1.ToolCapability_TOOL_CAPABILITY_PREPARE)) {
 			return nil, nil, errors.New("invalid capabilities")
 		}
 	}

@@ -93,6 +93,7 @@ type apiFixture struct {
 	externalSource                 *v1.ExternalThreadSource
 	attachments                    []*v1.AttachmentDescriptor
 	listThreadRefs                 func(*v1.ListThreadReferencesRequest) (*connect.Response[v1.ListThreadReferencesResponse], error)
+	milestone                      http.Handler
 }
 
 func (f *apiFixture) ForkThread(_ context.Context, r *connect.Request[v1.ForkThreadRequest]) (*connect.Response[v1.ForkThreadResponse], error) {
@@ -474,7 +475,7 @@ type commandResult struct {
 }
 
 func runBrowserCLI(f *setup) (*exec.Cmd, <-chan commandResult) {
-	cmd := exec.Command(f.binary, "login", "--profile-dir", f.dir, "--api", f.apiURL, "--browser-origin", "https://syntra.example.test", "--no-browser", "--lifetime-seconds", "600", "--timeout", "30s", "--prepare", "--publish", "--work-queue")
+	cmd := exec.Command(f.binary, "login", "--profile-dir", f.dir, "--api", f.apiURL, "--browser-origin", "https://syntra.example.test", "--no-browser", "--lifetime-seconds", "600", "--timeout", "30s", "--prepare", "--publish", "--work-queue", "--publish-milestone")
 	cmd.Env = testsupport.FixtureCLIEnv()
 	result := make(chan commandResult, 1)
 	var stdout, stderr safeBuffer
@@ -531,6 +532,16 @@ func fixture(t *testing.T, attachments ...http.Handler) *setup {
 	mux.Handle(syntrav1connect.NewThreadServiceHandler(f))
 	mux.Handle(syntrav1connect.NewMessageServiceHandler(f))
 	mux.Handle(syntrav1connect.NewWorkQueueServiceHandler(f))
+	mux.Handle(syntrav1connect.MilestoneServicePublishMilestoneFromToolProcedure, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		f.mu.Lock()
+		handler := f.milestone
+		f.mu.Unlock()
+		if handler == nil {
+			http.NotFound(w, r)
+			return
+		}
+		handler.ServeHTTP(w, r)
+	}))
 	if len(attachments) > 0 {
 		mux.Handle("/attachments/", attachments[0])
 	}
@@ -1026,7 +1037,7 @@ func TestForkProcessCLIParity(t *testing.T) {
 }
 
 func TestMCPActualProcessCLIParity(t *testing.T) {
-	expectedTools := []string{"identity", "workspaces", "projects", "teams", "members", "resolve", "threads", "thread", "messages", "ancestry", "references", "snapshot", "prepare", "link", "publish", "discard", "retry", "add-participant", "fork", "reply", "upload_attachment", "delete_staged_attachment", "download_attachment", "read_attachment_text", "queue-list", "queue-take", "queue-heartbeat", "queue-release", "queue-complete"}
+	expectedTools := []string{"identity", "workspaces", "projects", "teams", "members", "resolve", "threads", "thread", "messages", "ancestry", "references", "snapshot", "prepare", "link", "publish", "publish-milestone", "discard", "retry", "add-participant", "fork", "reply", "upload_attachment", "delete_staged_attachment", "download_attachment", "read_attachment_text", "queue-list", "queue-take", "queue-heartbeat", "queue-release", "queue-complete"}
 	f := fixture(t)
 	p := spawn(t, f)
 	p.init(t)
@@ -1181,7 +1192,7 @@ func TestBrowserCLIRecoveryThenMCPProcess(t *testing.T) {
 	}
 	approve := connect.NewRequest(&v1.ApproveLoginRequest{
 		UserCode: fixtures.UserCode, ExpectedFingerprint: append([]byte(nil), preview.Msg.Request.Fingerprint...),
-		Capabilities:     []v1.ToolCapability{v1.ToolCapability_TOOL_CAPABILITY_READ, v1.ToolCapability_TOOL_CAPABILITY_PREPARE, v1.ToolCapability_TOOL_CAPABILITY_WORK_QUEUE},
+		Capabilities:     []v1.ToolCapability{v1.ToolCapability_TOOL_CAPABILITY_READ, v1.ToolCapability_TOOL_CAPABILITY_PREPARE, v1.ToolCapability_TOOL_CAPABILITY_WORK_QUEUE, v1.ToolCapability_TOOL_CAPABILITY_PUBLISH_MILESTONE},
 		ExpiresInSeconds: 300,
 	})
 	approve.Header().Set("Authorization", fixtures.HumanAuthorization)
@@ -1208,8 +1219,8 @@ func TestBrowserCLIRecoveryThenMCPProcess(t *testing.T) {
 	if len(requests) != 2 || !proto.Equal(requests[0], requests[1]) || requests[0].RequestId != pending.RequestID || device.approvals.Load() != 1 {
 		t.Fatal("browser restart changed the intent or issued a duplicate consent connection")
 	}
-	if !equalCapabilities(requests[0].Capabilities, []v1.ToolCapability{1, 2, 3, 5}) {
-		t.Fatal("browser login did not request WORK_QUEUE with the other requested permissions")
+	if !equalCapabilities(requests[0].Capabilities, []v1.ToolCapability{1, 2, 3, 5, 6}) {
+		t.Fatal("browser login did not request the explicit queue and milestone permissions")
 	}
 
 	store, err = toolclient.OpenStore(context.Background(), f.dir)
@@ -1233,7 +1244,7 @@ func TestBrowserCLIRecoveryThenMCPProcess(t *testing.T) {
 	process.next++
 	process.send(t, []byte(fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"method":"tools/list","params":{}}`, process.next)))
 	listed := process.receive(t)
-	expectedTools := []string{"identity", "workspaces", "projects", "teams", "members", "resolve", "threads", "thread", "messages", "ancestry", "references", "snapshot", "prepare", "link", "publish", "discard", "retry", "add-participant", "fork", "reply", "upload_attachment", "delete_staged_attachment", "download_attachment", "read_attachment_text", "queue-list", "queue-take", "queue-heartbeat", "queue-release", "queue-complete"}
+	expectedTools := []string{"identity", "workspaces", "projects", "teams", "members", "resolve", "threads", "thread", "messages", "ancestry", "references", "snapshot", "prepare", "link", "publish", "publish-milestone", "discard", "retry", "add-participant", "fork", "reply", "upload_attachment", "delete_staged_attachment", "download_attachment", "read_attachment_text", "queue-list", "queue-take", "queue-heartbeat", "queue-release", "queue-complete"}
 	var catalog struct {
 		Tools []struct {
 			Name string `json:"name"`

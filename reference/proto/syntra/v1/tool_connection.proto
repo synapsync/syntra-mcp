@@ -19,6 +19,9 @@ enum ToolCapability {
   TOOL_CAPABILITY_PUBLISH = 3;
   TOOL_CAPABILITY_MARK_READ = 4;
   TOOL_CAPABILITY_WORK_QUEUE = 5;
+  // Explicit opt-in for PublishMilestoneFromTool only. Independent of message
+  // PREPARE and PUBLISH. Excluded from defaults and existing grants.
+  TOOL_CAPABILITY_PUBLISH_MILESTONE = 6;
 }
 enum ToolConnectionState {
   TOOL_CONNECTION_STATE_UNSPECIFIED = 0;

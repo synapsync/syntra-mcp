@@ -24,15 +24,25 @@ type App struct {
 }
 
 func NewApp(ctx context.Context, c *Client, s *Store) (*App, error) {
+	a, e := NewRetryApp(c, s)
+	if e != nil {
+		return nil, e
+	}
+	if _, e = a.Identity(ctx); e != nil {
+		return nil, e
+	}
+	return a, nil
+}
+
+// NewRetryApp loads the profile before checking live identity so RetryOutbound
+// can identify a retained attempt even when its original connection is denied.
+func NewRetryApp(c *Client, s *Store) (*App, error) {
 	if c == nil || s == nil {
 		return nil, ErrProfile
 	}
 	p, e := s.Load()
 	if e != nil {
 		return nil, ProfileError(s.dir, e)
-	}
-	if _, e = c.Identity(ctx, p); e != nil {
-		return nil, ConnectionError(s.dir, p, e)
 	}
 	return &App{c, s, p}, nil
 }

@@ -388,7 +388,7 @@ func TestDeviceFixtureNormalizationRejectsInvalidIntent(t *testing.T) {
 	for _, change := range []func(*v1.BeginLoginRequest){
 		func(in *v1.BeginLoginRequest) { in.Capabilities = []v1.ToolCapability{1, 1} },
 		func(in *v1.BeginLoginRequest) { in.Capabilities = []v1.ToolCapability{1, 3} },
-		func(in *v1.BeginLoginRequest) { in.Capabilities = []v1.ToolCapability{1, 6} },
+		func(in *v1.BeginLoginRequest) { in.Capabilities = []v1.ToolCapability{1, 7} },
 		func(in *v1.BeginLoginRequest) { in.Label = "   " },
 		func(in *v1.BeginLoginRequest) { in.Label = "line\n" },
 		func(in *v1.BeginLoginRequest) { in.ProofDigest = append([]byte(nil), in.SecretDigest...) },

@@ -71,6 +71,9 @@ func openApp(ctx context.Context, cfg Config, name string, args *arguments) (*to
 	}
 	p, e := store.Load()
 	if e != nil {
+		if name == "retry" {
+			return fail(store.RetryProfileError(args.requestID, e))
+		}
 		return fail(toolclient.ProfileError(cfg.ProfileDir, e))
 	}
 	if cfg.APIOrigin != "" && cfg.APIOrigin != p.Config.APIOrigin {
@@ -83,7 +86,12 @@ func openApp(ctx context.Context, cfg Config, name string, args *arguments) (*to
 	if e != nil {
 		return fail(e)
 	}
-	app, e := toolclient.NewApp(ctx, client, store)
+	var app *toolclient.App
+	if name == "retry" || name == "publish-milestone" {
+		app, e = toolclient.NewRetryApp(client, store)
+	} else {
+		app, e = toolclient.NewApp(ctx, client, store)
+	}
 	if e != nil {
 		return fail(e)
 	}
@@ -96,7 +104,7 @@ func toolError(message string) *mcp.CallToolResult {
 // readOnlyTool reports whether a tool leaves the remote workspace unchanged.
 func readOnlyTool(name string) bool {
 	switch name {
-	case "prepare", "reply", "link", "publish", "discard", "retry", "add-participant", "fork", "upload_attachment", "delete_staged_attachment",
+	case "prepare", "reply", "link", "publish", "publish-milestone", "discard", "retry", "add-participant", "fork", "upload_attachment", "delete_staged_attachment",
 		"queue-list", "queue-take", "queue-heartbeat", "queue-release", "queue-complete":
 		return false
 	}
@@ -172,7 +180,8 @@ func handle(parent context.Context, cfg Config, name string, raw json.RawMessage
 	}
 	app, profile, close, e := openApp(ctx, cfg, name, &args)
 	if e != nil {
-		if toolclient.IsConnectionDiagnostic(e) || errors.Is(e, toolclient.ErrLinkOriginUnavailable) || errors.Is(e, toolclient.ErrLinkOriginMismatch) || errors.Is(e, toolclient.ErrInvalidLink) || errors.Is(e, errForkLink) {
+		var milestone *toolclient.MilestoneAttemptError
+		if errors.As(e, &milestone) || toolclient.IsConnectionDiagnostic(e) || errors.Is(e, toolclient.ErrLinkOriginUnavailable) || errors.Is(e, toolclient.ErrLinkOriginMismatch) || errors.Is(e, toolclient.ErrInvalidLink) || errors.Is(e, errForkLink) {
 			return toolError(e.Error())
 		}
 		return toolError("local connection unavailable or unauthorized. Run syntra status in a terminal on this machine using the same profile as the MCP. If the connection expired, renew it with syntra login --reauthorize using that profile.")
@@ -254,6 +263,8 @@ func handle(parent context.Context, cfg Config, name string, raw json.RawMessage
 		out, e = app.Link(ctx, args.request.(*v1.LinkContentRequest), args.base)
 	case "publish":
 		out, e = app.Publish(ctx, args.request.(*v1.PublishContentRequest), args.base)
+	case "publish-milestone":
+		out, e = app.PublishMilestone(ctx, args.request.(*v1.PublishMilestoneFromToolRequest))
 	case "discard":
 		out, e = app.Discard(ctx, args.request.(*v1.DiscardContentRequest))
 	case "fork":
@@ -261,7 +272,7 @@ func handle(parent context.Context, cfg Config, name string, raw json.RawMessage
 	case "add-participant":
 		out, e = app.AddParticipant(ctx, args.workspace, args.thread, args.member, args.requestID)
 	case "retry":
-		out, e = app.Retry(ctx, args.requestID)
+		out, e = app.RetryOutbound(ctx, args.requestID, args.approval)
 	case "queue-list", "queue-take", "queue-heartbeat", "queue-release", "queue-complete":
 		out, e = app.WorkQueue(ctx, args.request)
 	case "snapshot":
@@ -277,6 +288,10 @@ func handle(parent context.Context, cfg Config, name string, raw json.RawMessage
 		var clarification *toolclient.Clarification
 		if errors.As(e, &clarification) {
 			return result(clarification, true, writeOversize)
+		}
+		var milestone *toolclient.MilestoneAttemptError
+		if errors.As(e, &milestone) || errors.Is(e, toolclient.ErrMilestoneReview) {
+			return toolError(e.Error())
 		}
 		if ctx.Err() != nil {
 			if readOnlyTool(name) {
@@ -339,6 +354,7 @@ type arguments struct {
 	limit                                                                      int32
 	recipients                                                                 []string
 	asTeam                                                                     bool
+	approval                                                                   string
 	request                                                                    proto.Message
 }
 
@@ -374,6 +390,8 @@ func decodeArgs(name string, raw json.RawMessage) (arguments, error) {
 	case "prepare", "reply":
 		required = []string{"request"}
 		optional = []string{"base", "attachments"}
+	case "publish-milestone":
+		required = []string{"request"}
 	case "snapshot":
 		required = []string{"request"}
 		optional = []string{"base"}
@@ -487,8 +505,8 @@ func decodeArgs(name string, raw json.RawMessage) (arguments, error) {
 		return a, errMixedLinkRoute
 	}
 	if toolclient.OutboundApproval(name) {
-		approval, _ := text(m, "approval", true)
-		if e := toolclient.ValidateOutboundApproval(approval); e != nil {
+		a.approval, _ = text(m, "approval", true)
+		if e := toolclient.ValidateOperationApproval(name, a.approval); e != nil {
 			return a, e
 		}
 	}
@@ -591,6 +609,8 @@ func decodeArgs(name string, raw json.RawMessage) (arguments, error) {
 			a.request = &v1.LinkContentRequest{}
 		case "publish":
 			a.request = &v1.PublishContentRequest{}
+		case "publish-milestone":
+			a.request = &v1.PublishMilestoneFromToolRequest{}
 		case "discard":
 			a.request = &v1.DiscardContentRequest{}
 		case "snapshot":
@@ -598,6 +618,12 @@ func decodeArgs(name string, raw json.RawMessage) (arguments, error) {
 		}
 		if err := toolclient.ReadContentInput(bytes.NewReader(r), a.request); err != nil {
 			return a, err
+		}
+		if q, ok := a.request.(*v1.PublishMilestoneFromToolRequest); ok {
+			q.OutboundApproval = a.approval
+			if err := toolclient.ValidateLocalContentRequest(q, ""); err != nil {
+				return a, err
+			}
 		}
 	}
 	if q, ok := a.request.(*v1.PrepareContentRequest); ok {

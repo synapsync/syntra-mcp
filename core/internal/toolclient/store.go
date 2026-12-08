@@ -134,7 +134,12 @@ func decodeProfile(raw []byte) (*Profile, error) {
 			return nil, ErrProfile
 		}
 		var config map[string]json.RawMessage
-		if json.Unmarshal(shape["config"], &config) != nil || !exactKeys(config, []string{"apiOrigin", "providerOrigin", "publishableKey", "label", "capabilities", "lifetimeSeconds"}, nil) {
+		if json.Unmarshal(shape["config"], &config) != nil || !exactKeys(config, []string{"apiOrigin", "label", "capabilities", "lifetimeSeconds"}, []string{"providerOrigin", "publishableKey"}) {
+			return nil, ErrProfile
+		}
+		_, origin := config["providerOrigin"]
+		_, key := config["publishableKey"]
+		if origin != key {
 			return nil, ErrProfile
 		}
 		var p Profile

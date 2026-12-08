@@ -21,6 +21,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 	v1 "syntra.local/mcp/gen/syntra/v1"
 	"syntra.local/mcp/gen/syntra/v1/syntrav1connect"
+	"syntra.local/mcp/internal/enrollmentwire"
 )
 
 const accountA = "11111111-1111-4111-8111-111111111111"
@@ -41,31 +42,46 @@ type fixture struct {
 func (f *fixture) GetMe(context.Context, *connect.Request[v1.GetMeRequest]) (*connect.Response[v1.GetMeResponse], error) {
 	return connect.NewResponse(&v1.GetMeResponse{Identity: &v1.SelfIdentity{ProviderSubject: accountB}, Profile: &v1.UserProfile{Id: f.owner}}), nil
 }
-func (f *fixture) HumanCreate(ctx context.Context, r *connect.Request[v1.HumanCreateRequest]) (*connect.Response[v1.HumanCreateResponse], error) {
+
+const fixtureProof = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+
+func (f *fixture) exchange(w http.ResponseWriter, r *http.Request) {
+	var in enrollmentwire.Intent
+	if json.NewDecoder(r.Body).Decode(&in) != nil {
+		f.t.Error("invalid enrollment intent")
+		w.WriteHeader(400)
+		return
+	}
+	caps := make([]v1.ToolCapability, len(in.Capabilities))
+	for i, capability := range in.Capabilities {
+		caps[i] = v1.ToolCapability(capability)
+	}
+	req := &v1.HumanCreateRequest{RequestId: in.RequestID, SecretDigest: in.SecretDigest, Label: in.Label, Capabilities: caps, ExpiresInSeconds: in.Lifetime}
 	f.calls++
-	if r.Header().Get("Authorization") != "Bearer human-session-only" {
-		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("private upstream body human-session-only"))
+	if r.Header.Get(enrollmentwire.ProofHeader) != fixtureProof {
+		w.WriteHeader(401)
+		return
 	}
 	p, e := f.store.Load()
 	if e != nil || p.State != "pending" {
 		f.t.Fatal("pending was not durable before issuance")
 	}
 	sum := sha256.Sum256([]byte(p.Secret))
-	if !reflect.DeepEqual(sum[:], r.Msg.SecretDigest) || r.Msg.RequestId != p.RequestID || r.Msg.Label != p.Config.Label || !equalCaps(r.Msg.Capabilities, p.Config.Capabilities) || r.Msg.ExpiresInSeconds != p.Config.LifetimeSeconds {
+	if !reflect.DeepEqual(sum[:], req.SecretDigest) || req.RequestId != p.RequestID || req.Label != p.Config.Label || !equalCaps(req.Capabilities, p.Config.Capabilities) || req.ExpiresInSeconds != p.Config.LifetimeSeconds {
 		f.t.Fatal("issuance mismatch")
 	}
 	if f.retained == nil {
-		f.retained = proto.Clone(r.Msg).(*v1.HumanCreateRequest)
+		f.retained = proto.Clone(req).(*v1.HumanCreateRequest)
 		now := time.Now().UTC()
-		f.connection = &v1.ToolConnection{Id: "33333333-3333-4333-8333-333333333333", OwnerUserId: f.owner, Label: r.Msg.Label, Capabilities: r.Msg.Capabilities, CreatedAt: timestamppb.New(now), ExpiresAt: timestamppb.New(now.Add(time.Duration(r.Msg.ExpiresInSeconds) * time.Second)), State: 1}
-	} else if !proto.Equal(f.retained, r.Msg) {
+		f.connection = &v1.ToolConnection{Id: "33333333-3333-4333-8333-333333333333", OwnerUserId: f.owner, Label: req.Label, Capabilities: req.Capabilities, CreatedAt: timestamppb.New(now), ExpiresAt: timestamppb.New(now.Add(time.Duration(req.ExpiresInSeconds) * time.Second)), State: 1}
+	} else if !proto.Equal(f.retained, req) {
 		f.t.Fatal("retry changed issuance request")
 	}
 	out := proto.Clone(f.connection).(*v1.ToolConnection)
 	if f.mutate != nil {
 		f.mutate(out)
 	}
-	return connect.NewResponse(&v1.HumanCreateResponse{Connection: out}), nil
+	_ = json.NewEncoder(w).Encode(enrollmentwire.Response{AccountID: f.owner, Connection: out})
 }
 func (f *fixture) GetIdentity(context.Context, *connect.Request[v1.GetIdentityRequest]) (*connect.Response[v1.GetIdentityResponse], error) {
 	return connect.NewResponse(&v1.GetIdentityResponse{Connection: f.connection}), nil
@@ -80,7 +96,7 @@ func setupClient(t *testing.T) (*Client, *Store, *fixture, Config) {
 	f := &fixture{t: t, store: s, owner: accountA}
 	mux := http.NewServeMux()
 	mux.Handle(syntrav1connect.NewToolConnectionServiceHandler(f))
-	mux.Handle(syntrav1connect.NewUserServiceHandler(f))
+	mux.HandleFunc(enrollmentwire.Prefix+"/exchange", f.exchange)
 	srv := httptest.NewTLSServer(mux)
 	t.Cleanup(srv.Close)
 	pool := x509.NewCertPool()
@@ -101,7 +117,7 @@ type lostTransport struct {
 
 func (l *lostTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	res, e := l.base.RoundTrip(r)
-	if e == nil && !l.lost && strings.HasSuffix(r.URL.Path, "/HumanCreate") {
+	if e == nil && !l.lost && strings.HasSuffix(r.URL.Path, "/exchange") {
 		l.lost = true
 		io.Copy(io.Discard, res.Body)
 		res.Body.Close()
@@ -112,7 +128,7 @@ func (l *lostTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 func TestDigestOnlyDurableIssuanceAndExactRecovery(t *testing.T) {
 	c, s, f, cfg := setupClient(t)
 	c.http.Transport = &lostTransport{base: c.http.Transport}
-	if _, e := c.CompleteLogin(context.Background(), s, cfg, "human-session-only"); e == nil {
+	if _, e := completeFixture(c, s, cfg, f.owner); e == nil {
 		t.Fatal("lost response succeeded")
 	}
 	p, e := s.Load()
@@ -120,7 +136,7 @@ func TestDigestOnlyDurableIssuanceAndExactRecovery(t *testing.T) {
 		t.Fatal(e)
 	}
 	secret, request := p.Secret, p.RequestID
-	p, e = c.CompleteLogin(context.Background(), s, cfg, "human-session-only")
+	p, e = completeFixture(c, s, cfg, f.owner)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -157,7 +173,7 @@ func TestPendingMismatchAndMetadataGuard(t *testing.T) {
 					q.State = 2
 				}
 			}
-			if _, e := c.CompleteLogin(context.Background(), s, cfg, "human-session-only"); e == nil {
+			if _, e := completeFixture(c, s, cfg, f.owner); e == nil {
 				t.Fatal("accepted mismatched metadata")
 			}
 			p, e := s.Load()
@@ -166,7 +182,7 @@ func TestPendingMismatchAndMetadataGuard(t *testing.T) {
 			}
 			before := p.Secret
 			f.owner = accountB
-			if _, e = c.CompleteLogin(context.Background(), s, cfg, "human-session-only"); e == nil {
+			if _, e = completeFixture(c, s, cfg, f.owner); e == nil {
 				t.Fatal("different account accepted")
 			}
 			p, _ = s.Load()
@@ -174,7 +190,7 @@ func TestPendingMismatchAndMetadataGuard(t *testing.T) {
 				t.Fatal("account mismatch mutated pending")
 			}
 			cfg.Label += "different"
-			if _, e = c.CompleteLogin(context.Background(), s, cfg, "human-session-only"); e == nil {
+			if _, e = completeFixture(c, s, cfg, f.owner); e == nil {
 				t.Fatal("different config accepted")
 			}
 		})
@@ -189,7 +205,7 @@ func TestTransportOriginRedirectBoundsAndRedaction(t *testing.T) {
 			w.Write([]byte(strings.Repeat("x", maxResponseBytes+1)))
 			return
 		}
-		if r.URL.Path == "/error" {
+		if r.URL.Path == enrollmentwire.Prefix+"/verify" {
 			w.WriteHeader(400)
 			w.Write([]byte("human-session-only syntra_tool_private provider-secret-body"))
 			return
@@ -221,8 +237,7 @@ func TestTransportOriginRedirectBoundsAndRedaction(t *testing.T) {
 	if e == nil {
 		t.Fatal("unbounded response")
 	}
-	p := &OTPProvider{client: c, key: "sb_publishable_fixtureOnlyPublicKey"}
-	if _, e = p.post(context.Background(), "/error", map[string]string{}); e == nil || strings.Contains(e.Error(), "provider-secret-body") {
+	if _, e = c.enrollmentRequest(context.Background(), "/verify", map[string]string{}, "", 200); e == nil || strings.Contains(e.Error(), "provider-secret-body") {
 		t.Fatal("upstream body disclosure")
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -238,20 +253,20 @@ func TestTransportOriginRedirectBoundsAndRedaction(t *testing.T) {
 	}
 }
 func TestPersistedFieldAudit(t *testing.T) {
-	c, s, _, cfg := setupClient(t)
-	p, e := c.CompleteLogin(context.Background(), s, cfg, "human-session-only")
+	c, s, f, cfg := setupClient(t)
+	p, e := completeFixture(c, s, cfg, f.owner)
 	if e != nil {
 		t.Fatal(e)
 	}
 	if p.Validate() != nil {
 		t.Fatal("invalid profile")
 	}
-	f, e := s.openProfile()
+	file, e := s.openProfile()
 	if e != nil {
 		t.Fatal(e)
 	}
-	defer f.Close()
-	raw, e := io.ReadAll(f)
+	defer file.Close()
+	raw, e := io.ReadAll(file)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -270,7 +285,64 @@ func TestPersistedFieldAudit(t *testing.T) {
 		}
 	}
 
-	if p.Config.PublishableKey == "" {
-		t.Fatal("missing public configuration")
+	if p.Config.PublishableKey != "" || p.Config.ProviderOrigin != "" || strings.Contains(string(raw), fixtureProof) {
+		t.Fatal("obsolete configuration or ephemeral proof persisted")
+	}
+}
+
+func completeFixture(c *Client, s *Store, cfg Config, account string) (*Profile, error) {
+	attempt, err := c.PrepareOTP(s, cfg)
+	if err != nil {
+		return nil, err
+	}
+	return c.CompleteLogin(context.Background(), s, attempt, enrollmentwire.Response{AccountID: account, Proof: fixtureProof})
+}
+
+func TestLegacyPendingOTPRecoversBeforeAndAfterCommit(t *testing.T) {
+	for _, committed := range []bool{false, true} {
+		name := "before commit"
+		if committed {
+			name = "after commit"
+		}
+		t.Run(name, func(t *testing.T) {
+			c, st, f, cfg := setupClient(t)
+			pending, err := NewPending(cfg, accountA)
+			if err != nil || st.Save(pending) != nil {
+				t.Fatal("cannot seed legacy pending profile")
+			}
+			attempt, err := c.PrepareOTP(st, cfg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if committed {
+				body, err := json.Marshal(attempt.intent)
+				if err != nil {
+					t.Fatal(err)
+				}
+				r := httptest.NewRequest(http.MethodPost, enrollmentwire.Prefix+"/exchange", strings.NewReader(string(body)))
+				r.Header.Set(enrollmentwire.ProofHeader, fixtureProof)
+				w := httptest.NewRecorder()
+				f.exchange(w, r)
+				if w.Code != 200 {
+					t.Fatal("could not seed committed enrollment")
+				}
+			}
+			original := f.connection
+			fresh := cfg
+			fresh.ProviderOrigin, fresh.PublishableKey = "", ""
+			active, err := completeFixture(c, st, fresh, accountA)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if active.Secret != pending.Secret || active.RequestID != pending.RequestID || active.AccountID != accountA {
+				t.Fatal("legacy pending identifiers changed")
+			}
+			if original != nil && (active.ConnectionID != original.Id || active.ExpiresAt != original.ExpiresAt.AsTime().Format(time.RFC3339Nano)) {
+				t.Fatal("retry replaced committed connection")
+			}
+			if active.Config.ProviderOrigin != "" || active.Config.PublishableKey != "" {
+				t.Fatal("retired auth settings carried forward")
+			}
+		})
 	}
 }
