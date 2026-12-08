@@ -55,11 +55,13 @@ type ConnectionUnavailable struct {
 	renew bool
 }
 
-func (e *ConnectionUnavailable) Error() string {
+func (e *ConnectionUnavailable) Error() string { return e.TerminalText(TerminalEnglish) }
+
+func (e *ConnectionUnavailable) TerminalText(language TerminalLanguage) string {
 	if e.renew {
-		return "Syntra connection is expired or unavailable. Run: syntra login --reauthorize" + profileFlag(e.dir) + " (approve in the browser)."
+		return language.Text("Syntra connection is expired or unavailable. Run: syntra login --reauthorize", "La conexión de Syntra venció o no está disponible. Ejecuta: syntra login --reauthorize") + profileFlag(e.dir) + language.Text(" (approve in the browser).", " (aprueba en el navegador).")
 	}
-	return "No Syntra connection. Run: syntra login" + profileFlag(e.dir) + " (choose permissions in the browser; use --prepare for prepared_messages, or --prepare --publish to send)."
+	return language.Text("No Syntra connection. Run: syntra login", "No hay conexión de Syntra. Ejecuta: syntra login") + profileFlag(e.dir) + language.Text(" (choose permissions in the browser; use --prepare for prepared_messages, or --prepare --publish to send).", " (elige los permisos en el navegador; usa --prepare para prepared_messages o --prepare --publish para enviar).")
 }
 
 // IsConnectionDiagnostic reports whether err contains shared human guidance.
@@ -96,7 +98,9 @@ type MissingCapability struct {
 	dir      string
 }
 
-func (e *MissingCapability) Error() string {
+func (e *MissingCapability) Error() string { return e.TerminalText(TerminalEnglish) }
+
+func (e *MissingCapability) TerminalText(language TerminalLanguage) string {
 	const (
 		prepare   = v1.ToolCapability_TOOL_CAPABILITY_PREPARE
 		publish   = v1.ToolCapability_TOOL_CAPABILITY_PUBLISH
@@ -117,11 +121,11 @@ func (e *MissingCapability) Error() string {
 		command += " --publish-milestone"
 	}
 	permission := strings.ToUpper(capabilityName(e.Required))
-	state := "the server denied this permission for the connection"
+	state := language.Text("the server denied this permission for the connection", "el servidor denegó este permiso para la conexión")
 	if len(e.granted) != 0 && !slices.Contains(e.granted, e.Required) {
-		state = "this connection allows " + strings.ToUpper(strings.Join(capabilityNames(e.granted), ", ")) + " only"
+		state = language.Text("this connection allows ", "esta conexión solo permite ") + strings.ToUpper(strings.Join(capabilityNames(e.granted), ", ")) + language.Text(" only", "")
 	}
-	return fmt.Sprintf("Missing capability %s: %s. Run: %s%s (approve in the browser).", permission, state, command, profileFlag(e.dir))
+	return fmt.Sprintf(language.Text("Missing capability %s: %s. Run: %s%s (approve in the browser).", "Falta el permiso %s: %s. Ejecuta: %s%s (aprueba en el navegador)."), permission, state, command, profileFlag(e.dir))
 }
 
 // ConnectionError maps only explicit capability and authentication failures.
