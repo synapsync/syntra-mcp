@@ -231,7 +231,7 @@ func addLinkSchema(name string, schema map[string]any, routeKeys []string) strin
 	case "reply":
 		route = "request.content.workspaceId and request.content.existingThreadId, with optional request.content.replyToMessageId"
 	}
-	help := "Provide link or " + route + ". The two forms are mutually exclusive. The link must match the profile's exact HTTPS browser origin."
+	help := "Provide link or " + route + ". The two forms are mutually exclusive. The link must match the profile's exact HTTPS browser origin. A short /s/ link from that origin also works."
 	if name == "fork" || name == "reply" {
 		link += "/m/" + message
 	}

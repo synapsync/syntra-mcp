@@ -1075,6 +1075,8 @@ message CreateShortLinkRequest {
   string workspace_id = 1;
   string thread_id = 2;
   optional string message_id = 3;
+  // At most one of message_id and milestone_id is set.
+  optional string milestone_id = 4;
 }
 message CreateShortLinkResponse {
   string code = 1;
@@ -1088,4 +1090,6 @@ message ResolveShortLinkResponse {
   string workspace_id = 1;
   string thread_id = 2;
   optional string message_id = 3;
+  // At most one of message_id and milestone_id is set.
+  optional string milestone_id = 4;
 }

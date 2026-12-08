@@ -208,7 +208,7 @@ func TestLinkInputSchema(t *testing.T) {
 					t.Fatalf("argument decode = %v, expected valid=%t", err, tc.valid)
 				}
 				if err == nil && a.link != "" {
-					if err := a.resolveLink(name, toolclient.Profile{Version: 2, BrowserOrigin: linkOrigin}); err != nil {
+					if err := a.resolveLink(t.Context(), name, nil, toolclient.Profile{Version: 2, BrowserOrigin: linkOrigin}); err != nil {
 						t.Fatal(err)
 					}
 					switch name {

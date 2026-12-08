@@ -388,8 +388,15 @@ func runContent(parent context.Context, args []string) error {
 	if *api != "" && *api != p.Config.APIOrigin {
 		return errors.New("API override does not match retained profile origin")
 	}
+	client, e := toolclient.NewClient(p.Config.APIOrigin, nil)
+	if e != nil {
+		return e
+	}
 	if linkSet {
 		ids, err := toolclient.ParseLink(*p, *link)
+		if err == nil {
+			ids, err = toolclient.ResolveLink(ctx, client, *p, ids)
+		}
 		if err != nil {
 			return fmt.Errorf("%w. %s", err, usage(args[0]))
 		}
@@ -402,10 +409,6 @@ func runContent(parent context.Context, args []string) error {
 				return err
 			}
 		}
-	}
-	client, e := toolclient.NewClient(p.Config.APIOrigin, nil)
-	if e != nil {
-		return e
 	}
 	var app *toolclient.App
 	if args[0] == "retry" || args[0] == "publish-milestone" {
