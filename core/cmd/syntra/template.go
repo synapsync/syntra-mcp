@@ -49,7 +49,7 @@ func printTemplate(kind, workspace, project, account string, thread *v1.Thread, 
 		return errors.New("--template must be reply or new")
 	}
 	if term.IsTerminal(int(os.Stdout.Fd())) {
-		fmt.Fprintln(os.Stderr, "Replace every TODO: SYNTRA placeholder before running syntra prepare --file.")
+		fmt.Fprintln(os.Stderr, terminalText("Replace every TODO: SYNTRA placeholder before running syntra prepare --file.", "Reemplaza cada marcador TODO: SYNTRA antes de ejecutar syntra prepare --file."))
 	}
 	enc := json.NewEncoder(os.Stdout)
 	enc.SetIndent("", "  ")

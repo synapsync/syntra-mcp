@@ -101,6 +101,12 @@ const (
 	// ThreadServiceListThreadReferencesProcedure is the fully-qualified name of the ThreadService's
 	// ListThreadReferences RPC.
 	ThreadServiceListThreadReferencesProcedure = "/syntra.v1.ThreadService/ListThreadReferences"
+	// ThreadServiceCreateShortLinkProcedure is the fully-qualified name of the ThreadService's
+	// CreateShortLink RPC.
+	ThreadServiceCreateShortLinkProcedure = "/syntra.v1.ThreadService/CreateShortLink"
+	// ThreadServiceResolveShortLinkProcedure is the fully-qualified name of the ThreadService's
+	// ResolveShortLink RPC.
+	ThreadServiceResolveShortLinkProcedure = "/syntra.v1.ThreadService/ResolveShortLink"
 	// MessageServiceListMessagesProcedure is the fully-qualified name of the MessageService's
 	// ListMessages RPC.
 	MessageServiceListMessagesProcedure = "/syntra.v1.MessageService/ListMessages"
@@ -454,6 +460,8 @@ type ThreadServiceClient interface {
 	SetThreadProject(context.Context, *connect.Request[v1.SetThreadProjectRequest]) (*connect.Response[v1.SetThreadProjectResponse], error)
 	DeleteSlackCapture(context.Context, *connect.Request[v1.DeleteSlackCaptureRequest]) (*connect.Response[v1.DeleteSlackCaptureResponse], error)
 	ListThreadReferences(context.Context, *connect.Request[v1.ListThreadReferencesRequest]) (*connect.Response[v1.ListThreadReferencesResponse], error)
+	CreateShortLink(context.Context, *connect.Request[v1.CreateShortLinkRequest]) (*connect.Response[v1.CreateShortLinkResponse], error)
+	ResolveShortLink(context.Context, *connect.Request[v1.ResolveShortLinkRequest]) (*connect.Response[v1.ResolveShortLinkResponse], error)
 }
 
 // NewThreadServiceClient constructs a client for the syntra.v1.ThreadService service. By default,
@@ -533,6 +541,18 @@ func NewThreadServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(threadServiceMethods.ByName("ListThreadReferences")),
 			connect.WithClientOptions(opts...),
 		),
+		createShortLink: connect.NewClient[v1.CreateShortLinkRequest, v1.CreateShortLinkResponse](
+			httpClient,
+			baseURL+ThreadServiceCreateShortLinkProcedure,
+			connect.WithSchema(threadServiceMethods.ByName("CreateShortLink")),
+			connect.WithClientOptions(opts...),
+		),
+		resolveShortLink: connect.NewClient[v1.ResolveShortLinkRequest, v1.ResolveShortLinkResponse](
+			httpClient,
+			baseURL+ThreadServiceResolveShortLinkProcedure,
+			connect.WithSchema(threadServiceMethods.ByName("ResolveShortLink")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -549,6 +569,8 @@ type threadServiceClient struct {
 	setThreadProject     *connect.Client[v1.SetThreadProjectRequest, v1.SetThreadProjectResponse]
 	deleteSlackCapture   *connect.Client[v1.DeleteSlackCaptureRequest, v1.DeleteSlackCaptureResponse]
 	listThreadReferences *connect.Client[v1.ListThreadReferencesRequest, v1.ListThreadReferencesResponse]
+	createShortLink      *connect.Client[v1.CreateShortLinkRequest, v1.CreateShortLinkResponse]
+	resolveShortLink     *connect.Client[v1.ResolveShortLinkRequest, v1.ResolveShortLinkResponse]
 }
 
 // ListThreads calls syntra.v1.ThreadService.ListThreads.
@@ -606,6 +628,16 @@ func (c *threadServiceClient) ListThreadReferences(ctx context.Context, req *con
 	return c.listThreadReferences.CallUnary(ctx, req)
 }
 
+// CreateShortLink calls syntra.v1.ThreadService.CreateShortLink.
+func (c *threadServiceClient) CreateShortLink(ctx context.Context, req *connect.Request[v1.CreateShortLinkRequest]) (*connect.Response[v1.CreateShortLinkResponse], error) {
+	return c.createShortLink.CallUnary(ctx, req)
+}
+
+// ResolveShortLink calls syntra.v1.ThreadService.ResolveShortLink.
+func (c *threadServiceClient) ResolveShortLink(ctx context.Context, req *connect.Request[v1.ResolveShortLinkRequest]) (*connect.Response[v1.ResolveShortLinkResponse], error) {
+	return c.resolveShortLink.CallUnary(ctx, req)
+}
+
 // ThreadServiceHandler is an implementation of the syntra.v1.ThreadService service.
 type ThreadServiceHandler interface {
 	ListThreads(context.Context, *connect.Request[v1.ListThreadsRequest]) (*connect.Response[v1.ListThreadsResponse], error)
@@ -619,6 +651,8 @@ type ThreadServiceHandler interface {
 	SetThreadProject(context.Context, *connect.Request[v1.SetThreadProjectRequest]) (*connect.Response[v1.SetThreadProjectResponse], error)
 	DeleteSlackCapture(context.Context, *connect.Request[v1.DeleteSlackCaptureRequest]) (*connect.Response[v1.DeleteSlackCaptureResponse], error)
 	ListThreadReferences(context.Context, *connect.Request[v1.ListThreadReferencesRequest]) (*connect.Response[v1.ListThreadReferencesResponse], error)
+	CreateShortLink(context.Context, *connect.Request[v1.CreateShortLinkRequest]) (*connect.Response[v1.CreateShortLinkResponse], error)
+	ResolveShortLink(context.Context, *connect.Request[v1.ResolveShortLinkRequest]) (*connect.Response[v1.ResolveShortLinkResponse], error)
 }
 
 // NewThreadServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -694,6 +728,18 @@ func NewThreadServiceHandler(svc ThreadServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(threadServiceMethods.ByName("ListThreadReferences")),
 		connect.WithHandlerOptions(opts...),
 	)
+	threadServiceCreateShortLinkHandler := connect.NewUnaryHandler(
+		ThreadServiceCreateShortLinkProcedure,
+		svc.CreateShortLink,
+		connect.WithSchema(threadServiceMethods.ByName("CreateShortLink")),
+		connect.WithHandlerOptions(opts...),
+	)
+	threadServiceResolveShortLinkHandler := connect.NewUnaryHandler(
+		ThreadServiceResolveShortLinkProcedure,
+		svc.ResolveShortLink,
+		connect.WithSchema(threadServiceMethods.ByName("ResolveShortLink")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/syntra.v1.ThreadService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ThreadServiceListThreadsProcedure:
@@ -718,6 +764,10 @@ func NewThreadServiceHandler(svc ThreadServiceHandler, opts ...connect.HandlerOp
 			threadServiceDeleteSlackCaptureHandler.ServeHTTP(w, r)
 		case ThreadServiceListThreadReferencesProcedure:
 			threadServiceListThreadReferencesHandler.ServeHTTP(w, r)
+		case ThreadServiceCreateShortLinkProcedure:
+			threadServiceCreateShortLinkHandler.ServeHTTP(w, r)
+		case ThreadServiceResolveShortLinkProcedure:
+			threadServiceResolveShortLinkHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -769,6 +819,14 @@ func (UnimplementedThreadServiceHandler) DeleteSlackCapture(context.Context, *co
 
 func (UnimplementedThreadServiceHandler) ListThreadReferences(context.Context, *connect.Request[v1.ListThreadReferencesRequest]) (*connect.Response[v1.ListThreadReferencesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.ThreadService.ListThreadReferences is not implemented"))
+}
+
+func (UnimplementedThreadServiceHandler) CreateShortLink(context.Context, *connect.Request[v1.CreateShortLinkRequest]) (*connect.Response[v1.CreateShortLinkResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.ThreadService.CreateShortLink is not implemented"))
+}
+
+func (UnimplementedThreadServiceHandler) ResolveShortLink(context.Context, *connect.Request[v1.ResolveShortLinkRequest]) (*connect.Response[v1.ResolveShortLinkResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.ThreadService.ResolveShortLink is not implemented"))
 }
 
 // MessageServiceClient is a client for the syntra.v1.MessageService service.

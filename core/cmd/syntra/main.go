@@ -22,14 +22,15 @@ import (
 var version = "0.0.0-handoff"
 
 func main() {
+	machinePresentation = machineCommand(os.Args[1:])
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if e := run(ctx, os.Args[1:]); e != nil {
 		var reason *actionable.Error
 		if errors.As(e, &reason) || toolclient.IsConnectionDiagnostic(e) {
-			fmt.Fprintln(os.Stderr, e)
+			fmt.Fprintln(os.Stderr, humanDiagnostic(e, os.Args[1:]))
 		} else {
-			fmt.Fprintln(os.Stderr, "syntra:", e)
+			fmt.Fprintln(os.Stderr, "syntra:", humanDiagnostic(e, os.Args[1:]))
 		}
 		os.Exit(1)
 	}
@@ -164,7 +165,7 @@ func run(parent context.Context, args []string) error {
 		if e != nil {
 			return e
 		}
-		email, e := readHuman(ctx, "Email: ")
+		email, e := readHuman(ctx, terminalText("Email: ", "Correo electrónico: "))
 		if e != nil {
 			return e
 		}
@@ -172,7 +173,7 @@ func run(parent context.Context, args []string) error {
 		if e = client.RequestOTP(ctx, attempt, string(email)); e != nil {
 			return e
 		}
-		code, e := readHuman(ctx, "Email OTP (hidden): ")
+		code, e := readHuman(ctx, terminalText("Email OTP (hidden): ", "Código OTP del correo (oculto): "))
 		if e != nil {
 			return e
 		}
@@ -197,7 +198,7 @@ func run(parent context.Context, args []string) error {
 		if e != nil {
 			return e
 		}
-		fmt.Fprintln(os.Stdout, "Local profile and pending browser attempt removed. This does not revoke any server connection.")
+		fmt.Fprintln(os.Stdout, terminalText("Local profile and pending browser attempt removed. This does not revoke any server connection.", "Se eliminaron el perfil local y el intento pendiente en el navegador. Esto no revoca ninguna conexión del servidor."))
 		return nil
 	}
 	p, e := store.Load()
@@ -227,7 +228,7 @@ func run(parent context.Context, args []string) error {
 		if e != nil {
 			return toolclient.ConnectionError(*dir, p, e)
 		}
-		fmt.Fprintf(os.Stdout, "Account %s; connection %s; expires %s.\n", q.OwnerUserId, q.Id, p.ExpiresAt)
+		fmt.Fprintf(os.Stdout, terminalText("Account %s; connection %s; expires %s.\n", "Cuenta %s; conexión %s; vence %s.\n"), q.OwnerUserId, q.Id, p.ExpiresAt)
 	case "disconnect":
 		if e = client.Disconnect(ctx, p); e != nil {
 			return toolclient.ConnectionError(*dir, p, e)
@@ -235,7 +236,7 @@ func run(parent context.Context, args []string) error {
 		if e = store.Remove(); e != nil {
 			return e
 		}
-		fmt.Fprintln(os.Stdout, "Connection revoked; local profile removed.")
+		fmt.Fprintln(os.Stdout, terminalText("Connection revoked; local profile removed.", "Conexión revocada; perfil local eliminado."))
 	}
 	return nil
 }
@@ -243,28 +244,42 @@ func run(parent context.Context, args []string) error {
 // printProfileStatus writes the profile diagnosis to out: stdout for a retained
 // profile, stderr when there is none (a failing command keeps stdout empty).
 func printLoginSuccess(out io.Writer, profile *toolclient.Profile) {
-	fmt.Fprintf(out, "Connected account %s; connection %s; expires %s.\n", profile.AccountID, profile.ConnectionID, profile.ExpiresAt)
-	fmt.Fprintln(out, "To connect your agent, run syntra setup --agent codex (or claude-code or opencode), then restart the agent host.")
-	fmt.Fprintln(out, "Run syntra setup --help for options. If you built the native binary, setup is available in @synapsync/syntra-mcp.")
+	fmt.Fprintf(out, terminalText("Connected account %s; connection %s; expires %s.\n", "Cuenta conectada %s; conexión %s; vence %s.\n"), profile.AccountID, profile.ConnectionID, profile.ExpiresAt)
+	fmt.Fprintln(out, terminalText("To connect your agent, run syntra setup --agent codex (or claude-code or opencode), then restart the agent host.", "Para conectar tu agente, ejecuta syntra setup --agent codex (o claude-code u opencode) y reinicia el entorno del agente."))
+	fmt.Fprintln(out, terminalText("Run syntra setup --help for options. If you built the native binary, setup is available in @synapsync/syntra-mcp.", "Ejecuta syntra setup --help para ver las opciones. Si compilaste el binario nativo, setup está disponible en @synapsync/syntra-mcp."))
 }
 
 func printProfileStatus(ctx context.Context, out io.Writer, dir string, p *toolclient.Profile) {
 	status := toolclient.DescribeProfile(ctx, dir, p)
-	fmt.Fprintln(out, status.ProfileLine())
+	if terminalLanguage() == toolclient.TerminalSpanish {
+		kind := "personalizado"
+		if status.DefaultSharedProfile {
+			kind = "compartido predeterminado"
+		}
+		fmt.Fprintf(out, "Directorio del perfil: %q (%s)\n", status.ProfileDir, kind)
+	} else {
+		fmt.Fprintln(out, status.ProfileLine())
+	}
 	if p != nil {
-		fmt.Fprintf(out, "Profile state: %s\nAccount: %s\nAPI origin: %s\nCapabilities: %s\n",
+		fmt.Fprintf(out, terminalText("Profile state: %s\nAccount: %s\nAPI origin: %s\nCapabilities: %s\n", "Estado del perfil: %s\nCuenta: %s\nOrigen de API: %s\nPermisos: %s\n"),
 			p.State, p.AccountID, status.APIOrigin, strings.Join(status.CapabilityNames, ", "))
 		if status.DaysLeft != nil {
-			unit := "days"
+			unit := terminalText("days", "días")
 			if *status.DaysLeft == 1 {
-				unit = "day"
+				unit = terminalText("day", "día")
 			}
-			fmt.Fprintf(out, "Connection: %q (%s)\nExpires: %s (%d %s left)\n",
+			fmt.Fprintf(out, terminalText("Connection: %q (%s)\nExpires: %s (%d %s left)\n", "Conexión: %q (%s)\nVence: %s (quedan %d %s)\n"),
 				p.Config.Label, status.ShortConnectionID, p.ExpiresAt, *status.DaysLeft, unit)
 		}
 	}
 	if status.ProfileWarning != "" {
-		fmt.Fprintln(out, status.ProfileWarning)
+		warning := status.ProfileWarning
+		if terminalLanguage() == toolclient.TerminalSpanish {
+			warning = strings.Replace(warning, "Another profile exists at ", "Existe otro perfil en ", 1)
+			warning = strings.Replace(warning, "agents using different profile dirs do not share logins.", "los agentes que usan directorios de perfil distintos no comparten sesiones.", 1)
+			warning = strings.Replace(warning, "Agents using different profile dirs do not share logins.", "Los agentes que usan directorios de perfil distintos no comparten sesiones.", 1)
+		}
+		fmt.Fprintln(out, warning)
 	}
 }
 
@@ -435,7 +450,7 @@ func runBrowserLoginCommand(ctx context.Context, profileDir, apiOrigin, browserO
 		return err
 	}
 	profile, err := client.RunBrowserLogin(ctx, profileDir, config, toolclient.BrowserLoginOptions{
-		NoBrowser: noBrowser, Reauthorize: reauthorize, Output: os.Stdout,
+		NoBrowser: noBrowser, Reauthorize: reauthorize, Output: os.Stdout, Language: terminalLanguage(),
 		OpenURL: openVerificationPage,
 	})
 	if err != nil {

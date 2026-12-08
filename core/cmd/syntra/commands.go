@@ -525,7 +525,7 @@ func runContent(parent context.Context, args []string) error {
 		var t *v1.Thread
 		t, e = app.Thread(ctx, *workspace, *thread)
 		if e == nil && t.State == v1.ThreadState_THREAD_STATE_CLOSED {
-			fmt.Fprintln(os.Stderr, "Closed threads accept no replies until a person reopens the thread in the Syntra web app.")
+			fmt.Fprintln(os.Stderr, terminalText("Closed threads accept no replies until a person reopens the thread in the Syntra web app.", "Los hilos cerrados admiten respuestas cuando alguien los reabre en la aplicación web de Syntra."))
 		}
 		message = t
 	case "resolve":
