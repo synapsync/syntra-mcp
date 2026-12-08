@@ -47,6 +47,10 @@ service MilestoneService {
   // Web participant or administrator. Clears the shared pin with comparison.
   // The cleared pin keeps its new revision. Unpinning appends no event.
   rpc UnpinMilestone(UnpinMilestoneRequest) returns (UnpinMilestoneResponse);
+  // Web participant or administrator. Adds or removes an emoji reaction on an active milestone.
+  rpc SetMilestoneReaction(SetMilestoneReactionRequest) returns (SetMilestoneReactionResponse);
+  // Web member. Lists reactors grouped by emoji for a visible milestone.
+  rpc ListMilestoneReactors(ListMilestoneReactorsRequest) returns (ListMilestoneReactorsResponse);
 }
 
 enum MilestoneMode {
@@ -67,6 +71,30 @@ enum MilestoneGoalTransitionKind {
   MILESTONE_GOAL_TRANSITION_KIND_UNSPECIFIED = 0;
   MILESTONE_GOAL_TRANSITION_KIND_COMPLETED = 1;
   MILESTONE_GOAL_TRANSITION_KIND_REOPENED = 2;
+}
+
+enum MilestoneReactionEmoji {
+  MILESTONE_REACTION_EMOJI_UNSPECIFIED = 0;
+  MILESTONE_REACTION_EMOJI_THUMBS_UP = 1;
+  MILESTONE_REACTION_EMOJI_EYES = 2;
+  MILESTONE_REACTION_EMOJI_HEART = 3;
+  MILESTONE_REACTION_EMOJI_THANKS = 4;
+  MILESTONE_REACTION_EMOJI_LAUGH = 5;
+  MILESTONE_REACTION_EMOJI_CELEBRATE = 6;
+}
+
+message MilestoneReactionSummary {
+  MilestoneReactionEmoji emoji = 1;
+  int32 count = 2;
+  bool reacted_by_me = 3;
+}
+
+message MilestoneReactorGroup {
+  MilestoneReactionEmoji emoji = 1;
+  // Exact count, including reactors beyond the user_ids limit.
+  int32 count = 2;
+  // At most 100 canonical user IDs, sorted in ascending order.
+  repeated string user_ids = 3;
 }
 
 // Shared web/tool publication input. The exact published definition is frozen.
@@ -120,6 +148,8 @@ message Milestone {
   // True only for a currently authorized publisher or administrator, in an
   // open thread and on a milestone that has not already been annulled.
   bool can_annul = 11;
+  // Nonempty reaction summaries in ascending emoji enum order.
+  repeated MilestoneReactionSummary reactions = 12;
 }
 
 message MilestonePin {
@@ -146,6 +176,10 @@ message ThreadMilestones {
 message ListMilestonesRequest {
   string workspace_id = 1;
   string thread_id = 2;
+  // Optional inclusive upper bound for inherited fork reads. Mutually exclusive with through_message_id.
+  optional string through_milestone_id = 3;
+  // Optional inclusive upper bound for inherited fork reads. Mutually exclusive with through_milestone_id.
+  optional string through_message_id = 4;
 }
 
 message ListMilestonesResponse {
@@ -257,6 +291,32 @@ message UnpinMilestoneRequest {
 
 message UnpinMilestoneResponse {
   ThreadMilestones projection = 1;
+}
+
+message SetMilestoneReactionRequest {
+  string workspace_id = 1;
+  string thread_id = 2;
+  string milestone_id = 3;
+  // Omit with remove=false to clear the caller's reactions.
+  optional MilestoneReactionEmoji emoji = 4;
+  string request_id = 5;
+  // Remove the specified emoji; otherwise add it without replacing others.
+  bool remove = 6;
+}
+
+message SetMilestoneReactionResponse {
+  repeated MilestoneReactionSummary reactions = 1;
+}
+
+message ListMilestoneReactorsRequest {
+  string workspace_id = 1;
+  string thread_id = 2;
+  string milestone_id = 3;
+}
+
+message ListMilestoneReactorsResponse {
+  // Nonempty reaction groups in ascending emoji enum order.
+  repeated MilestoneReactorGroup groups = 1;
 }
 
 message MilestoneActivityStep {

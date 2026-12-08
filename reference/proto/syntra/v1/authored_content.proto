@@ -49,6 +49,9 @@ message AuthoredContent {
   optional string reply_to_message_id = 12;
   // Display order is part of the digest. Required in v4 and empty in earlier formats.
   repeated AttachmentDescriptor attachments = 13;
+  // Required in format v5 and absent in v1..v4. Mutually exclusive with reply_to_message_id.
+  // Must identify a non-annulled published milestone in existing_thread_id.
+  optional string reply_to_milestone_id = 14;
 }
 // Optional immutable client assertions; no model/provider attestation.
 message ClientReportedProvenance {

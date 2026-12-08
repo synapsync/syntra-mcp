@@ -13,7 +13,8 @@ import (
 const (
 	CurrentFormat         = 3 // Current attachment-free format.
 	AttachmentFormat      = 4
-	MaxAttachments        = 10 // Wire maximum for existing v4 snapshots.
+	MilestoneReplyFormat  = 5 // Reply anchored to a published milestone (with 0..MaxAttachments attachments).
+	MaxAttachments        = 10 // Wire maximum for existing v4/v5 snapshots.
 	MaxMessageAttachments = 4
 	MaxThreadTitle        = 60
 	MaxAttachmentSize     = 10 << 20
@@ -25,7 +26,7 @@ func ValidThreadTitle(title string) bool {
 }
 
 func IsCurrentFormat(version uint32) bool {
-	return version == CurrentFormat || version == AttachmentFormat
+	return version == CurrentFormat || version == AttachmentFormat || version == MilestoneReplyFormat
 }
 
 type Attachment struct {
@@ -84,13 +85,18 @@ type Content struct {
 	Summary                   string       `json:"summary"`
 	ContextMarkdown           string       `json:"contextMarkdown"`
 	ReplyToMessageID          *string      `json:"replyToMessageId,omitempty"`
+	ReplyToMilestoneID        *string      `json:"replyToMilestoneId,omitempty"`
 }
 
 func Encode(c Content) ([]byte, error) {
 	count := len(c.Attachments)
 	if (c.FormatVersion == AttachmentFormat && (count == 0 || count > MaxAttachments)) ||
-		(c.FormatVersion != AttachmentFormat && count != 0) {
+		(c.FormatVersion == MilestoneReplyFormat && count > MaxAttachments) ||
+		(c.FormatVersion != AttachmentFormat && c.FormatVersion != MilestoneReplyFormat && count != 0) {
 		return nil, errors.New("invalid attachment count for content version")
+	}
+	if c.FormatVersion != MilestoneReplyFormat && c.ReplyToMilestoneID != nil {
+		return nil, errors.New("milestone reply anchor requires format v5")
 	}
 	switch c.FormatVersion {
 	case 1:
@@ -104,6 +110,16 @@ func Encode(c Content) ([]byte, error) {
 	case CurrentFormat, AttachmentFormat:
 		if c.ReplyToMessageID != nil && c.ExistingThreadID == nil {
 			return nil, errors.New("a reply anchor requires an existing thread")
+		}
+		if c.Summary != "" {
+			return nil, errors.New("messages have no title")
+		}
+		if strings.TrimSpace(c.ContextMarkdown) == "" {
+			return nil, errors.New("message body is required")
+		}
+	case MilestoneReplyFormat:
+		if c.ExistingThreadID == nil || c.ReplyToMilestoneID == nil || c.ReplyToMessageID != nil {
+			return nil, errors.New("format v5 requires a milestone reply anchor on an existing thread")
 		}
 		if c.Summary != "" {
 			return nil, errors.New("messages have no title")
@@ -192,7 +208,10 @@ func Encode(c Content) ([]byte, error) {
 	if c.FormatVersion >= 2 {
 		optional(c.ReplyToMessageID)
 	}
-	if c.FormatVersion == AttachmentFormat {
+	if c.FormatVersion == MilestoneReplyFormat {
+		optional(c.ReplyToMilestoneID)
+	}
+	if c.FormatVersion == AttachmentFormat || c.FormatVersion == MilestoneReplyFormat {
 		out = binary.BigEndian.AppendUint32(out, uint32(count))
 		seen := make(map[string]bool, count)
 		for _, a := range c.Attachments {
