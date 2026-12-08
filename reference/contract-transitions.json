@@ -853,6 +853,51 @@
           "toSha256": "4dec61aa9e10ba83a3fca7127749ad571ee5c28d7a0ebd4250593dbebd4cc7bf"
         }
       ]
+    },
+    {
+      "sourceCommit": "51f12349963c28f08e30d7814ebc0d4ae8112ff7",
+      "files": [
+        {
+          "path": "core/gen/syntra/v1/authored_content.pb.go",
+          "fromSha256": "bf17e761af46870930fad07407db6c872f504d4a35a6f790e91dc5be697d1795",
+          "toSha256": "156145b77ee2baf6f2a7697638d8c0dca704e72326935431c15c7a48936a68dd"
+        },
+        {
+          "path": "core/gen/syntra/v1/collaboration.pb.go",
+          "fromSha256": "e68e9733e7e973e2bc6797b7ef85e9de18c8a3aa4ccaadee6063ec8a168cbc62",
+          "toSha256": "bd7addde0a36221ddeb366c1705e6d4f6bc50c9741e8f38f1cfaac599566d47a"
+        },
+        {
+          "path": "core/gen/syntra/v1/milestone.pb.go",
+          "fromSha256": "dced4bf5358f64c811858afb822a349f76c404cebb64dcffb83bea329624fe87",
+          "toSha256": "7e4e8ea1f049e4bc4251f1202dc66aac67fbc2222e93d4544e4a6b31b8c423d7"
+        },
+        {
+          "path": "core/gen/syntra/v1/syntrav1connect/collaboration.connect.go",
+          "fromSha256": "f0b311d1f030f3982a10f431344d51f48833f236b108b4a8241546a01b1423b4",
+          "toSha256": "6cafa586f80e1734a420ddcd8d4fcacab6caf3d9af508117abd6139a4d9ccde4"
+        },
+        {
+          "path": "core/gen/syntra/v1/syntrav1connect/milestone.connect.go",
+          "fromSha256": "958a713fe47bf6f982a1921a10fa3a9017f306644cff5a786b39c5e472a37383",
+          "toSha256": "bf87813fcba42478e7d3b852232bdd3d07fb85f5edcef98ac5a1456b64785149"
+        },
+        {
+          "path": "reference/proto/syntra/v1/authored_content.proto",
+          "fromSha256": "9e30d8d63f1f89d21efee20ac0e6997aabb581e07175903fc820ef5cf66ece10",
+          "toSha256": "cf22c5dbad4a88f1bb120a7763451c4a64a310deb31891ec5db62b23e4c8a741"
+        },
+        {
+          "path": "reference/proto/syntra/v1/collaboration.proto",
+          "fromSha256": "38eef6d2b72f57c5077fd32d9add22ac30829f40387697f7fefab8d20f4c567f",
+          "toSha256": "e49f97704be0029b454eacf8595af8ecd657eff372cf7e317337644887e2a0fe"
+        },
+        {
+          "path": "reference/proto/syntra/v1/milestone.proto",
+          "fromSha256": "161add402e675de93d281ee70fdbd5f0f94382f569f7447f67d949665f8c3762",
+          "toSha256": "f8570a5f72606832e2a9c98ff760bfb6ea9d26eb244136ae607618d5d550dec2"
+        }
+      ]
     }
   ]
 }

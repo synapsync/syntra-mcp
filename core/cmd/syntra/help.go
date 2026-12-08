@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"regexp"
@@ -52,41 +53,51 @@ var helpEntries = map[string]helpEntry{
 }
 var helpOrder = []string{"version", "login", "status", "identity", "disconnect", "forget", "mcp", "workspaces", "projects", "teams", "members", "resolve", "threads", "thread", "messages", "ancestry", "references", "reply", "prepare", "link", "publish", "publish-milestone", "discard", "snapshot", "retry", "edit-message", "close-thread", "add-participant", "fork", "upload-attachment", "delete-attachment", "download-attachment", "queue-list", "queue-take", "queue-heartbeat", "queue-release", "queue-complete"}
 
+func localizedHelp(name string) helpEntry {
+	entry := helpEntries[name]
+	if terminalLanguage() == toolclient.TerminalSpanish {
+		entry.purpose = spanishHelp[name].purpose
+		entry.output = spanishHelp[name].output
+	}
+	return entry
+}
+
 func usage(name string) string {
 	e := helpEntries[name]
 	if name == "mcp" {
-		return "Usage: syntra mcp [--profile-dir PATH] [--api URL] [--call-timeout DURATION]"
+		return terminalText("Usage: syntra mcp [--profile-dir PATH] [--api URL] [--call-timeout DURATION]", "Uso: syntra mcp [--profile-dir PATH] [--api URL] [--call-timeout DURATION]")
 	}
-	return strings.TrimSpace("Usage: syntra " + name + " " + e.flags + " [--profile-dir PATH] [--api URL] [--timeout DURATION]")
+	return strings.TrimSpace(terminalText("Usage: syntra ", "Uso: syntra ") + name + " " + e.flags + " [--profile-dir PATH] [--api URL] [--timeout DURATION]")
 }
 func printHelp(name string) {
 	if name == "" {
-		fmt.Fprintln(os.Stdout, "Usage: syntra <command> [options]\n\nCommands:")
+		fmt.Fprintln(os.Stdout, terminalText("Usage: syntra <command> [options]\n\nCommands:", "Uso: syntra <comando> [opciones]\n\nComandos:"))
 		for _, n := range helpOrder {
-			fmt.Fprintf(os.Stdout, "  %-12s %s\n", n, helpEntries[n].purpose)
+			fmt.Fprintf(os.Stdout, "  %-12s %s\n", n, localizedHelp(n).purpose)
 		}
-		fmt.Fprintln(os.Stdout, "\nTypical workflow: login -> setup (npm client) -> resolve -> review draft -> prepare -> publish\nRun syntra help <command> for flags and examples.\nExit codes: 0 success; 1 error.\nOTP and credentials are never accepted as arguments.")
+		fmt.Fprintln(os.Stdout, terminalText("\nTypical workflow: login -> setup (npm client) -> resolve -> review draft -> prepare -> publish\nRun syntra help <command> for flags and examples.\nExit codes: 0 success; 1 error.\nOTP and credentials are never accepted as arguments.", "\nFlujo habitual: login → setup (cliente npm) → resolve → revisar el borrador → prepare → publish\nEjecuta syntra help <comando> para ver las opciones y ejemplos.\nEl código de salida es 0 si el comando tiene éxito y 1 si falla.\nLos códigos OTP y las credenciales no se aceptan como argumentos."))
+		fmt.Fprintln(os.Stdout, terminalText("Set SYNTRA_LOCALE=en or SYNTRA_LOCALE=es to select the terminal language.", "Usa SYNTRA_LOCALE=es o SYNTRA_LOCALE=en para elegir el idioma de la terminal."))
 		return
 	}
-	e := helpEntries[name]
-	fmt.Fprintf(os.Stdout, "%s\n\n%s\n\nRequired flags are shown without brackets; bracketed flags are optional.\nCommon options: --profile-dir PATH, --api URL, --timeout DURATION (mcp uses --call-timeout).\n\nExample: %s\nPrints: %s\n", usage(name), e.purpose, e.example, e.output)
+	e := localizedHelp(name)
+	fmt.Fprintf(os.Stdout, terminalText("%s\n\n%s\n\nRequired flags are shown without brackets; bracketed flags are optional.\nCommon options: --profile-dir PATH, --api URL, --timeout DURATION (mcp uses --call-timeout).\n\nExample: %s\nPrints: %s\n", "%s\n\n%s\n\nLas opciones entre corchetes son opcionales. Las demás son obligatorias.\nOpciones comunes: --profile-dir PATH, --api URL, --timeout DURATION (mcp usa --call-timeout).\n\nEjemplo: %s\nSalida: %s\n"), usage(name), e.purpose, e.example, e.output)
 	if name == "prepare" || name == "reply" {
-		fmt.Fprintln(os.Stdout, "Repeat --attachment-json with the exact JSON from upload-attachment for each file, in order (up to four).")
+		fmt.Fprintln(os.Stdout, terminalText("Repeat --attachment-json with the exact JSON from upload-attachment for each file, in order (up to four).", "Repite --attachment-json con el JSON exacto de upload-attachment para cada archivo, en orden (hasta cuatro)."))
 	}
 	if toolclient.OutboundApproval(name) {
-		fmt.Fprintln(os.Stdout, toolclient.OutboundApprovalInstructions)
+		fmt.Fprintln(os.Stdout, terminalText(toolclient.OutboundApprovalInstructions, outboundGuidanceES))
 	}
 	if name == "queue-complete" {
-		fmt.Fprintln(os.Stdout, toolclient.QueueApprovalInstructions)
+		fmt.Fprintln(os.Stdout, terminalText(toolclient.QueueApprovalInstructions, queueGuidanceES))
 	}
 	if toolclient.IsQueueCommand(name) && name != "queue-list" {
-		fmt.Fprintln(os.Stdout, "Use the current revision and a fresh request ID for each new mutation. After an uncertain result, resend the same arguments and request ID. If replayed is true, list the current queue before acting on the historical result.")
+		fmt.Fprintln(os.Stdout, terminalText("Use the current revision and a fresh request ID for each new mutation. After an uncertain result, resend the same arguments and request ID. If replayed is true, list the current queue before acting on the historical result.", "Usa la revisión actual y un ID de solicitud nuevo para cada cambio. Si el resultado es incierto, reintenta con los mismos argumentos e ID. Si replayed vale true, consulta la cola actual antes de actuar sobre el resultado anterior."))
 	}
 	if name == "messages" {
-		fmt.Fprintln(os.Stdout, toolclient.PublishedCorrectionGuidance)
+		fmt.Fprintln(os.Stdout, terminalText(toolclient.PublishedCorrectionGuidance, correctionGuidanceES))
 	}
 	if name == "login" {
-		fmt.Fprintln(os.Stdout, `
+		fmt.Fprintln(os.Stdout, terminalText(`
 One login serves every agent session of the same OS user using the default
 Syntra profile. Use syntra status to see its location. For a custom profile,
 pass the same --profile-dir to login and to the agent's MCP registration.
@@ -101,12 +112,12 @@ OTP login without permission flags grants read only.
   --publish-milestone Publish milestones after explicit review. Browser consent only.
 After login, run syntra setup --agent codex, claude-code, or opencode using the npm client.
 Use --reauthorize to request new permissions for the installed connection.
-Include any optional permissions you want to keep and approve in the browser.`)
+Include any optional permissions you want to keep and approve in the browser.`, loginHelpES))
 	}
 }
 func unknownCommand(s string) error {
 	if !toolclient.IsSafeDiagnosticToken(s) {
-		return fmt.Errorf("unknown command: an invalid value. Run \"syntra --help\".")
+		return errors.New(terminalText("unknown command: an invalid value. Run \"syntra --help\".", "Comando no reconocido. Ejecuta \"syntra --help\"."))
 	}
 	best := ""
 	d := 4
@@ -117,9 +128,9 @@ func unknownCommand(s string) error {
 		}
 	}
 	if best != "" {
-		return fmt.Errorf("unknown command %q. Did you mean %q? Run \"syntra --help\".", s, best)
+		return fmt.Errorf(terminalText("unknown command %q. Did you mean %q? Run \"syntra --help\".", "Comando desconocido %q. ¿Quisiste decir %q? Ejecuta \"syntra --help\"."), s, best)
 	}
-	return fmt.Errorf("unknown command %q. Run \"syntra --help\".", s)
+	return fmt.Errorf(terminalText("unknown command %q. Run \"syntra --help\".", "Comando desconocido %q. Ejecuta \"syntra --help\"."), s)
 }
 func editDistance(a, b string) int {
 	x := make([]int, len(b)+1)
@@ -158,5 +169,5 @@ func optionError(command string, err error) error {
 			name = " --" + toolclient.SafeDiagnosticToken(strings.TrimLeft(m[1], "-"))
 		}
 	}
-	return fmt.Errorf("invalid or missing option%s; OTP and credentials are never accepted as arguments. %s", name, usage(command))
+	return fmt.Errorf(terminalText("invalid or missing option%s; OTP and credentials are never accepted as arguments. %s", "Falta una opción o es inválida%s. Los códigos OTP y las credenciales no se aceptan como argumentos. %s"), name, usage(command))
 }

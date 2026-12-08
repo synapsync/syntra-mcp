@@ -57,6 +57,12 @@ const (
 	// MilestoneServiceUnpinMilestoneProcedure is the fully-qualified name of the MilestoneService's
 	// UnpinMilestone RPC.
 	MilestoneServiceUnpinMilestoneProcedure = "/syntra.v1.MilestoneService/UnpinMilestone"
+	// MilestoneServiceSetMilestoneReactionProcedure is the fully-qualified name of the
+	// MilestoneService's SetMilestoneReaction RPC.
+	MilestoneServiceSetMilestoneReactionProcedure = "/syntra.v1.MilestoneService/SetMilestoneReaction"
+	// MilestoneServiceListMilestoneReactorsProcedure is the fully-qualified name of the
+	// MilestoneService's ListMilestoneReactors RPC.
+	MilestoneServiceListMilestoneReactorsProcedure = "/syntra.v1.MilestoneService/ListMilestoneReactors"
 )
 
 // MilestoneServiceClient is a client for the syntra.v1.MilestoneService service.
@@ -87,6 +93,10 @@ type MilestoneServiceClient interface {
 	// Web participant or administrator. Clears the shared pin with comparison.
 	// The cleared pin keeps its new revision. Unpinning appends no event.
 	UnpinMilestone(context.Context, *connect.Request[v1.UnpinMilestoneRequest]) (*connect.Response[v1.UnpinMilestoneResponse], error)
+	// Web participant or administrator. Adds or removes an emoji reaction on an active milestone.
+	SetMilestoneReaction(context.Context, *connect.Request[v1.SetMilestoneReactionRequest]) (*connect.Response[v1.SetMilestoneReactionResponse], error)
+	// Web member. Lists reactors grouped by emoji for a visible milestone.
+	ListMilestoneReactors(context.Context, *connect.Request[v1.ListMilestoneReactorsRequest]) (*connect.Response[v1.ListMilestoneReactorsResponse], error)
 }
 
 // NewMilestoneServiceClient constructs a client for the syntra.v1.MilestoneService service. By
@@ -148,6 +158,18 @@ func NewMilestoneServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(milestoneServiceMethods.ByName("UnpinMilestone")),
 			connect.WithClientOptions(opts...),
 		),
+		setMilestoneReaction: connect.NewClient[v1.SetMilestoneReactionRequest, v1.SetMilestoneReactionResponse](
+			httpClient,
+			baseURL+MilestoneServiceSetMilestoneReactionProcedure,
+			connect.WithSchema(milestoneServiceMethods.ByName("SetMilestoneReaction")),
+			connect.WithClientOptions(opts...),
+		),
+		listMilestoneReactors: connect.NewClient[v1.ListMilestoneReactorsRequest, v1.ListMilestoneReactorsResponse](
+			httpClient,
+			baseURL+MilestoneServiceListMilestoneReactorsProcedure,
+			connect.WithSchema(milestoneServiceMethods.ByName("ListMilestoneReactors")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -161,6 +183,8 @@ type milestoneServiceClient struct {
 	annulMilestone           *connect.Client[v1.AnnulMilestoneRequest, v1.AnnulMilestoneResponse]
 	pinMilestone             *connect.Client[v1.PinMilestoneRequest, v1.PinMilestoneResponse]
 	unpinMilestone           *connect.Client[v1.UnpinMilestoneRequest, v1.UnpinMilestoneResponse]
+	setMilestoneReaction     *connect.Client[v1.SetMilestoneReactionRequest, v1.SetMilestoneReactionResponse]
+	listMilestoneReactors    *connect.Client[v1.ListMilestoneReactorsRequest, v1.ListMilestoneReactorsResponse]
 }
 
 // ListMilestones calls syntra.v1.MilestoneService.ListMilestones.
@@ -203,6 +227,16 @@ func (c *milestoneServiceClient) UnpinMilestone(ctx context.Context, req *connec
 	return c.unpinMilestone.CallUnary(ctx, req)
 }
 
+// SetMilestoneReaction calls syntra.v1.MilestoneService.SetMilestoneReaction.
+func (c *milestoneServiceClient) SetMilestoneReaction(ctx context.Context, req *connect.Request[v1.SetMilestoneReactionRequest]) (*connect.Response[v1.SetMilestoneReactionResponse], error) {
+	return c.setMilestoneReaction.CallUnary(ctx, req)
+}
+
+// ListMilestoneReactors calls syntra.v1.MilestoneService.ListMilestoneReactors.
+func (c *milestoneServiceClient) ListMilestoneReactors(ctx context.Context, req *connect.Request[v1.ListMilestoneReactorsRequest]) (*connect.Response[v1.ListMilestoneReactorsResponse], error) {
+	return c.listMilestoneReactors.CallUnary(ctx, req)
+}
+
 // MilestoneServiceHandler is an implementation of the syntra.v1.MilestoneService service.
 type MilestoneServiceHandler interface {
 	// Web human only. Returns the bounded projection of the source thread.
@@ -231,6 +265,10 @@ type MilestoneServiceHandler interface {
 	// Web participant or administrator. Clears the shared pin with comparison.
 	// The cleared pin keeps its new revision. Unpinning appends no event.
 	UnpinMilestone(context.Context, *connect.Request[v1.UnpinMilestoneRequest]) (*connect.Response[v1.UnpinMilestoneResponse], error)
+	// Web participant or administrator. Adds or removes an emoji reaction on an active milestone.
+	SetMilestoneReaction(context.Context, *connect.Request[v1.SetMilestoneReactionRequest]) (*connect.Response[v1.SetMilestoneReactionResponse], error)
+	// Web member. Lists reactors grouped by emoji for a visible milestone.
+	ListMilestoneReactors(context.Context, *connect.Request[v1.ListMilestoneReactorsRequest]) (*connect.Response[v1.ListMilestoneReactorsResponse], error)
 }
 
 // NewMilestoneServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -288,6 +326,18 @@ func NewMilestoneServiceHandler(svc MilestoneServiceHandler, opts ...connect.Han
 		connect.WithSchema(milestoneServiceMethods.ByName("UnpinMilestone")),
 		connect.WithHandlerOptions(opts...),
 	)
+	milestoneServiceSetMilestoneReactionHandler := connect.NewUnaryHandler(
+		MilestoneServiceSetMilestoneReactionProcedure,
+		svc.SetMilestoneReaction,
+		connect.WithSchema(milestoneServiceMethods.ByName("SetMilestoneReaction")),
+		connect.WithHandlerOptions(opts...),
+	)
+	milestoneServiceListMilestoneReactorsHandler := connect.NewUnaryHandler(
+		MilestoneServiceListMilestoneReactorsProcedure,
+		svc.ListMilestoneReactors,
+		connect.WithSchema(milestoneServiceMethods.ByName("ListMilestoneReactors")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/syntra.v1.MilestoneService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case MilestoneServiceListMilestonesProcedure:
@@ -306,6 +356,10 @@ func NewMilestoneServiceHandler(svc MilestoneServiceHandler, opts ...connect.Han
 			milestoneServicePinMilestoneHandler.ServeHTTP(w, r)
 		case MilestoneServiceUnpinMilestoneProcedure:
 			milestoneServiceUnpinMilestoneHandler.ServeHTTP(w, r)
+		case MilestoneServiceSetMilestoneReactionProcedure:
+			milestoneServiceSetMilestoneReactionHandler.ServeHTTP(w, r)
+		case MilestoneServiceListMilestoneReactorsProcedure:
+			milestoneServiceListMilestoneReactorsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -345,4 +399,12 @@ func (UnimplementedMilestoneServiceHandler) PinMilestone(context.Context, *conne
 
 func (UnimplementedMilestoneServiceHandler) UnpinMilestone(context.Context, *connect.Request[v1.UnpinMilestoneRequest]) (*connect.Response[v1.UnpinMilestoneResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.MilestoneService.UnpinMilestone is not implemented"))
+}
+
+func (UnimplementedMilestoneServiceHandler) SetMilestoneReaction(context.Context, *connect.Request[v1.SetMilestoneReactionRequest]) (*connect.Response[v1.SetMilestoneReactionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.MilestoneService.SetMilestoneReaction is not implemented"))
+}
+
+func (UnimplementedMilestoneServiceHandler) ListMilestoneReactors(context.Context, *connect.Request[v1.ListMilestoneReactorsRequest]) (*connect.Response[v1.ListMilestoneReactorsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.MilestoneService.ListMilestoneReactors is not implemented"))
 }

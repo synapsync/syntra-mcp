@@ -92,9 +92,19 @@ func TestInstalledClientAttachmentResponseCompatibility(t *testing.T) {
 	// keeps the old field numbers and the same Connect request/response types.
 	file := protodesc.ToFileDescriptorProto(v1.File_syntra_v1_collaboration_proto)
 	for _, m := range file.MessageType {
-		if (m.GetName() == "PublishedMessage" || m.GetName() == "PreparedMessage") &&
-			m.Field[len(m.Field)-1].GetName() == "attachments" {
-			m.Field = m.Field[:len(m.Field)-1]
+		if m.GetName() != "PublishedMessage" && m.GetName() != "PreparedMessage" {
+			continue
+		}
+		found := false
+		for i, field := range m.Field {
+			if field.GetName() == "attachments" {
+				m.Field = append(m.Field[:i], m.Field[i+1:]...)
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Fatalf("%s has no attachments field", m.GetName())
 		}
 	}
 	legacy, err := protodesc.NewFile(file, protoregistry.GlobalFiles)

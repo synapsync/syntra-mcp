@@ -312,3 +312,43 @@ func TestCurrentReplacementOfLegacyPrepared(t *testing.T) {
 		}
 	}
 }
+
+func TestMilestoneReplyFormatV5(t *testing.T) {
+	milestoneID := "99999999-9999-4999-8999-999999999999"
+	base := &v1.AuthoredContent{
+		FormatVersion:             MilestoneReplyFormat,
+		ExpectedAuthorUserId:      owner,
+		WorkspaceId:               workspace,
+		ExistingThreadId:          proto.String(thread),
+		Title:                     "Thread title",
+		OriginalDestinationIntent: "reply all",
+		Destination:               &v1.ContentDestination{Target: &v1.ContentDestination_ReplyAll{ReplyAll: true}},
+		ContextMarkdown:           "Reviewing this milestone",
+		ReplyToMilestoneId:        &milestoneID,
+	}
+	d0 := contentDigest(t, base)
+	withAttach := proto.Clone(base).(*v1.AuthoredContent)
+	withAttach.Attachments = []*v1.AttachmentDescriptor{testDescriptor()}
+	d1 := contentDigest(t, withAttach)
+	if bytes.Equal(d0, d1) {
+		t.Fatal("v5 attachment change did not change digest")
+	}
+	if err := ValidateReplacement(base, withAttach); err != nil {
+		t.Fatalf("v5 replacement with attachment failed: %v", err)
+	}
+	for name, mutate := range map[string]func(*v1.AuthoredContent){
+		"missing milestone anchor": func(c *v1.AuthoredContent) { c.ReplyToMilestoneId = nil },
+		"both anchors":             func(c *v1.AuthoredContent) { c.ReplyToMessageId = proto.String(prepared) },
+		"missing thread":           func(c *v1.AuthoredContent) { c.ExistingThreadId = nil },
+		"v3 with milestone anchor": func(c *v1.AuthoredContent) { c.FormatVersion = CurrentFormat },
+		"v4 with milestone anchor": func(c *v1.AuthoredContent) { c.FormatVersion = AttachmentFormat; c.Attachments = []*v1.AttachmentDescriptor{testDescriptor()} },
+	} {
+		t.Run(name, func(t *testing.T) {
+			bad := proto.Clone(base).(*v1.AuthoredContent)
+			mutate(bad)
+			if _, err := FromProto(bad); err == nil {
+				t.Fatalf("expected %s to be rejected", name)
+			}
+		})
+	}
+}

@@ -25,6 +25,7 @@ const verificationPath = "/auth/device"
 // BrowserLoginOptions contains local interaction hooks. OpenURL receives only
 // a URL that has passed the retained browser-origin/path check.
 type BrowserLoginOptions struct {
+	Language    TerminalLanguage
 	NoBrowser   bool
 	Reauthorize bool
 	Output      io.Writer
@@ -175,15 +176,15 @@ func (c *Client) RunBrowserLogin(ctx context.Context, storePath string, config B
 		if err != nil {
 			return nil, err
 		}
-		if _, err = fmt.Fprintf(options.Output, "Requested permissions: %s. Choose from these permissions in the browser.\n", strings.Join(capabilityNames(attempt.Config.Capabilities), ", ")); err != nil {
+		if _, err = fmt.Fprintf(options.Output, options.Language.Text("Requested permissions: %s. Choose from these permissions in the browser.\n", "Permisos solicitados: %s. Elige entre estos permisos en el navegador.\n"), strings.Join(capabilityNames(attempt.Config.Capabilities), ", ")); err != nil {
 			return nil, errors.New("could not print browser authorization instructions")
 		}
-		if err = writeBrowserInstructions(options.Output, verificationURL, started.Msg.Request.UserCode); err != nil {
+		if err = writeBrowserInstructions(options.Output, verificationURL, started.Msg.Request.UserCode, options.Language); err != nil {
 			return nil, err
 		}
 		if !options.NoBrowser && options.OpenURL != nil {
 			if err = options.OpenURL(verificationURL); err != nil {
-				_, _ = fmt.Fprintln(options.Output, "The browser could not be opened; use the URL above on this or another device.")
+				_, _ = fmt.Fprintln(options.Output, options.Language.Text("The browser could not be opened; use the URL above on this or another device.", "No se pudo abrir el navegador; usa la URL anterior en este dispositivo u otro."))
 			}
 		}
 	}
@@ -337,11 +338,11 @@ func validateVerificationURL(raw, trustedOrigin string) (string, error) {
 	return raw, nil
 }
 
-func writeBrowserInstructions(out io.Writer, verificationURL, code string) error {
+func writeBrowserInstructions(out io.Writer, verificationURL, code string, language TerminalLanguage) error {
 	if !validUserCode(code) {
 		return errors.New("invalid browser authorization code; pending intent retained")
 	}
-	if _, err := fmt.Fprintf(out, "Open this URL on this or another device and enter the code:\nVerification URL: %s\nCode: %s\n", verificationURL, code); err != nil {
+	if _, err := fmt.Fprintf(out, language.Text("Open this URL on this or another device and enter the code:\nVerification URL: %s\nCode: %s\n", "Abre esta URL en este dispositivo u otro e introduce el código:\nURL de verificación: %s\nCódigo: %s\n"), verificationURL, code); err != nil {
 		return errors.New("could not display browser authorization instructions; pending intent retained")
 	}
 	return nil
