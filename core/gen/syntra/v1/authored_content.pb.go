@@ -350,9 +350,12 @@ type AuthoredContent struct {
 	// Required in format v2 and optional in v3 and v4. An anchor must identify a published message in existing_thread_id.
 	ReplyToMessageId *string `protobuf:"bytes,12,opt,name=reply_to_message_id,json=replyToMessageId,proto3,oneof" json:"reply_to_message_id,omitempty"`
 	// Display order is part of the digest. Required in v4 and empty in earlier formats.
-	Attachments   []*AttachmentDescriptor `protobuf:"bytes,13,rep,name=attachments,proto3" json:"attachments,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Attachments []*AttachmentDescriptor `protobuf:"bytes,13,rep,name=attachments,proto3" json:"attachments,omitempty"`
+	// Required in format v5 and absent in v1..v4. Mutually exclusive with reply_to_message_id.
+	// Must identify a non-annulled published milestone in existing_thread_id.
+	ReplyToMilestoneId *string `protobuf:"bytes,14,opt,name=reply_to_milestone_id,json=replyToMilestoneId,proto3,oneof" json:"reply_to_milestone_id,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *AuthoredContent) Reset() {
@@ -468,6 +471,13 @@ func (x *AuthoredContent) GetAttachments() []*AttachmentDescriptor {
 		return x.Attachments
 	}
 	return nil
+}
+
+func (x *AuthoredContent) GetReplyToMilestoneId() string {
+	if x != nil && x.ReplyToMilestoneId != nil {
+		return *x.ReplyToMilestoneId
+	}
+	return ""
 }
 
 // Optional immutable client assertions; no model/provider attestation.
@@ -670,7 +680,7 @@ const file_syntra_v1_authored_content_proto_rawDesc = "" +
 	"\n" +
 	"size_bytes\x18\x03 \x01(\rR\tsizeBytes\x12#\n" +
 	"\rdetected_mime\x18\x04 \x01(\tR\fdetectedMime\x12\x1a\n" +
-	"\bfilename\x18\x05 \x01(\tR\bfilename\"\xfe\x04\n" +
+	"\bfilename\x18\x05 \x01(\tR\bfilename\"\xd0\x05\n" +
 	"\x0fAuthoredContent\x12%\n" +
 	"\x0eformat_version\x18\x01 \x01(\rR\rformatVersion\x125\n" +
 	"\x17expected_author_user_id\x18\x02 \x01(\tR\x14expectedAuthorUserId\x12!\n" +
@@ -685,10 +695,12 @@ const file_syntra_v1_authored_content_proto_rawDesc = "" +
 	" \x01(\tB\x02\x18\x01R\asummary\x12)\n" +
 	"\x10context_markdown\x18\v \x01(\tR\x0fcontextMarkdown\x122\n" +
 	"\x13reply_to_message_id\x18\f \x01(\tH\x02R\x10replyToMessageId\x88\x01\x01\x12A\n" +
-	"\vattachments\x18\r \x03(\v2\x1f.syntra.v1.AttachmentDescriptorR\vattachmentsB\r\n" +
+	"\vattachments\x18\r \x03(\v2\x1f.syntra.v1.AttachmentDescriptorR\vattachments\x126\n" +
+	"\x15reply_to_milestone_id\x18\x0e \x01(\tH\x03R\x12replyToMilestoneId\x88\x01\x01B\r\n" +
 	"\v_project_idB\x15\n" +
 	"\x13_existing_thread_idB\x16\n" +
-	"\x14_reply_to_message_id\"\xae\x01\n" +
+	"\x14_reply_to_message_idB\x18\n" +
+	"\x16_reply_to_milestone_id\"\xae\x01\n" +
 	"\x18ClientReportedProvenance\x12\x1f\n" +
 	"\bprovider\x18\x01 \x01(\tH\x00R\bprovider\x88\x01\x01\x12\x19\n" +
 	"\x05model\x18\x02 \x01(\tH\x01R\x05model\x88\x01\x01\x12\x17\n" +

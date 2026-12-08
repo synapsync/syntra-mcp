@@ -1226,10 +1226,12 @@ func (x *ExternalThreadSource) GetBodyExcerpt() string {
 }
 
 type ThreadForkOrigin struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ThreadId      string                 `protobuf:"bytes,1,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
-	MessageId     string                 `protobuf:"bytes,2,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
-	Title         string                 `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	ThreadId  string                 `protobuf:"bytes,1,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
+	MessageId string                 `protobuf:"bytes,2,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
+	Title     string                 `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
+	// Present instead of message_id when the fork was anchored to a milestone.
+	MilestoneId   string `protobuf:"bytes,4,opt,name=milestone_id,json=milestoneId,proto3" json:"milestone_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1285,6 +1287,13 @@ func (x *ThreadForkOrigin) GetTitle() string {
 	return ""
 }
 
+func (x *ThreadForkOrigin) GetMilestoneId() string {
+	if x != nil {
+		return x.MilestoneId
+	}
+	return ""
+}
+
 // Author-private editable content, including against shared threads. Prepared existence/content is hidden from everyone else, including admins.
 type PreparedMessage struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1312,6 +1321,7 @@ type PreparedMessage struct {
 	TeamRecipientsDiffer bool                    `protobuf:"varint,15,opt,name=team_recipients_differ,json=teamRecipientsDiffer,proto3" json:"team_recipients_differ,omitempty"`
 	ReplyToMessageId     *string                 `protobuf:"bytes,16,opt,name=reply_to_message_id,json=replyToMessageId,proto3,oneof" json:"reply_to_message_id,omitempty"`
 	Attachments          []*AttachmentDescriptor `protobuf:"bytes,17,rep,name=attachments,proto3" json:"attachments,omitempty"`
+	ReplyToMilestoneId   *string                 `protobuf:"bytes,18,opt,name=reply_to_milestone_id,json=replyToMilestoneId,proto3,oneof" json:"reply_to_milestone_id,omitempty"`
 	unknownFields        protoimpl.UnknownFields
 	sizeCache            protoimpl.SizeCache
 }
@@ -1451,6 +1461,13 @@ func (x *PreparedMessage) GetAttachments() []*AttachmentDescriptor {
 	return nil
 }
 
+func (x *PreparedMessage) GetReplyToMilestoneId() string {
+	if x != nil && x.ReplyToMilestoneId != nil {
+		return *x.ReplyToMilestoneId
+	}
+	return ""
+}
+
 // Current version of the published content and server-derived author. Receipt is separate per message/recipient; no global reviewed flag.
 type PublishedMessage struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1477,12 +1494,13 @@ type PublishedMessage struct {
 	EditedAt           *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=edited_at,json=editedAt,proto3" json:"edited_at,omitempty"`
 	DeletedAt          *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=deleted_at,json=deletedAt,proto3" json:"deleted_at,omitempty"`
 	// Human actions on ListMessages and edit/delete responses. Rechecked inside each mutation.
-	CanEdit       bool                      `protobuf:"varint,17,opt,name=can_edit,json=canEdit,proto3" json:"can_edit,omitempty"`
-	CanDelete     bool                      `protobuf:"varint,18,opt,name=can_delete,json=canDelete,proto3" json:"can_delete,omitempty"`
-	Reactions     []*MessageReactionSummary `protobuf:"bytes,19,rep,name=reactions,proto3" json:"reactions,omitempty"`
-	Attachments   []*AttachmentDescriptor   `protobuf:"bytes,20,rep,name=attachments,proto3" json:"attachments,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	CanEdit            bool                      `protobuf:"varint,17,opt,name=can_edit,json=canEdit,proto3" json:"can_edit,omitempty"`
+	CanDelete          bool                      `protobuf:"varint,18,opt,name=can_delete,json=canDelete,proto3" json:"can_delete,omitempty"`
+	Reactions          []*MessageReactionSummary `protobuf:"bytes,19,rep,name=reactions,proto3" json:"reactions,omitempty"`
+	Attachments        []*AttachmentDescriptor   `protobuf:"bytes,20,rep,name=attachments,proto3" json:"attachments,omitempty"`
+	ReplyToMilestoneId *string                   `protobuf:"bytes,21,opt,name=reply_to_milestone_id,json=replyToMilestoneId,proto3,oneof" json:"reply_to_milestone_id,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *PublishedMessage) Reset() {
@@ -1639,6 +1657,13 @@ func (x *PublishedMessage) GetAttachments() []*AttachmentDescriptor {
 		return x.Attachments
 	}
 	return nil
+}
+
+func (x *PublishedMessage) GetReplyToMilestoneId() string {
+	if x != nil && x.ReplyToMilestoneId != nil {
+		return *x.ReplyToMilestoneId
+	}
+	return ""
 }
 
 type MessageReactionSummary struct {
@@ -2006,7 +2031,11 @@ type ReplyParentPreview struct {
 	// Ordered bounded excerpt segments derived from authorized parent Markdown before
 	// flattening and truncation, preserving qualifying same-workspace thread/message links
 	// atomically. Empty when deleted. Never includes target titles.
-	Segments      []*ReplyParentPreviewSegment `protobuf:"bytes,4,rep,name=segments,proto3" json:"segments,omitempty"`
+	Segments []*ReplyParentPreviewSegment `protobuf:"bytes,4,rep,name=segments,proto3" json:"segments,omitempty"`
+	// True when the quoted parent is a milestone rather than a published message.
+	IsMilestone bool `protobuf:"varint,5,opt,name=is_milestone,json=isMilestone,proto3" json:"is_milestone,omitempty"`
+	// True when a quoted milestone has been annulled.
+	Annulled      bool `protobuf:"varint,6,opt,name=annulled,proto3" json:"annulled,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2067,6 +2096,20 @@ func (x *ReplyParentPreview) GetSegments() []*ReplyParentPreviewSegment {
 		return x.Segments
 	}
 	return nil
+}
+
+func (x *ReplyParentPreview) GetIsMilestone() bool {
+	if x != nil {
+		return x.IsMilestone
+	}
+	return false
+}
+
+func (x *ReplyParentPreview) GetAnnulled() bool {
+	if x != nil {
+		return x.Annulled
+	}
+	return false
 }
 
 type ReplyParentPreviewSegment struct {
@@ -4744,7 +4787,7 @@ func (x *AddThreadParticipantResponse) GetAdded() bool {
 	return false
 }
 
-// Creates an open thread from a published message. The caller is always a participant.
+// Creates an open thread from a published message or milestone. The caller is always a participant.
 type ForkThreadRequest struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	WorkspaceId     string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
@@ -4756,8 +4799,10 @@ type ForkThreadRequest struct {
 	// Absent uses all active source participants. Present uses this explicit selection.
 	// An empty selection retains only the caller and any extra members.
 	SourceParticipants *ForkParticipantSelection `protobuf:"bytes,7,opt,name=source_participants,json=sourceParticipants,proto3" json:"source_participants,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// Mutually exclusive with anchor_message_id; anchors the fork to a published milestone.
+	AnchorMilestoneId string `protobuf:"bytes,8,opt,name=anchor_milestone_id,json=anchorMilestoneId,proto3" json:"anchor_milestone_id,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *ForkThreadRequest) Reset() {
@@ -4837,6 +4882,13 @@ func (x *ForkThreadRequest) GetSourceParticipants() *ForkParticipantSelection {
 		return x.SourceParticipants
 	}
 	return nil
+}
+
+func (x *ForkThreadRequest) GetAnchorMilestoneId() string {
+	if x != nil {
+		return x.AnchorMilestoneId
+	}
+	return ""
 }
 
 type ForkParticipantSelection struct {
@@ -4942,8 +4994,10 @@ type ListMessagesRequest struct {
 	NewestFirst bool `protobuf:"varint,6,opt,name=newest_first,json=newestFirst,proto3" json:"newest_first,omitempty"`
 	// Published view only. Include the anchor and exclude later messages.
 	ThroughMessageId *string `protobuf:"bytes,7,opt,name=through_message_id,json=throughMessageId,proto3,oneof" json:"through_message_id,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Published view only. Include messages published at or before this milestone. Mutually exclusive with through_message_id.
+	ThroughMilestoneId *string `protobuf:"bytes,8,opt,name=through_milestone_id,json=throughMilestoneId,proto3,oneof" json:"through_milestone_id,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *ListMessagesRequest) Reset() {
@@ -5021,6 +5075,13 @@ func (x *ListMessagesRequest) GetNewestFirst() bool {
 func (x *ListMessagesRequest) GetThroughMessageId() string {
 	if x != nil && x.ThroughMessageId != nil {
 		return *x.ThroughMessageId
+	}
+	return ""
+}
+
+func (x *ListMessagesRequest) GetThroughMilestoneId() string {
+	if x != nil && x.ThroughMilestoneId != nil {
+		return *x.ThroughMilestoneId
 	}
 	return ""
 }
@@ -7145,12 +7206,13 @@ const file_syntra_v1_collaboration_proto_rawDesc = "" +
 	"source_url\x18\x04 \x01(\tR\tsourceUrl\x12\x1d\n" +
 	"\n" +
 	"body_plain\x18\x05 \x01(\tR\tbodyPlain\x12!\n" +
-	"\fbody_excerpt\x18\x06 \x01(\tR\vbodyExcerpt\"d\n" +
+	"\fbody_excerpt\x18\x06 \x01(\tR\vbodyExcerpt\"\x87\x01\n" +
 	"\x10ThreadForkOrigin\x12\x1b\n" +
 	"\tthread_id\x18\x01 \x01(\tR\bthreadId\x12\x1d\n" +
 	"\n" +
 	"message_id\x18\x02 \x01(\tR\tmessageId\x12\x14\n" +
-	"\x05title\x18\x03 \x01(\tR\x05title\"\xf9\x05\n" +
+	"\x05title\x18\x03 \x01(\tR\x05title\x12!\n" +
+	"\fmilestone_id\x18\x04 \x01(\tR\vmilestoneId\"\xcb\x06\n" +
 	"\x0fPreparedMessage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
 	"\fworkspace_id\x18\x02 \x01(\tR\vworkspaceId\x12\x1b\n" +
@@ -7171,9 +7233,11 @@ const file_syntra_v1_collaboration_proto_rawDesc = "" +
 	"\x15current_team_user_ids\x18\x0e \x03(\tR\x12currentTeamUserIds\x124\n" +
 	"\x16team_recipients_differ\x18\x0f \x01(\bR\x14teamRecipientsDiffer\x122\n" +
 	"\x13reply_to_message_id\x18\x10 \x01(\tH\x01R\x10replyToMessageId\x88\x01\x01\x12A\n" +
-	"\vattachments\x18\x11 \x03(\v2\x1f.syntra.v1.AttachmentDescriptorR\vattachmentsB\x11\n" +
+	"\vattachments\x18\x11 \x03(\v2\x1f.syntra.v1.AttachmentDescriptorR\vattachments\x126\n" +
+	"\x15reply_to_milestone_id\x18\x12 \x01(\tH\x02R\x12replyToMilestoneId\x88\x01\x01B\x11\n" +
 	"\x0f_origin_team_idB\x16\n" +
-	"\x14_reply_to_message_idJ\x04\b\x05\x10\x06J\x04\b\x06\x10\aR\x11recipient_user_idR\asummary\"\xb7\a\n" +
+	"\x14_reply_to_message_idB\x18\n" +
+	"\x16_reply_to_milestone_idJ\x04\b\x05\x10\x06J\x04\b\x06\x10\aR\x11recipient_user_idR\asummary\"\x89\b\n" +
 	"\x10PublishedMessage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
 	"\fworkspace_id\x18\x02 \x01(\tR\vworkspaceId\x12\x1b\n" +
@@ -7197,9 +7261,11 @@ const file_syntra_v1_collaboration_proto_rawDesc = "" +
 	"\n" +
 	"can_delete\x18\x12 \x01(\bR\tcanDelete\x12?\n" +
 	"\treactions\x18\x13 \x03(\v2!.syntra.v1.MessageReactionSummaryR\treactions\x12A\n" +
-	"\vattachments\x18\x14 \x03(\v2\x1f.syntra.v1.AttachmentDescriptorR\vattachmentsB\x11\n" +
+	"\vattachments\x18\x14 \x03(\v2\x1f.syntra.v1.AttachmentDescriptorR\vattachments\x126\n" +
+	"\x15reply_to_milestone_id\x18\x15 \x01(\tH\x02R\x12replyToMilestoneId\x88\x01\x01B\x11\n" +
 	"\x0f_origin_team_idB\x16\n" +
-	"\x14_reply_to_message_idJ\x04\b\x05\x10\x06J\x04\b\x06\x10\aR\x11recipient_user_idR\asummary\"\x89\x01\n" +
+	"\x14_reply_to_message_idB\x18\n" +
+	"\x16_reply_to_milestone_idJ\x04\b\x05\x10\x06J\x04\b\x06\x10\aR\x11recipient_user_idR\asummary\"\x89\x01\n" +
 	"\x16MessageReactionSummary\x125\n" +
 	"\x05emoji\x18\x01 \x01(\x0e2\x1f.syntra.v1.MessageReactionEmojiR\x05emoji\x12\x14\n" +
 	"\x05count\x18\x02 \x01(\x05R\x05count\x12\"\n" +
@@ -7226,12 +7292,14 @@ const file_syntra_v1_collaboration_proto_rawDesc = "" +
 	"\x05count\x18\x02 \x01(\x05R\x05count\x12\x19\n" +
 	"\buser_ids\x18\x03 \x03(\tR\auserIds\"U\n" +
 	"\x1bListMessageReactorsResponse\x126\n" +
-	"\x06groups\x18\x01 \x03(\v2\x1e.syntra.v1.MessageReactorGroupR\x06groups\"\xb9\x01\n" +
+	"\x06groups\x18\x01 \x03(\v2\x1e.syntra.v1.MessageReactorGroupR\x06groups\"\xf8\x01\n" +
 	"\x12ReplyParentPreview\x12$\n" +
 	"\x0eauthor_user_id\x18\x01 \x01(\tR\fauthorUserId\x12!\n" +
 	"\fbody_excerpt\x18\x02 \x01(\tR\vbodyExcerpt\x12\x18\n" +
 	"\adeleted\x18\x03 \x01(\bR\adeleted\x12@\n" +
-	"\bsegments\x18\x04 \x03(\v2$.syntra.v1.ReplyParentPreviewSegmentR\bsegments\"\x81\x01\n" +
+	"\bsegments\x18\x04 \x03(\v2$.syntra.v1.ReplyParentPreviewSegmentR\bsegments\x12!\n" +
+	"\fis_milestone\x18\x05 \x01(\bR\visMilestone\x12\x1a\n" +
+	"\bannulled\x18\x06 \x01(\bR\bannulled\"\x81\x01\n" +
 	"\x19ReplyParentPreviewSegment\x12\x14\n" +
 	"\x04text\x18\x01 \x01(\tH\x00R\x04text\x12F\n" +
 	"\treference\x18\x02 \x01(\v2&.syntra.v1.ReplyParentPreviewReferenceH\x00R\treferenceB\x06\n" +
@@ -7462,7 +7530,7 @@ const file_syntra_v1_collaboration_proto_rawDesc = "" +
 	"request_id\x18\x04 \x01(\tR\trequestId\"_\n" +
 	"\x1cAddThreadParticipantResponse\x12)\n" +
 	"\x06thread\x18\x01 \x01(\v2\x11.syntra.v1.ThreadR\x06thread\x12\x14\n" +
-	"\x05added\x18\x02 \x01(\bR\x05added\"\xc1\x02\n" +
+	"\x05added\x18\x02 \x01(\bR\x05added\"\xf1\x02\n" +
 	"\x11ForkThreadRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12(\n" +
 	"\x10source_thread_id\x18\x02 \x01(\tR\x0esourceThreadId\x12*\n" +
@@ -7471,11 +7539,12 @@ const file_syntra_v1_collaboration_proto_rawDesc = "" +
 	"\x10extra_member_ids\x18\x05 \x03(\tR\x0eextraMemberIds\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x06 \x01(\tR\trequestId\x12T\n" +
-	"\x13source_participants\x18\a \x01(\v2#.syntra.v1.ForkParticipantSelectionR\x12sourceParticipants\"5\n" +
+	"\x13source_participants\x18\a \x01(\v2#.syntra.v1.ForkParticipantSelectionR\x12sourceParticipants\x12.\n" +
+	"\x13anchor_milestone_id\x18\b \x01(\tR\x11anchorMilestoneId\"5\n" +
 	"\x18ForkParticipantSelection\x12\x19\n" +
 	"\buser_ids\x18\x01 \x03(\tR\auserIds\"?\n" +
 	"\x12ForkThreadResponse\x12)\n" +
-	"\x06thread\x18\x01 \x01(\v2\x11.syntra.v1.ThreadR\x06thread\"\xaa\x02\n" +
+	"\x06thread\x18\x01 \x01(\v2\x11.syntra.v1.ThreadR\x06thread\"\xfa\x02\n" +
 	"\x13ListMessagesRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1b\n" +
 	"\tthread_id\x18\x02 \x01(\tR\bthreadId\x12*\n" +
@@ -7484,8 +7553,10 @@ const file_syntra_v1_collaboration_proto_rawDesc = "" +
 	"\n" +
 	"page_token\x18\x05 \x01(\tR\tpageToken\x12!\n" +
 	"\fnewest_first\x18\x06 \x01(\bR\vnewestFirst\x121\n" +
-	"\x12through_message_id\x18\a \x01(\tH\x00R\x10throughMessageId\x88\x01\x01B\x15\n" +
-	"\x13_through_message_id\"\xc0\x01\n" +
+	"\x12through_message_id\x18\a \x01(\tH\x00R\x10throughMessageId\x88\x01\x01\x125\n" +
+	"\x14through_milestone_id\x18\b \x01(\tH\x01R\x12throughMilestoneId\x88\x01\x01B\x15\n" +
+	"\x13_through_message_idB\x17\n" +
+	"\x15_through_milestone_id\"\xc0\x01\n" +
 	"\x14ListMessagesResponse\x127\n" +
 	"\bmessages\x18\x01 \x03(\v2\x1b.syntra.v1.PublishedMessageR\bmessages\x12G\n" +
 	"\x11prepared_messages\x18\x02 \x03(\v2\x1a.syntra.v1.PreparedMessageR\x10preparedMessages\x12&\n" +

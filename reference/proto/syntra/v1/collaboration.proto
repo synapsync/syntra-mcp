@@ -246,6 +246,8 @@ message ThreadForkOrigin {
   string thread_id = 1;
   string message_id = 2;
   string title = 3;
+  // Present instead of message_id when the fork was anchored to a milestone.
+  string milestone_id = 4;
 }
 
 // Author-private editable content, including against shared threads. Prepared existence/content is hidden from everyone else, including admins.
@@ -278,6 +280,7 @@ message PreparedMessage {
   bool team_recipients_differ = 15;
   optional string reply_to_message_id = 16;
   repeated AttachmentDescriptor attachments = 17;
+  optional string reply_to_milestone_id = 18;
 }
 
 // Current version of the published content and server-derived author. Receipt is separate per message/recipient; no global reviewed flag.
@@ -313,6 +316,7 @@ message PublishedMessage {
   bool can_delete = 18;
   repeated MessageReactionSummary reactions = 19;
   repeated AttachmentDescriptor attachments = 20;
+  optional string reply_to_milestone_id = 21;
 }
 
 enum MessageReactionEmoji {
@@ -373,6 +377,10 @@ message ReplyParentPreview {
   // flattening and truncation, preserving qualifying same-workspace thread/message links
   // atomically. Empty when deleted. Never includes target titles.
   repeated ReplyParentPreviewSegment segments = 4;
+  // True when the quoted parent is a milestone rather than a published message.
+  bool is_milestone = 5;
+  // True when a quoted milestone has been annulled.
+  bool annulled = 6;
 }
 
 message ReplyParentPreviewSegment {
@@ -736,7 +744,7 @@ message AddThreadParticipantResponse {
   bool added = 2;
 }
 
-// Creates an open thread from a published message. The caller is always a participant.
+// Creates an open thread from a published message or milestone. The caller is always a participant.
 message ForkThreadRequest {
   string workspace_id = 1;
   string source_thread_id = 2;
@@ -747,6 +755,8 @@ message ForkThreadRequest {
   // Absent uses all active source participants. Present uses this explicit selection.
   // An empty selection retains only the caller and any extra members.
   ForkParticipantSelection source_participants = 7;
+  // Mutually exclusive with anchor_message_id; anchors the fork to a published milestone.
+  string anchor_milestone_id = 8;
 }
 
 message ForkParticipantSelection {
@@ -771,6 +781,8 @@ message ListMessagesRequest {
   bool newest_first = 6;
   // Published view only. Include the anchor and exclude later messages.
   optional string through_message_id = 7;
+  // Published view only. Include messages published at or before this milestone. Mutually exclusive with through_message_id.
+  optional string through_milestone_id = 8;
 }
 
 message ListMessagesResponse {

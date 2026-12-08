@@ -175,6 +175,189 @@ func (MilestoneGoalTransitionKind) EnumDescriptor() ([]byte, []int) {
 	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{2}
 }
 
+type MilestoneReactionEmoji int32
+
+const (
+	MilestoneReactionEmoji_MILESTONE_REACTION_EMOJI_UNSPECIFIED MilestoneReactionEmoji = 0
+	MilestoneReactionEmoji_MILESTONE_REACTION_EMOJI_THUMBS_UP   MilestoneReactionEmoji = 1
+	MilestoneReactionEmoji_MILESTONE_REACTION_EMOJI_EYES        MilestoneReactionEmoji = 2
+	MilestoneReactionEmoji_MILESTONE_REACTION_EMOJI_HEART       MilestoneReactionEmoji = 3
+	MilestoneReactionEmoji_MILESTONE_REACTION_EMOJI_THANKS      MilestoneReactionEmoji = 4
+	MilestoneReactionEmoji_MILESTONE_REACTION_EMOJI_LAUGH       MilestoneReactionEmoji = 5
+	MilestoneReactionEmoji_MILESTONE_REACTION_EMOJI_CELEBRATE   MilestoneReactionEmoji = 6
+)
+
+// Enum value maps for MilestoneReactionEmoji.
+var (
+	MilestoneReactionEmoji_name = map[int32]string{
+		0: "MILESTONE_REACTION_EMOJI_UNSPECIFIED",
+		1: "MILESTONE_REACTION_EMOJI_THUMBS_UP",
+		2: "MILESTONE_REACTION_EMOJI_EYES",
+		3: "MILESTONE_REACTION_EMOJI_HEART",
+		4: "MILESTONE_REACTION_EMOJI_THANKS",
+		5: "MILESTONE_REACTION_EMOJI_LAUGH",
+		6: "MILESTONE_REACTION_EMOJI_CELEBRATE",
+	}
+	MilestoneReactionEmoji_value = map[string]int32{
+		"MILESTONE_REACTION_EMOJI_UNSPECIFIED": 0,
+		"MILESTONE_REACTION_EMOJI_THUMBS_UP":   1,
+		"MILESTONE_REACTION_EMOJI_EYES":        2,
+		"MILESTONE_REACTION_EMOJI_HEART":       3,
+		"MILESTONE_REACTION_EMOJI_THANKS":      4,
+		"MILESTONE_REACTION_EMOJI_LAUGH":       5,
+		"MILESTONE_REACTION_EMOJI_CELEBRATE":   6,
+	}
+)
+
+func (x MilestoneReactionEmoji) Enum() *MilestoneReactionEmoji {
+	p := new(MilestoneReactionEmoji)
+	*p = x
+	return p
+}
+
+func (x MilestoneReactionEmoji) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (MilestoneReactionEmoji) Descriptor() protoreflect.EnumDescriptor {
+	return file_syntra_v1_milestone_proto_enumTypes[3].Descriptor()
+}
+
+func (MilestoneReactionEmoji) Type() protoreflect.EnumType {
+	return &file_syntra_v1_milestone_proto_enumTypes[3]
+}
+
+func (x MilestoneReactionEmoji) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use MilestoneReactionEmoji.Descriptor instead.
+func (MilestoneReactionEmoji) EnumDescriptor() ([]byte, []int) {
+	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{3}
+}
+
+type MilestoneReactionSummary struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Emoji         MilestoneReactionEmoji `protobuf:"varint,1,opt,name=emoji,proto3,enum=syntra.v1.MilestoneReactionEmoji" json:"emoji,omitempty"`
+	Count         int32                  `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
+	ReactedByMe   bool                   `protobuf:"varint,3,opt,name=reacted_by_me,json=reactedByMe,proto3" json:"reacted_by_me,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MilestoneReactionSummary) Reset() {
+	*x = MilestoneReactionSummary{}
+	mi := &file_syntra_v1_milestone_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MilestoneReactionSummary) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MilestoneReactionSummary) ProtoMessage() {}
+
+func (x *MilestoneReactionSummary) ProtoReflect() protoreflect.Message {
+	mi := &file_syntra_v1_milestone_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MilestoneReactionSummary.ProtoReflect.Descriptor instead.
+func (*MilestoneReactionSummary) Descriptor() ([]byte, []int) {
+	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *MilestoneReactionSummary) GetEmoji() MilestoneReactionEmoji {
+	if x != nil {
+		return x.Emoji
+	}
+	return MilestoneReactionEmoji_MILESTONE_REACTION_EMOJI_UNSPECIFIED
+}
+
+func (x *MilestoneReactionSummary) GetCount() int32 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
+
+func (x *MilestoneReactionSummary) GetReactedByMe() bool {
+	if x != nil {
+		return x.ReactedByMe
+	}
+	return false
+}
+
+type MilestoneReactorGroup struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Emoji MilestoneReactionEmoji `protobuf:"varint,1,opt,name=emoji,proto3,enum=syntra.v1.MilestoneReactionEmoji" json:"emoji,omitempty"`
+	// Exact count, including reactors beyond the user_ids limit.
+	Count int32 `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
+	// At most 100 canonical user IDs, sorted in ascending order.
+	UserIds       []string `protobuf:"bytes,3,rep,name=user_ids,json=userIds,proto3" json:"user_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MilestoneReactorGroup) Reset() {
+	*x = MilestoneReactorGroup{}
+	mi := &file_syntra_v1_milestone_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MilestoneReactorGroup) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MilestoneReactorGroup) ProtoMessage() {}
+
+func (x *MilestoneReactorGroup) ProtoReflect() protoreflect.Message {
+	mi := &file_syntra_v1_milestone_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MilestoneReactorGroup.ProtoReflect.Descriptor instead.
+func (*MilestoneReactorGroup) Descriptor() ([]byte, []int) {
+	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *MilestoneReactorGroup) GetEmoji() MilestoneReactionEmoji {
+	if x != nil {
+		return x.Emoji
+	}
+	return MilestoneReactionEmoji_MILESTONE_REACTION_EMOJI_UNSPECIFIED
+}
+
+func (x *MilestoneReactorGroup) GetCount() int32 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
+
+func (x *MilestoneReactorGroup) GetUserIds() []string {
+	if x != nil {
+		return x.UserIds
+	}
+	return nil
+}
+
 // Shared web/tool publication input. The exact published definition is frozen.
 type MilestoneDefinition struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -194,7 +377,7 @@ type MilestoneDefinition struct {
 
 func (x *MilestoneDefinition) Reset() {
 	*x = MilestoneDefinition{}
-	mi := &file_syntra_v1_milestone_proto_msgTypes[0]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -206,7 +389,7 @@ func (x *MilestoneDefinition) String() string {
 func (*MilestoneDefinition) ProtoMessage() {}
 
 func (x *MilestoneDefinition) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_milestone_proto_msgTypes[0]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -219,7 +402,7 @@ func (x *MilestoneDefinition) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MilestoneDefinition.ProtoReflect.Descriptor instead.
 func (*MilestoneDefinition) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{0}
+	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *MilestoneDefinition) GetName() string {
@@ -265,7 +448,7 @@ type MilestoneStep struct {
 
 func (x *MilestoneStep) Reset() {
 	*x = MilestoneStep{}
-	mi := &file_syntra_v1_milestone_proto_msgTypes[1]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -277,7 +460,7 @@ func (x *MilestoneStep) String() string {
 func (*MilestoneStep) ProtoMessage() {}
 
 func (x *MilestoneStep) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_milestone_proto_msgTypes[1]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -290,7 +473,7 @@ func (x *MilestoneStep) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MilestoneStep.ProtoReflect.Descriptor instead.
 func (*MilestoneStep) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{1}
+	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *MilestoneStep) GetId() string {
@@ -339,7 +522,7 @@ type MilestoneGoalTransition struct {
 
 func (x *MilestoneGoalTransition) Reset() {
 	*x = MilestoneGoalTransition{}
-	mi := &file_syntra_v1_milestone_proto_msgTypes[2]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -351,7 +534,7 @@ func (x *MilestoneGoalTransition) String() string {
 func (*MilestoneGoalTransition) ProtoMessage() {}
 
 func (x *MilestoneGoalTransition) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_milestone_proto_msgTypes[2]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -364,7 +547,7 @@ func (x *MilestoneGoalTransition) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MilestoneGoalTransition.ProtoReflect.Descriptor instead.
 func (*MilestoneGoalTransition) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{2}
+	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *MilestoneGoalTransition) GetKind() MilestoneGoalTransitionKind {
@@ -409,14 +592,16 @@ type Milestone struct {
 	LatestGoalTransition *MilestoneGoalTransition `protobuf:"bytes,10,opt,name=latest_goal_transition,json=latestGoalTransition,proto3" json:"latest_goal_transition,omitempty"`
 	// True only for a currently authorized publisher or administrator, in an
 	// open thread and on a milestone that has not already been annulled.
-	CanAnnul      bool `protobuf:"varint,11,opt,name=can_annul,json=canAnnul,proto3" json:"can_annul,omitempty"`
+	CanAnnul bool `protobuf:"varint,11,opt,name=can_annul,json=canAnnul,proto3" json:"can_annul,omitempty"`
+	// Nonempty reaction summaries in ascending emoji enum order.
+	Reactions     []*MilestoneReactionSummary `protobuf:"bytes,12,rep,name=reactions,proto3" json:"reactions,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Milestone) Reset() {
 	*x = Milestone{}
-	mi := &file_syntra_v1_milestone_proto_msgTypes[3]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -428,7 +613,7 @@ func (x *Milestone) String() string {
 func (*Milestone) ProtoMessage() {}
 
 func (x *Milestone) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_milestone_proto_msgTypes[3]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -441,7 +626,7 @@ func (x *Milestone) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Milestone.ProtoReflect.Descriptor instead.
 func (*Milestone) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{3}
+	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *Milestone) GetId() string {
@@ -521,6 +706,13 @@ func (x *Milestone) GetCanAnnul() bool {
 	return false
 }
 
+func (x *Milestone) GetReactions() []*MilestoneReactionSummary {
+	if x != nil {
+		return x.Reactions
+	}
+	return nil
+}
+
 type MilestonePin struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Absent when clear.
@@ -534,7 +726,7 @@ type MilestonePin struct {
 
 func (x *MilestonePin) Reset() {
 	*x = MilestonePin{}
-	mi := &file_syntra_v1_milestone_proto_msgTypes[4]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -546,7 +738,7 @@ func (x *MilestonePin) String() string {
 func (*MilestonePin) ProtoMessage() {}
 
 func (x *MilestonePin) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_milestone_proto_msgTypes[4]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -559,7 +751,7 @@ func (x *MilestonePin) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MilestonePin.ProtoReflect.Descriptor instead.
 func (*MilestonePin) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{4}
+	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *MilestonePin) GetMilestoneId() string {
@@ -594,7 +786,7 @@ type ThreadMilestones struct {
 
 func (x *ThreadMilestones) Reset() {
 	*x = ThreadMilestones{}
-	mi := &file_syntra_v1_milestone_proto_msgTypes[5]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -606,7 +798,7 @@ func (x *ThreadMilestones) String() string {
 func (*ThreadMilestones) ProtoMessage() {}
 
 func (x *ThreadMilestones) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_milestone_proto_msgTypes[5]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -619,7 +811,7 @@ func (x *ThreadMilestones) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThreadMilestones.ProtoReflect.Descriptor instead.
 func (*ThreadMilestones) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{5}
+	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ThreadMilestones) GetWorkspaceId() string {
@@ -658,16 +850,20 @@ func (x *ThreadMilestones) GetCanInteract() bool {
 }
 
 type ListMilestonesRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
-	ThreadId      string                 `protobuf:"bytes,2,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	ThreadId    string                 `protobuf:"bytes,2,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
+	// Optional inclusive upper bound for inherited fork reads. Mutually exclusive with through_message_id.
+	ThroughMilestoneId *string `protobuf:"bytes,3,opt,name=through_milestone_id,json=throughMilestoneId,proto3,oneof" json:"through_milestone_id,omitempty"`
+	// Optional inclusive upper bound for inherited fork reads. Mutually exclusive with through_milestone_id.
+	ThroughMessageId *string `protobuf:"bytes,4,opt,name=through_message_id,json=throughMessageId,proto3,oneof" json:"through_message_id,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *ListMilestonesRequest) Reset() {
 	*x = ListMilestonesRequest{}
-	mi := &file_syntra_v1_milestone_proto_msgTypes[6]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -679,7 +875,7 @@ func (x *ListMilestonesRequest) String() string {
 func (*ListMilestonesRequest) ProtoMessage() {}
 
 func (x *ListMilestonesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_milestone_proto_msgTypes[6]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -692,7 +888,7 @@ func (x *ListMilestonesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMilestonesRequest.ProtoReflect.Descriptor instead.
 func (*ListMilestonesRequest) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{6}
+	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ListMilestonesRequest) GetWorkspaceId() string {
@@ -709,6 +905,20 @@ func (x *ListMilestonesRequest) GetThreadId() string {
 	return ""
 }
 
+func (x *ListMilestonesRequest) GetThroughMilestoneId() string {
+	if x != nil && x.ThroughMilestoneId != nil {
+		return *x.ThroughMilestoneId
+	}
+	return ""
+}
+
+func (x *ListMilestonesRequest) GetThroughMessageId() string {
+	if x != nil && x.ThroughMessageId != nil {
+		return *x.ThroughMessageId
+	}
+	return ""
+}
+
 type ListMilestonesResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Projection    *ThreadMilestones      `protobuf:"bytes,1,opt,name=projection,proto3" json:"projection,omitempty"`
@@ -718,7 +928,7 @@ type ListMilestonesResponse struct {
 
 func (x *ListMilestonesResponse) Reset() {
 	*x = ListMilestonesResponse{}
-	mi := &file_syntra_v1_milestone_proto_msgTypes[7]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -730,7 +940,7 @@ func (x *ListMilestonesResponse) String() string {
 func (*ListMilestonesResponse) ProtoMessage() {}
 
 func (x *ListMilestonesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_milestone_proto_msgTypes[7]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -743,7 +953,7 @@ func (x *ListMilestonesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMilestonesResponse.ProtoReflect.Descriptor instead.
 func (*ListMilestonesResponse) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{7}
+	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ListMilestonesResponse) GetProjection() *ThreadMilestones {
@@ -768,7 +978,7 @@ type PublishMilestoneRequest struct {
 
 func (x *PublishMilestoneRequest) Reset() {
 	*x = PublishMilestoneRequest{}
-	mi := &file_syntra_v1_milestone_proto_msgTypes[8]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -780,7 +990,7 @@ func (x *PublishMilestoneRequest) String() string {
 func (*PublishMilestoneRequest) ProtoMessage() {}
 
 func (x *PublishMilestoneRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_milestone_proto_msgTypes[8]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -793,7 +1003,7 @@ func (x *PublishMilestoneRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublishMilestoneRequest.ProtoReflect.Descriptor instead.
 func (*PublishMilestoneRequest) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{8}
+	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *PublishMilestoneRequest) GetWorkspaceId() string {
@@ -843,7 +1053,7 @@ type PublishMilestoneResponse struct {
 
 func (x *PublishMilestoneResponse) Reset() {
 	*x = PublishMilestoneResponse{}
-	mi := &file_syntra_v1_milestone_proto_msgTypes[9]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -855,7 +1065,7 @@ func (x *PublishMilestoneResponse) String() string {
 func (*PublishMilestoneResponse) ProtoMessage() {}
 
 func (x *PublishMilestoneResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_milestone_proto_msgTypes[9]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -868,7 +1078,7 @@ func (x *PublishMilestoneResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublishMilestoneResponse.ProtoReflect.Descriptor instead.
 func (*PublishMilestoneResponse) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{9}
+	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *PublishMilestoneResponse) GetMilestoneId() string {
@@ -900,7 +1110,7 @@ type PublishMilestoneFromToolRequest struct {
 
 func (x *PublishMilestoneFromToolRequest) Reset() {
 	*x = PublishMilestoneFromToolRequest{}
-	mi := &file_syntra_v1_milestone_proto_msgTypes[10]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -912,7 +1122,7 @@ func (x *PublishMilestoneFromToolRequest) String() string {
 func (*PublishMilestoneFromToolRequest) ProtoMessage() {}
 
 func (x *PublishMilestoneFromToolRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_milestone_proto_msgTypes[10]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -925,7 +1135,7 @@ func (x *PublishMilestoneFromToolRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublishMilestoneFromToolRequest.ProtoReflect.Descriptor instead.
 func (*PublishMilestoneFromToolRequest) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{10}
+	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *PublishMilestoneFromToolRequest) GetWorkspaceId() string {
@@ -974,7 +1184,7 @@ type PublishMilestoneFromToolResponse struct {
 
 func (x *PublishMilestoneFromToolResponse) Reset() {
 	*x = PublishMilestoneFromToolResponse{}
-	mi := &file_syntra_v1_milestone_proto_msgTypes[11]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -986,7 +1196,7 @@ func (x *PublishMilestoneFromToolResponse) String() string {
 func (*PublishMilestoneFromToolResponse) ProtoMessage() {}
 
 func (x *PublishMilestoneFromToolResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_milestone_proto_msgTypes[11]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -999,7 +1209,7 @@ func (x *PublishMilestoneFromToolResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublishMilestoneFromToolResponse.ProtoReflect.Descriptor instead.
 func (*PublishMilestoneFromToolResponse) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{11}
+	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *PublishMilestoneFromToolResponse) GetWorkspaceId() string {
@@ -1038,7 +1248,7 @@ type CompleteMilestoneStepRequest struct {
 
 func (x *CompleteMilestoneStepRequest) Reset() {
 	*x = CompleteMilestoneStepRequest{}
-	mi := &file_syntra_v1_milestone_proto_msgTypes[12]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1050,7 +1260,7 @@ func (x *CompleteMilestoneStepRequest) String() string {
 func (*CompleteMilestoneStepRequest) ProtoMessage() {}
 
 func (x *CompleteMilestoneStepRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_milestone_proto_msgTypes[12]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1063,7 +1273,7 @@ func (x *CompleteMilestoneStepRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompleteMilestoneStepRequest.ProtoReflect.Descriptor instead.
 func (*CompleteMilestoneStepRequest) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{12}
+	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *CompleteMilestoneStepRequest) GetWorkspaceId() string {
@@ -1117,7 +1327,7 @@ type CompleteMilestoneStepResponse struct {
 
 func (x *CompleteMilestoneStepResponse) Reset() {
 	*x = CompleteMilestoneStepResponse{}
-	mi := &file_syntra_v1_milestone_proto_msgTypes[13]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1129,7 +1339,7 @@ func (x *CompleteMilestoneStepResponse) String() string {
 func (*CompleteMilestoneStepResponse) ProtoMessage() {}
 
 func (x *CompleteMilestoneStepResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_milestone_proto_msgTypes[13]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1142,7 +1352,7 @@ func (x *CompleteMilestoneStepResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompleteMilestoneStepResponse.ProtoReflect.Descriptor instead.
 func (*CompleteMilestoneStepResponse) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{13}
+	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *CompleteMilestoneStepResponse) GetProjection() *ThreadMilestones {
@@ -1170,7 +1380,7 @@ type ReopenMilestoneStepRequest struct {
 
 func (x *ReopenMilestoneStepRequest) Reset() {
 	*x = ReopenMilestoneStepRequest{}
-	mi := &file_syntra_v1_milestone_proto_msgTypes[14]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1182,7 +1392,7 @@ func (x *ReopenMilestoneStepRequest) String() string {
 func (*ReopenMilestoneStepRequest) ProtoMessage() {}
 
 func (x *ReopenMilestoneStepRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_milestone_proto_msgTypes[14]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1195,7 +1405,7 @@ func (x *ReopenMilestoneStepRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReopenMilestoneStepRequest.ProtoReflect.Descriptor instead.
 func (*ReopenMilestoneStepRequest) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{14}
+	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ReopenMilestoneStepRequest) GetWorkspaceId() string {
@@ -1256,7 +1466,7 @@ type ReopenMilestoneStepResponse struct {
 
 func (x *ReopenMilestoneStepResponse) Reset() {
 	*x = ReopenMilestoneStepResponse{}
-	mi := &file_syntra_v1_milestone_proto_msgTypes[15]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1268,7 +1478,7 @@ func (x *ReopenMilestoneStepResponse) String() string {
 func (*ReopenMilestoneStepResponse) ProtoMessage() {}
 
 func (x *ReopenMilestoneStepResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_milestone_proto_msgTypes[15]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1281,7 +1491,7 @@ func (x *ReopenMilestoneStepResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReopenMilestoneStepResponse.ProtoReflect.Descriptor instead.
 func (*ReopenMilestoneStepResponse) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{15}
+	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ReopenMilestoneStepResponse) GetProjection() *ThreadMilestones {
@@ -1306,7 +1516,7 @@ type AnnulMilestoneRequest struct {
 
 func (x *AnnulMilestoneRequest) Reset() {
 	*x = AnnulMilestoneRequest{}
-	mi := &file_syntra_v1_milestone_proto_msgTypes[16]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1318,7 +1528,7 @@ func (x *AnnulMilestoneRequest) String() string {
 func (*AnnulMilestoneRequest) ProtoMessage() {}
 
 func (x *AnnulMilestoneRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_milestone_proto_msgTypes[16]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1331,7 +1541,7 @@ func (x *AnnulMilestoneRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnnulMilestoneRequest.ProtoReflect.Descriptor instead.
 func (*AnnulMilestoneRequest) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{16}
+	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *AnnulMilestoneRequest) GetWorkspaceId() string {
@@ -1385,7 +1595,7 @@ type AnnulMilestoneResponse struct {
 
 func (x *AnnulMilestoneResponse) Reset() {
 	*x = AnnulMilestoneResponse{}
-	mi := &file_syntra_v1_milestone_proto_msgTypes[17]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1397,7 +1607,7 @@ func (x *AnnulMilestoneResponse) String() string {
 func (*AnnulMilestoneResponse) ProtoMessage() {}
 
 func (x *AnnulMilestoneResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_milestone_proto_msgTypes[17]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1410,7 +1620,7 @@ func (x *AnnulMilestoneResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnnulMilestoneResponse.ProtoReflect.Descriptor instead.
 func (*AnnulMilestoneResponse) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{17}
+	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *AnnulMilestoneResponse) GetProjection() *ThreadMilestones {
@@ -1434,7 +1644,7 @@ type PinMilestoneRequest struct {
 
 func (x *PinMilestoneRequest) Reset() {
 	*x = PinMilestoneRequest{}
-	mi := &file_syntra_v1_milestone_proto_msgTypes[18]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1446,7 +1656,7 @@ func (x *PinMilestoneRequest) String() string {
 func (*PinMilestoneRequest) ProtoMessage() {}
 
 func (x *PinMilestoneRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_milestone_proto_msgTypes[18]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1459,7 +1669,7 @@ func (x *PinMilestoneRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PinMilestoneRequest.ProtoReflect.Descriptor instead.
 func (*PinMilestoneRequest) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{18}
+	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *PinMilestoneRequest) GetWorkspaceId() string {
@@ -1506,7 +1716,7 @@ type PinMilestoneResponse struct {
 
 func (x *PinMilestoneResponse) Reset() {
 	*x = PinMilestoneResponse{}
-	mi := &file_syntra_v1_milestone_proto_msgTypes[19]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1518,7 +1728,7 @@ func (x *PinMilestoneResponse) String() string {
 func (*PinMilestoneResponse) ProtoMessage() {}
 
 func (x *PinMilestoneResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_milestone_proto_msgTypes[19]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1531,7 +1741,7 @@ func (x *PinMilestoneResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PinMilestoneResponse.ProtoReflect.Descriptor instead.
 func (*PinMilestoneResponse) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{19}
+	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *PinMilestoneResponse) GetProjection() *ThreadMilestones {
@@ -1554,7 +1764,7 @@ type UnpinMilestoneRequest struct {
 
 func (x *UnpinMilestoneRequest) Reset() {
 	*x = UnpinMilestoneRequest{}
-	mi := &file_syntra_v1_milestone_proto_msgTypes[20]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1566,7 +1776,7 @@ func (x *UnpinMilestoneRequest) String() string {
 func (*UnpinMilestoneRequest) ProtoMessage() {}
 
 func (x *UnpinMilestoneRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_milestone_proto_msgTypes[20]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1579,7 +1789,7 @@ func (x *UnpinMilestoneRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnpinMilestoneRequest.ProtoReflect.Descriptor instead.
 func (*UnpinMilestoneRequest) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{20}
+	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *UnpinMilestoneRequest) GetWorkspaceId() string {
@@ -1619,7 +1829,7 @@ type UnpinMilestoneResponse struct {
 
 func (x *UnpinMilestoneResponse) Reset() {
 	*x = UnpinMilestoneResponse{}
-	mi := &file_syntra_v1_milestone_proto_msgTypes[21]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1631,7 +1841,7 @@ func (x *UnpinMilestoneResponse) String() string {
 func (*UnpinMilestoneResponse) ProtoMessage() {}
 
 func (x *UnpinMilestoneResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_milestone_proto_msgTypes[21]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1644,12 +1854,247 @@ func (x *UnpinMilestoneResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnpinMilestoneResponse.ProtoReflect.Descriptor instead.
 func (*UnpinMilestoneResponse) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{21}
+	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *UnpinMilestoneResponse) GetProjection() *ThreadMilestones {
 	if x != nil {
 		return x.Projection
+	}
+	return nil
+}
+
+type SetMilestoneReactionRequest struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	ThreadId    string                 `protobuf:"bytes,2,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
+	MilestoneId string                 `protobuf:"bytes,3,opt,name=milestone_id,json=milestoneId,proto3" json:"milestone_id,omitempty"`
+	// Omit with remove=false to clear the caller's reactions.
+	Emoji     *MilestoneReactionEmoji `protobuf:"varint,4,opt,name=emoji,proto3,enum=syntra.v1.MilestoneReactionEmoji,oneof" json:"emoji,omitempty"`
+	RequestId string                  `protobuf:"bytes,5,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	// Remove the specified emoji; otherwise add it without replacing others.
+	Remove        bool `protobuf:"varint,6,opt,name=remove,proto3" json:"remove,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetMilestoneReactionRequest) Reset() {
+	*x = SetMilestoneReactionRequest{}
+	mi := &file_syntra_v1_milestone_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetMilestoneReactionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetMilestoneReactionRequest) ProtoMessage() {}
+
+func (x *SetMilestoneReactionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_syntra_v1_milestone_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetMilestoneReactionRequest.ProtoReflect.Descriptor instead.
+func (*SetMilestoneReactionRequest) Descriptor() ([]byte, []int) {
+	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *SetMilestoneReactionRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *SetMilestoneReactionRequest) GetThreadId() string {
+	if x != nil {
+		return x.ThreadId
+	}
+	return ""
+}
+
+func (x *SetMilestoneReactionRequest) GetMilestoneId() string {
+	if x != nil {
+		return x.MilestoneId
+	}
+	return ""
+}
+
+func (x *SetMilestoneReactionRequest) GetEmoji() MilestoneReactionEmoji {
+	if x != nil && x.Emoji != nil {
+		return *x.Emoji
+	}
+	return MilestoneReactionEmoji_MILESTONE_REACTION_EMOJI_UNSPECIFIED
+}
+
+func (x *SetMilestoneReactionRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+func (x *SetMilestoneReactionRequest) GetRemove() bool {
+	if x != nil {
+		return x.Remove
+	}
+	return false
+}
+
+type SetMilestoneReactionResponse struct {
+	state         protoimpl.MessageState      `protogen:"open.v1"`
+	Reactions     []*MilestoneReactionSummary `protobuf:"bytes,1,rep,name=reactions,proto3" json:"reactions,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetMilestoneReactionResponse) Reset() {
+	*x = SetMilestoneReactionResponse{}
+	mi := &file_syntra_v1_milestone_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetMilestoneReactionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetMilestoneReactionResponse) ProtoMessage() {}
+
+func (x *SetMilestoneReactionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_syntra_v1_milestone_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetMilestoneReactionResponse.ProtoReflect.Descriptor instead.
+func (*SetMilestoneReactionResponse) Descriptor() ([]byte, []int) {
+	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *SetMilestoneReactionResponse) GetReactions() []*MilestoneReactionSummary {
+	if x != nil {
+		return x.Reactions
+	}
+	return nil
+}
+
+type ListMilestoneReactorsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	ThreadId      string                 `protobuf:"bytes,2,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
+	MilestoneId   string                 `protobuf:"bytes,3,opt,name=milestone_id,json=milestoneId,proto3" json:"milestone_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListMilestoneReactorsRequest) Reset() {
+	*x = ListMilestoneReactorsRequest{}
+	mi := &file_syntra_v1_milestone_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListMilestoneReactorsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListMilestoneReactorsRequest) ProtoMessage() {}
+
+func (x *ListMilestoneReactorsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_syntra_v1_milestone_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListMilestoneReactorsRequest.ProtoReflect.Descriptor instead.
+func (*ListMilestoneReactorsRequest) Descriptor() ([]byte, []int) {
+	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *ListMilestoneReactorsRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *ListMilestoneReactorsRequest) GetThreadId() string {
+	if x != nil {
+		return x.ThreadId
+	}
+	return ""
+}
+
+func (x *ListMilestoneReactorsRequest) GetMilestoneId() string {
+	if x != nil {
+		return x.MilestoneId
+	}
+	return ""
+}
+
+type ListMilestoneReactorsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Nonempty reaction groups in ascending emoji enum order.
+	Groups        []*MilestoneReactorGroup `protobuf:"bytes,1,rep,name=groups,proto3" json:"groups,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListMilestoneReactorsResponse) Reset() {
+	*x = ListMilestoneReactorsResponse{}
+	mi := &file_syntra_v1_milestone_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListMilestoneReactorsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListMilestoneReactorsResponse) ProtoMessage() {}
+
+func (x *ListMilestoneReactorsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_syntra_v1_milestone_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListMilestoneReactorsResponse.ProtoReflect.Descriptor instead.
+func (*ListMilestoneReactorsResponse) Descriptor() ([]byte, []int) {
+	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *ListMilestoneReactorsResponse) GetGroups() []*MilestoneReactorGroup {
+	if x != nil {
+		return x.Groups
 	}
 	return nil
 }
@@ -1664,7 +2109,7 @@ type MilestoneActivityStep struct {
 
 func (x *MilestoneActivityStep) Reset() {
 	*x = MilestoneActivityStep{}
-	mi := &file_syntra_v1_milestone_proto_msgTypes[22]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1676,7 +2121,7 @@ func (x *MilestoneActivityStep) String() string {
 func (*MilestoneActivityStep) ProtoMessage() {}
 
 func (x *MilestoneActivityStep) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_milestone_proto_msgTypes[22]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1689,7 +2134,7 @@ func (x *MilestoneActivityStep) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MilestoneActivityStep.ProtoReflect.Descriptor instead.
 func (*MilestoneActivityStep) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{22}
+	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *MilestoneActivityStep) GetId() string {
@@ -1729,7 +2174,7 @@ type MilestoneActivity struct {
 
 func (x *MilestoneActivity) Reset() {
 	*x = MilestoneActivity{}
-	mi := &file_syntra_v1_milestone_proto_msgTypes[23]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1741,7 +2186,7 @@ func (x *MilestoneActivity) String() string {
 func (*MilestoneActivity) ProtoMessage() {}
 
 func (x *MilestoneActivity) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_milestone_proto_msgTypes[23]
+	mi := &file_syntra_v1_milestone_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1754,7 +2199,7 @@ func (x *MilestoneActivity) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MilestoneActivity.ProtoReflect.Descriptor instead.
 func (*MilestoneActivity) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{23}
+	return file_syntra_v1_milestone_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *MilestoneActivity) GetMilestoneId() string {
@@ -1810,7 +2255,15 @@ var File_syntra_v1_milestone_proto protoreflect.FileDescriptor
 
 const file_syntra_v1_milestone_proto_rawDesc = "" +
 	"\n" +
-	"\x19syntra/v1/milestone.proto\x12\tsyntra.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x9a\x01\n" +
+	"\x19syntra/v1/milestone.proto\x12\tsyntra.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x8d\x01\n" +
+	"\x18MilestoneReactionSummary\x127\n" +
+	"\x05emoji\x18\x01 \x01(\x0e2!.syntra.v1.MilestoneReactionEmojiR\x05emoji\x12\x14\n" +
+	"\x05count\x18\x02 \x01(\x05R\x05count\x12\"\n" +
+	"\rreacted_by_me\x18\x03 \x01(\bR\vreactedByMe\"\x81\x01\n" +
+	"\x15MilestoneReactorGroup\x127\n" +
+	"\x05emoji\x18\x01 \x01(\x0e2!.syntra.v1.MilestoneReactionEmojiR\x05emoji\x12\x14\n" +
+	"\x05count\x18\x02 \x01(\x05R\x05count\x12\x19\n" +
+	"\buser_ids\x18\x03 \x03(\tR\auserIds\"\x9a\x01\n" +
 	"\x13MilestoneDefinition\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12,\n" +
@@ -1828,7 +2281,7 @@ const file_syntra_v1_milestone_proto_rawDesc = "" +
 	"\x04kind\x18\x01 \x01(\x0e2&.syntra.v1.MilestoneGoalTransitionKindR\x04kind\x12\"\n" +
 	"\ractor_user_id\x18\x02 \x01(\tR\vactorUserId\x12;\n" +
 	"\voccurred_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"occurredAt\"\xdb\x03\n" +
+	"occurredAt\"\x9e\x04\n" +
 	"\tMilestone\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12$\n" +
 	"\x0eauthor_user_id\x18\x02 \x01(\tR\fauthorUserId\x12\x12\n" +
@@ -1841,7 +2294,8 @@ const file_syntra_v1_milestone_proto_rawDesc = "" +
 	"\x06status\x18\t \x01(\x0e2\x1a.syntra.v1.MilestoneStatusR\x06status\x12X\n" +
 	"\x16latest_goal_transition\x18\n" +
 	" \x01(\v2\".syntra.v1.MilestoneGoalTransitionR\x14latestGoalTransition\x12\x1b\n" +
-	"\tcan_annul\x18\v \x01(\bR\bcanAnnul\"c\n" +
+	"\tcan_annul\x18\v \x01(\bR\bcanAnnul\x12A\n" +
+	"\treactions\x18\f \x03(\v2#.syntra.v1.MilestoneReactionSummaryR\treactions\"c\n" +
 	"\fMilestonePin\x12&\n" +
 	"\fmilestone_id\x18\x01 \x01(\tH\x00R\vmilestoneId\x88\x01\x01\x12\x1a\n" +
 	"\brevision\x18\x02 \x01(\tR\brevisionB\x0f\n" +
@@ -1853,10 +2307,14 @@ const file_syntra_v1_milestone_proto_rawDesc = "" +
 	"milestones\x18\x03 \x03(\v2\x14.syntra.v1.MilestoneR\n" +
 	"milestones\x12)\n" +
 	"\x03pin\x18\x04 \x01(\v2\x17.syntra.v1.MilestonePinR\x03pin\x12!\n" +
-	"\fcan_interact\x18\x05 \x01(\bR\vcanInteract\"W\n" +
+	"\fcan_interact\x18\x05 \x01(\bR\vcanInteract\"\xf1\x01\n" +
 	"\x15ListMilestonesRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1b\n" +
-	"\tthread_id\x18\x02 \x01(\tR\bthreadId\"U\n" +
+	"\tthread_id\x18\x02 \x01(\tR\bthreadId\x125\n" +
+	"\x14through_milestone_id\x18\x03 \x01(\tH\x00R\x12throughMilestoneId\x88\x01\x01\x121\n" +
+	"\x12through_message_id\x18\x04 \x01(\tH\x01R\x10throughMessageId\x88\x01\x01B\x17\n" +
+	"\x15_through_milestone_idB\x15\n" +
+	"\x13_through_message_id\"U\n" +
 	"\x16ListMilestonesResponse\x12;\n" +
 	"\n" +
 	"projection\x18\x01 \x01(\v2\x1b.syntra.v1.ThreadMilestonesR\n" +
@@ -1946,7 +2404,24 @@ const file_syntra_v1_milestone_proto_rawDesc = "" +
 	"\x16UnpinMilestoneResponse\x12;\n" +
 	"\n" +
 	"projection\x18\x01 \x01(\v2\x1b.syntra.v1.ThreadMilestonesR\n" +
-	"projection\"=\n" +
+	"projection\"\xff\x01\n" +
+	"\x1bSetMilestoneReactionRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1b\n" +
+	"\tthread_id\x18\x02 \x01(\tR\bthreadId\x12!\n" +
+	"\fmilestone_id\x18\x03 \x01(\tR\vmilestoneId\x12<\n" +
+	"\x05emoji\x18\x04 \x01(\x0e2!.syntra.v1.MilestoneReactionEmojiH\x00R\x05emoji\x88\x01\x01\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x05 \x01(\tR\trequestId\x12\x16\n" +
+	"\x06remove\x18\x06 \x01(\bR\x06removeB\b\n" +
+	"\x06_emoji\"a\n" +
+	"\x1cSetMilestoneReactionResponse\x12A\n" +
+	"\treactions\x18\x01 \x03(\v2#.syntra.v1.MilestoneReactionSummaryR\treactions\"\x81\x01\n" +
+	"\x1cListMilestoneReactorsRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1b\n" +
+	"\tthread_id\x18\x02 \x01(\tR\bthreadId\x12!\n" +
+	"\fmilestone_id\x18\x03 \x01(\tR\vmilestoneId\"Y\n" +
+	"\x1dListMilestoneReactorsResponse\x128\n" +
+	"\x06groups\x18\x01 \x03(\v2 .syntra.v1.MilestoneReactorGroupR\x06groups\"=\n" +
 	"\x15MilestoneActivityStep\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\"\xfd\x02\n" +
@@ -1971,7 +2446,15 @@ const file_syntra_v1_milestone_proto_rawDesc = "" +
 	"\x1bMilestoneGoalTransitionKind\x12.\n" +
 	"*MILESTONE_GOAL_TRANSITION_KIND_UNSPECIFIED\x10\x00\x12,\n" +
 	"(MILESTONE_GOAL_TRANSITION_KIND_COMPLETED\x10\x01\x12+\n" +
-	"'MILESTONE_GOAL_TRANSITION_KIND_REOPENED\x10\x022\x8c\x06\n" +
+	"'MILESTONE_GOAL_TRANSITION_KIND_REOPENED\x10\x02*\xa2\x02\n" +
+	"\x16MilestoneReactionEmoji\x12(\n" +
+	"$MILESTONE_REACTION_EMOJI_UNSPECIFIED\x10\x00\x12&\n" +
+	"\"MILESTONE_REACTION_EMOJI_THUMBS_UP\x10\x01\x12!\n" +
+	"\x1dMILESTONE_REACTION_EMOJI_EYES\x10\x02\x12\"\n" +
+	"\x1eMILESTONE_REACTION_EMOJI_HEART\x10\x03\x12#\n" +
+	"\x1fMILESTONE_REACTION_EMOJI_THANKS\x10\x04\x12\"\n" +
+	"\x1eMILESTONE_REACTION_EMOJI_LAUGH\x10\x05\x12&\n" +
+	"\"MILESTONE_REACTION_EMOJI_CELEBRATE\x10\x062\xe1\a\n" +
 	"\x10MilestoneService\x12U\n" +
 	"\x0eListMilestones\x12 .syntra.v1.ListMilestonesRequest\x1a!.syntra.v1.ListMilestonesResponse\x12[\n" +
 	"\x10PublishMilestone\x12\".syntra.v1.PublishMilestoneRequest\x1a#.syntra.v1.PublishMilestoneResponse\x12s\n" +
@@ -1980,7 +2463,9 @@ const file_syntra_v1_milestone_proto_rawDesc = "" +
 	"\x13ReopenMilestoneStep\x12%.syntra.v1.ReopenMilestoneStepRequest\x1a&.syntra.v1.ReopenMilestoneStepResponse\x12U\n" +
 	"\x0eAnnulMilestone\x12 .syntra.v1.AnnulMilestoneRequest\x1a!.syntra.v1.AnnulMilestoneResponse\x12O\n" +
 	"\fPinMilestone\x12\x1e.syntra.v1.PinMilestoneRequest\x1a\x1f.syntra.v1.PinMilestoneResponse\x12U\n" +
-	"\x0eUnpinMilestone\x12 .syntra.v1.UnpinMilestoneRequest\x1a!.syntra.v1.UnpinMilestoneResponseB)Z'syntra.local/mcp/gen/syntra/v1;syntrav1b\x06proto3"
+	"\x0eUnpinMilestone\x12 .syntra.v1.UnpinMilestoneRequest\x1a!.syntra.v1.UnpinMilestoneResponse\x12g\n" +
+	"\x14SetMilestoneReaction\x12&.syntra.v1.SetMilestoneReactionRequest\x1a'.syntra.v1.SetMilestoneReactionResponse\x12j\n" +
+	"\x15ListMilestoneReactors\x12'.syntra.v1.ListMilestoneReactorsRequest\x1a(.syntra.v1.ListMilestoneReactorsResponseB)Z'syntra.local/mcp/gen/syntra/v1;syntrav1b\x06proto3"
 
 var (
 	file_syntra_v1_milestone_proto_rawDescOnce sync.Once
@@ -1994,83 +2479,100 @@ func file_syntra_v1_milestone_proto_rawDescGZIP() []byte {
 	return file_syntra_v1_milestone_proto_rawDescData
 }
 
-var file_syntra_v1_milestone_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_syntra_v1_milestone_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
+var file_syntra_v1_milestone_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
+var file_syntra_v1_milestone_proto_msgTypes = make([]protoimpl.MessageInfo, 30)
 var file_syntra_v1_milestone_proto_goTypes = []any{
 	(MilestoneMode)(0),                       // 0: syntra.v1.MilestoneMode
 	(MilestoneStatus)(0),                     // 1: syntra.v1.MilestoneStatus
 	(MilestoneGoalTransitionKind)(0),         // 2: syntra.v1.MilestoneGoalTransitionKind
-	(*MilestoneDefinition)(nil),              // 3: syntra.v1.MilestoneDefinition
-	(*MilestoneStep)(nil),                    // 4: syntra.v1.MilestoneStep
-	(*MilestoneGoalTransition)(nil),          // 5: syntra.v1.MilestoneGoalTransition
-	(*Milestone)(nil),                        // 6: syntra.v1.Milestone
-	(*MilestonePin)(nil),                     // 7: syntra.v1.MilestonePin
-	(*ThreadMilestones)(nil),                 // 8: syntra.v1.ThreadMilestones
-	(*ListMilestonesRequest)(nil),            // 9: syntra.v1.ListMilestonesRequest
-	(*ListMilestonesResponse)(nil),           // 10: syntra.v1.ListMilestonesResponse
-	(*PublishMilestoneRequest)(nil),          // 11: syntra.v1.PublishMilestoneRequest
-	(*PublishMilestoneResponse)(nil),         // 12: syntra.v1.PublishMilestoneResponse
-	(*PublishMilestoneFromToolRequest)(nil),  // 13: syntra.v1.PublishMilestoneFromToolRequest
-	(*PublishMilestoneFromToolResponse)(nil), // 14: syntra.v1.PublishMilestoneFromToolResponse
-	(*CompleteMilestoneStepRequest)(nil),     // 15: syntra.v1.CompleteMilestoneStepRequest
-	(*CompleteMilestoneStepResponse)(nil),    // 16: syntra.v1.CompleteMilestoneStepResponse
-	(*ReopenMilestoneStepRequest)(nil),       // 17: syntra.v1.ReopenMilestoneStepRequest
-	(*ReopenMilestoneStepResponse)(nil),      // 18: syntra.v1.ReopenMilestoneStepResponse
-	(*AnnulMilestoneRequest)(nil),            // 19: syntra.v1.AnnulMilestoneRequest
-	(*AnnulMilestoneResponse)(nil),           // 20: syntra.v1.AnnulMilestoneResponse
-	(*PinMilestoneRequest)(nil),              // 21: syntra.v1.PinMilestoneRequest
-	(*PinMilestoneResponse)(nil),             // 22: syntra.v1.PinMilestoneResponse
-	(*UnpinMilestoneRequest)(nil),            // 23: syntra.v1.UnpinMilestoneRequest
-	(*UnpinMilestoneResponse)(nil),           // 24: syntra.v1.UnpinMilestoneResponse
-	(*MilestoneActivityStep)(nil),            // 25: syntra.v1.MilestoneActivityStep
-	(*MilestoneActivity)(nil),                // 26: syntra.v1.MilestoneActivity
-	(*timestamppb.Timestamp)(nil),            // 27: google.protobuf.Timestamp
+	(MilestoneReactionEmoji)(0),              // 3: syntra.v1.MilestoneReactionEmoji
+	(*MilestoneReactionSummary)(nil),         // 4: syntra.v1.MilestoneReactionSummary
+	(*MilestoneReactorGroup)(nil),            // 5: syntra.v1.MilestoneReactorGroup
+	(*MilestoneDefinition)(nil),              // 6: syntra.v1.MilestoneDefinition
+	(*MilestoneStep)(nil),                    // 7: syntra.v1.MilestoneStep
+	(*MilestoneGoalTransition)(nil),          // 8: syntra.v1.MilestoneGoalTransition
+	(*Milestone)(nil),                        // 9: syntra.v1.Milestone
+	(*MilestonePin)(nil),                     // 10: syntra.v1.MilestonePin
+	(*ThreadMilestones)(nil),                 // 11: syntra.v1.ThreadMilestones
+	(*ListMilestonesRequest)(nil),            // 12: syntra.v1.ListMilestonesRequest
+	(*ListMilestonesResponse)(nil),           // 13: syntra.v1.ListMilestonesResponse
+	(*PublishMilestoneRequest)(nil),          // 14: syntra.v1.PublishMilestoneRequest
+	(*PublishMilestoneResponse)(nil),         // 15: syntra.v1.PublishMilestoneResponse
+	(*PublishMilestoneFromToolRequest)(nil),  // 16: syntra.v1.PublishMilestoneFromToolRequest
+	(*PublishMilestoneFromToolResponse)(nil), // 17: syntra.v1.PublishMilestoneFromToolResponse
+	(*CompleteMilestoneStepRequest)(nil),     // 18: syntra.v1.CompleteMilestoneStepRequest
+	(*CompleteMilestoneStepResponse)(nil),    // 19: syntra.v1.CompleteMilestoneStepResponse
+	(*ReopenMilestoneStepRequest)(nil),       // 20: syntra.v1.ReopenMilestoneStepRequest
+	(*ReopenMilestoneStepResponse)(nil),      // 21: syntra.v1.ReopenMilestoneStepResponse
+	(*AnnulMilestoneRequest)(nil),            // 22: syntra.v1.AnnulMilestoneRequest
+	(*AnnulMilestoneResponse)(nil),           // 23: syntra.v1.AnnulMilestoneResponse
+	(*PinMilestoneRequest)(nil),              // 24: syntra.v1.PinMilestoneRequest
+	(*PinMilestoneResponse)(nil),             // 25: syntra.v1.PinMilestoneResponse
+	(*UnpinMilestoneRequest)(nil),            // 26: syntra.v1.UnpinMilestoneRequest
+	(*UnpinMilestoneResponse)(nil),           // 27: syntra.v1.UnpinMilestoneResponse
+	(*SetMilestoneReactionRequest)(nil),      // 28: syntra.v1.SetMilestoneReactionRequest
+	(*SetMilestoneReactionResponse)(nil),     // 29: syntra.v1.SetMilestoneReactionResponse
+	(*ListMilestoneReactorsRequest)(nil),     // 30: syntra.v1.ListMilestoneReactorsRequest
+	(*ListMilestoneReactorsResponse)(nil),    // 31: syntra.v1.ListMilestoneReactorsResponse
+	(*MilestoneActivityStep)(nil),            // 32: syntra.v1.MilestoneActivityStep
+	(*MilestoneActivity)(nil),                // 33: syntra.v1.MilestoneActivity
+	(*timestamppb.Timestamp)(nil),            // 34: google.protobuf.Timestamp
 }
 var file_syntra_v1_milestone_proto_depIdxs = []int32{
-	0,  // 0: syntra.v1.MilestoneDefinition.mode:type_name -> syntra.v1.MilestoneMode
-	27, // 1: syntra.v1.MilestoneStep.completed_at:type_name -> google.protobuf.Timestamp
-	2,  // 2: syntra.v1.MilestoneGoalTransition.kind:type_name -> syntra.v1.MilestoneGoalTransitionKind
-	27, // 3: syntra.v1.MilestoneGoalTransition.occurred_at:type_name -> google.protobuf.Timestamp
-	0,  // 4: syntra.v1.Milestone.mode:type_name -> syntra.v1.MilestoneMode
-	27, // 5: syntra.v1.Milestone.published_at:type_name -> google.protobuf.Timestamp
-	4,  // 6: syntra.v1.Milestone.steps:type_name -> syntra.v1.MilestoneStep
-	1,  // 7: syntra.v1.Milestone.status:type_name -> syntra.v1.MilestoneStatus
-	5,  // 8: syntra.v1.Milestone.latest_goal_transition:type_name -> syntra.v1.MilestoneGoalTransition
-	6,  // 9: syntra.v1.ThreadMilestones.milestones:type_name -> syntra.v1.Milestone
-	7,  // 10: syntra.v1.ThreadMilestones.pin:type_name -> syntra.v1.MilestonePin
-	8,  // 11: syntra.v1.ListMilestonesResponse.projection:type_name -> syntra.v1.ThreadMilestones
-	3,  // 12: syntra.v1.PublishMilestoneRequest.definition:type_name -> syntra.v1.MilestoneDefinition
-	8,  // 13: syntra.v1.PublishMilestoneResponse.projection:type_name -> syntra.v1.ThreadMilestones
-	3,  // 14: syntra.v1.PublishMilestoneFromToolRequest.definition:type_name -> syntra.v1.MilestoneDefinition
-	8,  // 15: syntra.v1.CompleteMilestoneStepResponse.projection:type_name -> syntra.v1.ThreadMilestones
-	8,  // 16: syntra.v1.ReopenMilestoneStepResponse.projection:type_name -> syntra.v1.ThreadMilestones
-	8,  // 17: syntra.v1.AnnulMilestoneResponse.projection:type_name -> syntra.v1.ThreadMilestones
-	8,  // 18: syntra.v1.PinMilestoneResponse.projection:type_name -> syntra.v1.ThreadMilestones
-	8,  // 19: syntra.v1.UnpinMilestoneResponse.projection:type_name -> syntra.v1.ThreadMilestones
-	25, // 20: syntra.v1.MilestoneActivity.step:type_name -> syntra.v1.MilestoneActivityStep
-	25, // 21: syntra.v1.MilestoneActivity.reopened_steps:type_name -> syntra.v1.MilestoneActivityStep
-	2,  // 22: syntra.v1.MilestoneActivity.goal_transition:type_name -> syntra.v1.MilestoneGoalTransitionKind
-	9,  // 23: syntra.v1.MilestoneService.ListMilestones:input_type -> syntra.v1.ListMilestonesRequest
-	11, // 24: syntra.v1.MilestoneService.PublishMilestone:input_type -> syntra.v1.PublishMilestoneRequest
-	13, // 25: syntra.v1.MilestoneService.PublishMilestoneFromTool:input_type -> syntra.v1.PublishMilestoneFromToolRequest
-	15, // 26: syntra.v1.MilestoneService.CompleteMilestoneStep:input_type -> syntra.v1.CompleteMilestoneStepRequest
-	17, // 27: syntra.v1.MilestoneService.ReopenMilestoneStep:input_type -> syntra.v1.ReopenMilestoneStepRequest
-	19, // 28: syntra.v1.MilestoneService.AnnulMilestone:input_type -> syntra.v1.AnnulMilestoneRequest
-	21, // 29: syntra.v1.MilestoneService.PinMilestone:input_type -> syntra.v1.PinMilestoneRequest
-	23, // 30: syntra.v1.MilestoneService.UnpinMilestone:input_type -> syntra.v1.UnpinMilestoneRequest
-	10, // 31: syntra.v1.MilestoneService.ListMilestones:output_type -> syntra.v1.ListMilestonesResponse
-	12, // 32: syntra.v1.MilestoneService.PublishMilestone:output_type -> syntra.v1.PublishMilestoneResponse
-	14, // 33: syntra.v1.MilestoneService.PublishMilestoneFromTool:output_type -> syntra.v1.PublishMilestoneFromToolResponse
-	16, // 34: syntra.v1.MilestoneService.CompleteMilestoneStep:output_type -> syntra.v1.CompleteMilestoneStepResponse
-	18, // 35: syntra.v1.MilestoneService.ReopenMilestoneStep:output_type -> syntra.v1.ReopenMilestoneStepResponse
-	20, // 36: syntra.v1.MilestoneService.AnnulMilestone:output_type -> syntra.v1.AnnulMilestoneResponse
-	22, // 37: syntra.v1.MilestoneService.PinMilestone:output_type -> syntra.v1.PinMilestoneResponse
-	24, // 38: syntra.v1.MilestoneService.UnpinMilestone:output_type -> syntra.v1.UnpinMilestoneResponse
-	31, // [31:39] is the sub-list for method output_type
-	23, // [23:31] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	3,  // 0: syntra.v1.MilestoneReactionSummary.emoji:type_name -> syntra.v1.MilestoneReactionEmoji
+	3,  // 1: syntra.v1.MilestoneReactorGroup.emoji:type_name -> syntra.v1.MilestoneReactionEmoji
+	0,  // 2: syntra.v1.MilestoneDefinition.mode:type_name -> syntra.v1.MilestoneMode
+	34, // 3: syntra.v1.MilestoneStep.completed_at:type_name -> google.protobuf.Timestamp
+	2,  // 4: syntra.v1.MilestoneGoalTransition.kind:type_name -> syntra.v1.MilestoneGoalTransitionKind
+	34, // 5: syntra.v1.MilestoneGoalTransition.occurred_at:type_name -> google.protobuf.Timestamp
+	0,  // 6: syntra.v1.Milestone.mode:type_name -> syntra.v1.MilestoneMode
+	34, // 7: syntra.v1.Milestone.published_at:type_name -> google.protobuf.Timestamp
+	7,  // 8: syntra.v1.Milestone.steps:type_name -> syntra.v1.MilestoneStep
+	1,  // 9: syntra.v1.Milestone.status:type_name -> syntra.v1.MilestoneStatus
+	8,  // 10: syntra.v1.Milestone.latest_goal_transition:type_name -> syntra.v1.MilestoneGoalTransition
+	4,  // 11: syntra.v1.Milestone.reactions:type_name -> syntra.v1.MilestoneReactionSummary
+	9,  // 12: syntra.v1.ThreadMilestones.milestones:type_name -> syntra.v1.Milestone
+	10, // 13: syntra.v1.ThreadMilestones.pin:type_name -> syntra.v1.MilestonePin
+	11, // 14: syntra.v1.ListMilestonesResponse.projection:type_name -> syntra.v1.ThreadMilestones
+	6,  // 15: syntra.v1.PublishMilestoneRequest.definition:type_name -> syntra.v1.MilestoneDefinition
+	11, // 16: syntra.v1.PublishMilestoneResponse.projection:type_name -> syntra.v1.ThreadMilestones
+	6,  // 17: syntra.v1.PublishMilestoneFromToolRequest.definition:type_name -> syntra.v1.MilestoneDefinition
+	11, // 18: syntra.v1.CompleteMilestoneStepResponse.projection:type_name -> syntra.v1.ThreadMilestones
+	11, // 19: syntra.v1.ReopenMilestoneStepResponse.projection:type_name -> syntra.v1.ThreadMilestones
+	11, // 20: syntra.v1.AnnulMilestoneResponse.projection:type_name -> syntra.v1.ThreadMilestones
+	11, // 21: syntra.v1.PinMilestoneResponse.projection:type_name -> syntra.v1.ThreadMilestones
+	11, // 22: syntra.v1.UnpinMilestoneResponse.projection:type_name -> syntra.v1.ThreadMilestones
+	3,  // 23: syntra.v1.SetMilestoneReactionRequest.emoji:type_name -> syntra.v1.MilestoneReactionEmoji
+	4,  // 24: syntra.v1.SetMilestoneReactionResponse.reactions:type_name -> syntra.v1.MilestoneReactionSummary
+	5,  // 25: syntra.v1.ListMilestoneReactorsResponse.groups:type_name -> syntra.v1.MilestoneReactorGroup
+	32, // 26: syntra.v1.MilestoneActivity.step:type_name -> syntra.v1.MilestoneActivityStep
+	32, // 27: syntra.v1.MilestoneActivity.reopened_steps:type_name -> syntra.v1.MilestoneActivityStep
+	2,  // 28: syntra.v1.MilestoneActivity.goal_transition:type_name -> syntra.v1.MilestoneGoalTransitionKind
+	12, // 29: syntra.v1.MilestoneService.ListMilestones:input_type -> syntra.v1.ListMilestonesRequest
+	14, // 30: syntra.v1.MilestoneService.PublishMilestone:input_type -> syntra.v1.PublishMilestoneRequest
+	16, // 31: syntra.v1.MilestoneService.PublishMilestoneFromTool:input_type -> syntra.v1.PublishMilestoneFromToolRequest
+	18, // 32: syntra.v1.MilestoneService.CompleteMilestoneStep:input_type -> syntra.v1.CompleteMilestoneStepRequest
+	20, // 33: syntra.v1.MilestoneService.ReopenMilestoneStep:input_type -> syntra.v1.ReopenMilestoneStepRequest
+	22, // 34: syntra.v1.MilestoneService.AnnulMilestone:input_type -> syntra.v1.AnnulMilestoneRequest
+	24, // 35: syntra.v1.MilestoneService.PinMilestone:input_type -> syntra.v1.PinMilestoneRequest
+	26, // 36: syntra.v1.MilestoneService.UnpinMilestone:input_type -> syntra.v1.UnpinMilestoneRequest
+	28, // 37: syntra.v1.MilestoneService.SetMilestoneReaction:input_type -> syntra.v1.SetMilestoneReactionRequest
+	30, // 38: syntra.v1.MilestoneService.ListMilestoneReactors:input_type -> syntra.v1.ListMilestoneReactorsRequest
+	13, // 39: syntra.v1.MilestoneService.ListMilestones:output_type -> syntra.v1.ListMilestonesResponse
+	15, // 40: syntra.v1.MilestoneService.PublishMilestone:output_type -> syntra.v1.PublishMilestoneResponse
+	17, // 41: syntra.v1.MilestoneService.PublishMilestoneFromTool:output_type -> syntra.v1.PublishMilestoneFromToolResponse
+	19, // 42: syntra.v1.MilestoneService.CompleteMilestoneStep:output_type -> syntra.v1.CompleteMilestoneStepResponse
+	21, // 43: syntra.v1.MilestoneService.ReopenMilestoneStep:output_type -> syntra.v1.ReopenMilestoneStepResponse
+	23, // 44: syntra.v1.MilestoneService.AnnulMilestone:output_type -> syntra.v1.AnnulMilestoneResponse
+	25, // 45: syntra.v1.MilestoneService.PinMilestone:output_type -> syntra.v1.PinMilestoneResponse
+	27, // 46: syntra.v1.MilestoneService.UnpinMilestone:output_type -> syntra.v1.UnpinMilestoneResponse
+	29, // 47: syntra.v1.MilestoneService.SetMilestoneReaction:output_type -> syntra.v1.SetMilestoneReactionResponse
+	31, // 48: syntra.v1.MilestoneService.ListMilestoneReactors:output_type -> syntra.v1.ListMilestoneReactorsResponse
+	39, // [39:49] is the sub-list for method output_type
+	29, // [29:39] is the sub-list for method input_type
+	29, // [29:29] is the sub-list for extension type_name
+	29, // [29:29] is the sub-list for extension extendee
+	0,  // [0:29] is the sub-list for field type_name
 }
 
 func init() { file_syntra_v1_milestone_proto_init() }
@@ -2078,16 +2580,18 @@ func file_syntra_v1_milestone_proto_init() {
 	if File_syntra_v1_milestone_proto != nil {
 		return
 	}
-	file_syntra_v1_milestone_proto_msgTypes[1].OneofWrappers = []any{}
-	file_syntra_v1_milestone_proto_msgTypes[4].OneofWrappers = []any{}
+	file_syntra_v1_milestone_proto_msgTypes[3].OneofWrappers = []any{}
+	file_syntra_v1_milestone_proto_msgTypes[6].OneofWrappers = []any{}
 	file_syntra_v1_milestone_proto_msgTypes[8].OneofWrappers = []any{}
+	file_syntra_v1_milestone_proto_msgTypes[10].OneofWrappers = []any{}
+	file_syntra_v1_milestone_proto_msgTypes[24].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_syntra_v1_milestone_proto_rawDesc), len(file_syntra_v1_milestone_proto_rawDesc)),
-			NumEnums:      3,
-			NumMessages:   24,
+			NumEnums:      4,
+			NumMessages:   30,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
