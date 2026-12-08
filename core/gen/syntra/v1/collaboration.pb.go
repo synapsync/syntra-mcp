@@ -7125,10 +7125,12 @@ func (x *ListThreadReferencesResponse) GetTotalCount() int32 {
 
 // Only published targets are eligible. Repeated creation returns the same code.
 type CreateShortLinkRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
-	ThreadId      string                 `protobuf:"bytes,2,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
-	MessageId     *string                `protobuf:"bytes,3,opt,name=message_id,json=messageId,proto3,oneof" json:"message_id,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	ThreadId    string                 `protobuf:"bytes,2,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
+	MessageId   *string                `protobuf:"bytes,3,opt,name=message_id,json=messageId,proto3,oneof" json:"message_id,omitempty"`
+	// At most one of message_id and milestone_id is set.
+	MilestoneId   *string `protobuf:"bytes,4,opt,name=milestone_id,json=milestoneId,proto3,oneof" json:"milestone_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -7180,6 +7182,13 @@ func (x *CreateShortLinkRequest) GetThreadId() string {
 func (x *CreateShortLinkRequest) GetMessageId() string {
 	if x != nil && x.MessageId != nil {
 		return *x.MessageId
+	}
+	return ""
+}
+
+func (x *CreateShortLinkRequest) GetMilestoneId() string {
+	if x != nil && x.MilestoneId != nil {
+		return *x.MilestoneId
 	}
 	return ""
 }
@@ -7274,10 +7283,12 @@ func (x *ResolveShortLinkRequest) GetCode() string {
 }
 
 type ResolveShortLinkResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
-	ThreadId      string                 `protobuf:"bytes,2,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
-	MessageId     *string                `protobuf:"bytes,3,opt,name=message_id,json=messageId,proto3,oneof" json:"message_id,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	ThreadId    string                 `protobuf:"bytes,2,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
+	MessageId   *string                `protobuf:"bytes,3,opt,name=message_id,json=messageId,proto3,oneof" json:"message_id,omitempty"`
+	// At most one of message_id and milestone_id is set.
+	MilestoneId   *string `protobuf:"bytes,4,opt,name=milestone_id,json=milestoneId,proto3,oneof" json:"milestone_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -7329,6 +7340,13 @@ func (x *ResolveShortLinkResponse) GetThreadId() string {
 func (x *ResolveShortLinkResponse) GetMessageId() string {
 	if x != nil && x.MessageId != nil {
 		return *x.MessageId
+	}
+	return ""
+}
+
+func (x *ResolveShortLinkResponse) GetMilestoneId() string {
+	if x != nil && x.MilestoneId != nil {
+		return *x.MilestoneId
 	}
 	return ""
 }
@@ -7932,23 +7950,27 @@ const file_syntra_v1_collaboration_proto_rawDesc = "" +
 	"references\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x12\x1f\n" +
 	"\vtotal_count\x18\x03 \x01(\x05R\n" +
-	"totalCount\"\x8b\x01\n" +
+	"totalCount\"\xc4\x01\n" +
 	"\x16CreateShortLinkRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1b\n" +
 	"\tthread_id\x18\x02 \x01(\tR\bthreadId\x12\"\n" +
 	"\n" +
-	"message_id\x18\x03 \x01(\tH\x00R\tmessageId\x88\x01\x01B\r\n" +
-	"\v_message_id\"-\n" +
+	"message_id\x18\x03 \x01(\tH\x00R\tmessageId\x88\x01\x01\x12&\n" +
+	"\fmilestone_id\x18\x04 \x01(\tH\x01R\vmilestoneId\x88\x01\x01B\r\n" +
+	"\v_message_idB\x0f\n" +
+	"\r_milestone_id\"-\n" +
 	"\x17CreateShortLinkResponse\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\"-\n" +
 	"\x17ResolveShortLinkRequest\x12\x12\n" +
-	"\x04code\x18\x01 \x01(\tR\x04code\"\x8d\x01\n" +
+	"\x04code\x18\x01 \x01(\tR\x04code\"\xc6\x01\n" +
 	"\x18ResolveShortLinkResponse\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1b\n" +
 	"\tthread_id\x18\x02 \x01(\tR\bthreadId\x12\"\n" +
 	"\n" +
-	"message_id\x18\x03 \x01(\tH\x00R\tmessageId\x88\x01\x01B\r\n" +
-	"\v_message_id*u\n" +
+	"message_id\x18\x03 \x01(\tH\x00R\tmessageId\x88\x01\x01\x12&\n" +
+	"\fmilestone_id\x18\x04 \x01(\tH\x01R\vmilestoneId\x88\x01\x01B\r\n" +
+	"\v_message_idB\x0f\n" +
+	"\r_milestone_id*u\n" +
 	"\vThreadState\x12\x1c\n" +
 	"\x18THREAD_STATE_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14THREAD_STATE_PENDING\x10\x01\x12\x15\n" +
