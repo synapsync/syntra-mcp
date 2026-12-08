@@ -79,11 +79,11 @@ func openApp(ctx context.Context, cfg Config, name string, args *arguments) (*to
 	if cfg.APIOrigin != "" && cfg.APIOrigin != p.Config.APIOrigin {
 		return fail(toolclient.ErrProfile)
 	}
-	if e = args.resolveLink(name, *p); e != nil {
-		return fail(e)
-	}
 	client, e := toolclient.NewClient(p.Config.APIOrigin, nil)
 	if e != nil {
+		return fail(e)
+	}
+	if e = args.resolveLink(ctx, name, client, *p); e != nil {
 		return fail(e)
 	}
 	var app *toolclient.App
@@ -181,7 +181,7 @@ func handle(parent context.Context, cfg Config, name string, raw json.RawMessage
 	app, profile, close, e := openApp(ctx, cfg, name, &args)
 	if e != nil {
 		var milestone *toolclient.MilestoneAttemptError
-		if errors.As(e, &milestone) || toolclient.IsConnectionDiagnostic(e) || errors.Is(e, toolclient.ErrLinkOriginUnavailable) || errors.Is(e, toolclient.ErrLinkOriginMismatch) || errors.Is(e, toolclient.ErrInvalidLink) || errors.Is(e, errForkLink) {
+		if errors.As(e, &milestone) || toolclient.IsConnectionDiagnostic(e) || errors.Is(e, toolclient.ErrLinkOriginUnavailable) || errors.Is(e, toolclient.ErrLinkOriginMismatch) || errors.Is(e, toolclient.ErrInvalidLink) || errors.Is(e, toolclient.ErrShortLinkUnavailable) || errors.Is(e, toolclient.ErrShortLinkUnread) || errors.Is(e, errForkLink) {
 			return toolError(e.Error())
 		}
 		return toolError("local connection unavailable or unauthorized. Run syntra status in a terminal on this machine using the same profile as the MCP. If the connection expired, renew it with syntra login --reauthorize using that profile.")

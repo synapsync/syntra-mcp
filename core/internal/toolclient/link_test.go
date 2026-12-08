@@ -28,7 +28,7 @@ func TestLinkRoundTripAndRejections(t *testing.T) {
 			t.Fatalf("BuildLink = %q, %v", raw, err)
 		}
 		ids, err := ParseLink(profile, raw)
-		if err != nil || ids != (LinkIDs{ws, thread, msg}) {
+		if err != nil || ids != (LinkIDs{WorkspaceID: ws, ThreadID: thread, MessageID: msg}) {
 			t.Fatalf("ParseLink = %+v, %v", ids, err)
 		}
 	}
@@ -200,5 +200,21 @@ func TestLinkOutputOmitsPendingThreads(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestParseShortLink(t *testing.T) {
+	profile := Profile{Version: 2, BrowserOrigin: "https://syntra.example"}
+	ids, err := ParseLink(profile, "https://syntra.example/s/K7M4DR8XQA")
+	if err != nil || ids != (LinkIDs{ShortCode: "K7M4DR8XQA"}) {
+		t.Fatalf("ParseLink = %+v, %v", ids, err)
+	}
+	for _, raw := range []string{
+		"https://syntra.example/s/K7M4DR8XQ", "https://syntra.example/s/K7M4DR8XQA/", "https://syntra.example/s/K7M4DR8XQA?x=1",
+		"https://other.example/s/K7M4DR8XQA", "https://syntra.example/s/k7m4dr8xqa",
+	} {
+		if ids, err := ParseLink(profile, raw); err == nil || ids != (LinkIDs{}) {
+			t.Fatalf("%s accepted: %+v", raw, ids)
+		}
 	}
 }

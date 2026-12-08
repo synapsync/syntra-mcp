@@ -1,26 +1,62 @@
 package toolclient
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
+	"regexp"
 	"strconv"
 	"strings"
 
+	"connectrpc.com/connect"
+
 	v1 "syntra.local/mcp/gen/syntra/v1"
+	"syntra.local/mcp/gen/syntra/v1/syntrav1connect"
 )
 
 var (
 	ErrLinkOriginUnavailable = errors.New("reconnect through browser login with an HTTPS browser origin to use Syntra links")
 	ErrLinkOriginMismatch    = errors.New("Syntra link must use the profile's exact browser origin")
 	ErrInvalidLink           = errors.New("expected a Syntra thread or message link with canonical, non-nil UUIDs")
+	ErrShortLinkUnavailable  = errors.New("this short Syntra link is unavailable: it does not exist or this account cannot read it")
+	ErrShortLinkUnread       = errors.New("the short Syntra link could not be read; nothing was changed. Try again, or use the full thread link")
 )
 
-const threadLinkPrefix = "/#thread/"
+const (
+	threadLinkPrefix = "/#thread/"
+	shortLinkPrefix  = "/s/"
+)
+
+// The server issues ten characters of this alphabet.
+var shortCode = regexp.MustCompile(`^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{10}$`)
+
+// ResolveLink turns a parsed short link into its IDs with the connection's read
+// authority. A long link is returned as it is. A milestone code opens its thread.
+func ResolveLink(ctx context.Context, c *Client, profile Profile, ids LinkIDs) (LinkIDs, error) {
+	if ids.ShortCode == "" {
+		return ids, nil
+	}
+	threads := syntrav1connect.NewThreadServiceClient(c, c.origin, RPCOptions()...)
+	r, e := threads.ResolveShortLink(ctx, bearer(connect.NewRequest(&v1.ResolveShortLinkRequest{Code: ids.ShortCode}), profile.Secret))
+	if e != nil {
+		if connect.CodeOf(e) == connect.CodeNotFound {
+			return LinkIDs{}, ErrShortLinkUnavailable
+		}
+		return LinkIDs{}, ErrShortLinkUnread
+	}
+	out := LinkIDs{WorkspaceID: r.Msg.WorkspaceId, ThreadID: r.Msg.ThreadId, MessageID: r.Msg.GetMessageId()}
+	if !validUUID(out.WorkspaceID) || !validUUID(out.ThreadID) || (out.MessageID != "" && !validUUID(out.MessageID)) {
+		return LinkIDs{}, ErrShortLinkUnread
+	}
+	return out, nil
+}
 
 type LinkIDs struct {
 	WorkspaceID string
 	ThreadID    string
 	MessageID   string
+	// ShortCode is set, alone, for a /s/<code> link until ResolveLink reads its target.
+	ShortCode string
 }
 
 func ValidateLinkOrigin(profile Profile) error {
@@ -33,6 +69,12 @@ func ValidateLinkOrigin(profile Profile) error {
 func ParseLink(profile Profile, raw string) (LinkIDs, error) {
 	if err := ValidateLinkOrigin(profile); err != nil {
 		return LinkIDs{}, err
+	}
+	if code, ok := strings.CutPrefix(raw, profile.BrowserOrigin+shortLinkPrefix); ok {
+		if !shortCode.MatchString(code) {
+			return LinkIDs{}, ErrInvalidLink
+		}
+		return LinkIDs{ShortCode: code}, nil
 	}
 	prefix := profile.BrowserOrigin + threadLinkPrefix
 	const threadLength = 36 + 1 + 36

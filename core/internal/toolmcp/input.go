@@ -3,6 +3,7 @@
 package toolmcp
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 
@@ -131,11 +132,14 @@ func hasExplicitLinkRoute(name string, args map[string]json.RawMessage) bool {
 	return has
 }
 
-func (a *arguments) resolveLink(name string, profile toolclient.Profile) error {
+func (a *arguments) resolveLink(ctx context.Context, name string, client *toolclient.Client, profile toolclient.Profile) error {
 	if a.link == "" {
 		return nil
 	}
 	ids, err := toolclient.ParseLink(profile, a.link)
+	if err == nil {
+		ids, err = toolclient.ResolveLink(ctx, client, profile, ids)
+	}
 	if err != nil {
 		return err
 	}
