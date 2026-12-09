@@ -564,6 +564,13 @@ enum ThreadListOrder {
   THREAD_LIST_ORDER_UNSPECIFIED = 0;
   THREAD_LIST_ORDER_ACTIVITY_ASCENDING = 1;
   THREAD_LIST_ORDER_ACTIVITY_DESCENDING = 2;
+  THREAD_LIST_ORDER_PARTICIPATING_FIRST = 3;
+}
+
+enum ThreadParticipationFilter {
+  THREAD_PARTICIPATION_FILTER_UNSPECIFIED = 0;
+  THREAD_PARTICIPATION_FILTER_PARTICIPATING = 1;
+  THREAD_PARTICIPATION_FILTER_NOT_PARTICIPATING = 2;
 }
 
 message ListThreadsRequest {
@@ -584,6 +591,10 @@ message ListThreadsRequest {
   // Published threads use their latest visible message, then thread publication.
   // Unspecified preserves the legacy order.
   ThreadListOrder order = 10;
+  // Filters by the authenticated caller. Nonzero values cannot be combined with participant_user_id.
+  ThreadParticipationFilter participation = 11;
+  // Only open threads with unread received messages for the authenticated caller.
+  bool unread_only = 12;
 }
 
 message ListThreadsResponse {
