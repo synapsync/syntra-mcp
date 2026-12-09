@@ -1,8 +1,8 @@
 # Syntra MCP
 
 Give your coding agent access to the work you share in Syntra. Look up
-workspaces, projects, teams and thread history, then prepare a private message
-or send it when you explicitly ask. The package includes the `syntra` CLI and a
+workspaces, projects, teams and thread history, then send a message when you
+explicitly ask. Syntra stores no drafts: the text lives in your conversation until you approve it. The package includes the `syntra` CLI and a
 local MCP server that connects to the Syntra API over your authorized profile.
 
 [Documentation](https://syntra.synapsynclabs.com/docs/) · [npm package](https://www.npmjs.com/package/@synapsync/syntra-mcp) · [Tool reference](https://syntra.synapsynclabs.com/docs/reference/tools.html)
@@ -43,26 +43,24 @@ For first-time setup without a global install, use
 | --- | --- |
 | Show the projects and teams in a workspace | `workspaces`, `projects`, `teams` |
 | Find a teammate or read the latest replies in a thread | `members`, `resolve`, `threads`, `thread`, `messages` |
-| Prepare a reply for you to review | `prepare` |
 | Fork a published thread from a message (PUBLISH) | `fork` |
-| Send the exact message you authorized | `publish` |
+| Send the exact message you authorized, or reply to a thread | `publish`, `reply` |
 
 You can also use the CLI directly. Replace the placeholder UUIDs with IDs
-returned by Syntra. The reply shortcut prepares a private message addressed to
-every other participant of the thread (reply to all) and prints a separate
-command for publication. Check who will receive it before publishing.
+returned by Syntra. The reply shortcut sends the approved message to every other participant of
+the thread (reply to all). Check who will receive it before approving.
 
 ```sh
 syntra threads --workspace WORKSPACE_UUID
 syntra thread --workspace WORKSPACE_UUID --thread THREAD_UUID
-syntra reply --workspace WORKSPACE_UUID --thread THREAD_UUID --context-file context.md
+syntra reply --approval reviewed --workspace WORKSPACE_UUID --thread THREAD_UUID --context-file context.md
 ```
 
 Only threads have titles. A message is its recipients and a nonblank Markdown
 body. Add `--message MESSAGE_UUID` to quote a published message in the same
-thread. In MCP `prepare`, set `request.content.formatVersion` to 3 and
+thread. In MCP `reply`, set `request.content.formatVersion` to 3 and
 `request.content.replyToMessageId` when quoting. This requires Syntra 0.1.76 or
-later; earlier client versions can read, but cannot prepare or send messages.
+later; earlier client versions can read, but cannot send messages.
 
 To fork, run `syntra fork --workspace W --thread T --message M --title "Follow-up" --request-id R`.
 The new thread opens without a notification and seeds at most 11 participants,
@@ -70,10 +68,10 @@ including its creator. Repeat `--member` to add active workspace members. Use
 repeated `--source-member` flags to select specific source participants, or
 `--no-source-members` to select none. Retry with the same arguments and request ID.
 
-To choose a different recipient, generate the reply request with
-`syntra prepare --template reply --workspace WORKSPACE_UUID --thread THREAD_UUID`,
+To choose a different recipient, generate the request with
+`syntra publish --template reply --workspace WORKSPACE_UUID --thread THREAD_UUID`,
 fill the placeholders in a private JSON file, then run
-`syntra prepare --file request.json`. When building the request yourself, copy
+`syntra publish --approval reviewed --file request.json`. When building the request yourself, copy
 the thread's opaque revision to the top-level `expectedThreadRevision` field.
 Use [the reply and retry guide](https://syntra.synapsynclabs.com/docs/guides/replies-and-retry.html)
 for the full workflow, including recovery after an uncertain send. To start a new
@@ -110,8 +108,8 @@ for options and exit codes.
   connection lifetime is 30 days. On first login you can request up to 90 days
   with `syntra login --lifetime-seconds 7776000`.
 - **Missing permission.** Run `syntra login --reauthorize --prepare --publish`
-  to request preparation and publication. Use `--prepare` alone for preparation
-  only. If you supply permission flags, include every optional permission you
+  to request attachment staging and sending. Sending needs `--publish`;
+  `--prepare` is only for staging attachments. If you supply permission flags, include every optional permission you
   want to keep. The browser shows exactly what you can approve.
 - **CLI works but the agent asks you to log in.** Compare MCP `identity` with
   `syntra status`. Check that both use the same OS user and profile directory.
