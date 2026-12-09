@@ -30,7 +30,8 @@ service MilestoneService {
   // The account must be a participant or workspace administrator.
   // A full thread fails ResourceExhausted. The receipt is minimal, even on replay.
   rpc PublishMilestoneFromTool(PublishMilestoneFromToolRequest) returns (PublishMilestoneFromToolResponse);
-  // Web participant or administrator. A pending step is actionable if flexible
+  // Web participant or administrator. Tool connections use CompleteMilestoneStepFromTool.
+  // A pending step is actionable if flexible
   // or if it is the first incomplete step in sequential mode. One event records
   // the confirmation, including a goal transition when the last step completes.
   rpc CompleteMilestoneStep(CompleteMilestoneStepRequest) returns (CompleteMilestoneStepResponse);
@@ -38,9 +39,22 @@ service MilestoneService {
   // sequential mode, all later completed steps. Appends one event for the change.
   rpc ReopenMilestoneStep(ReopenMilestoneStepRequest) returns (ReopenMilestoneStepResponse);
   // Web publisher with current interaction rights or workspace administrator.
+  // Tool connections can never annul, pin, unpin or react (PermissionDenied).
   // Irreversible. Keeps existing confirmations, clears a matching pin and
   // appends one annulment event.
   rpc AnnulMilestone(AnnulMilestoneRequest) returns (AnnulMilestoneResponse);
+  // Tool connection only, with explicit PUBLISH_MILESTONE capability. Reads the
+  // tool-safe projection (no pin, reactions or connection data) of the visible
+  // thread. Never marks anything read or reviewed.
+  rpc ListMilestonesFromTool(ListMilestonesFromToolRequest) returns (ListMilestonesFromToolResponse);
+  // Tool connection only, with explicit PUBLISH_MILESTONE capability. Same
+  // rules as CompleteMilestoneStep for the connected account; the receipt is
+  // minimal, even on replay. Events are labeled as made through an agent.
+  rpc CompleteMilestoneStepFromTool(CompleteMilestoneStepFromToolRequest) returns (CompleteMilestoneStepFromToolResponse);
+  // Tool connection only, with explicit PUBLISH_MILESTONE capability. Same
+  // rules as ReopenMilestoneStep for the connected account, including the
+  // sequential cascade; the receipt is minimal, even on replay.
+  rpc ReopenMilestoneStepFromTool(ReopenMilestoneStepFromToolRequest) returns (ReopenMilestoneStepFromToolResponse);
   // Web participant or administrator. Sets or replaces the shared pin.
   // Annulled milestones are ineligible. Pin changes append no event.
   rpc PinMilestone(PinMilestoneRequest) returns (PinMilestoneResponse);
@@ -324,6 +338,84 @@ message MilestoneActivityStep {
   string label = 2;
 }
 
+// Tool-safe milestone projection: no pin, reactions, can_annul or connection data.
+message ToolMilestone {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  MilestoneMode mode = 4;
+  // Pass as expected_milestone_revision when reopening a step.
+  string revision = 5;
+  // All steps in definition order. Pass a step revision as
+  // expected_step_revision when completing it.
+  repeated MilestoneStep steps = 6;
+  MilestoneStatus status = 7;
+  int32 completed_steps = 8;
+  int32 total_steps = 9;
+  // round(100 * completed_steps / total_steps).
+  int32 progress_percent = 10;
+}
+
+message ToolThreadMilestones {
+  string workspace_id = 1;
+  string thread_id = 2;
+  // True for a participant or workspace administrator in an open thread.
+  bool can_interact = 3;
+  // At most 20, including annulled and completed, sorted by (published_at, id).
+  repeated ToolMilestone milestones = 4;
+}
+
+message ListMilestonesFromToolRequest {
+  string workspace_id = 1;
+  string thread_id = 2;
+}
+
+message ListMilestonesFromToolResponse {
+  ToolThreadMilestones projection = 1;
+}
+
+message CompleteMilestoneStepFromToolRequest {
+  string workspace_id = 1;
+  string thread_id = 2;
+  string milestone_id = 3;
+  string step_id = 4;
+  string request_id = 5;
+  // Compare only this step's revision, then enforce the current mode and prefix.
+  string expected_step_revision = 6;
+  // "reviewed" after the human approved the exact change, or "skip-review" only
+  // when the human explicitly asked to send without reviewing.
+  string outbound_approval = 7;
+}
+
+message CompleteMilestoneStepFromToolResponse {
+  string workspace_id = 1;
+  string thread_id = 2;
+  string milestone_id = 3;
+  string step_id = 4;
+}
+
+message ReopenMilestoneStepFromToolRequest {
+  string workspace_id = 1;
+  string thread_id = 2;
+  string milestone_id = 3;
+  string step_id = 4;
+  string request_id = 5;
+  // Binds the previewed cascade to the exact milestone progress.
+  string expected_milestone_revision = 6;
+  // Nonblank multiline plain text, 1..1000 scalars (at most 4000 bytes).
+  string reason = 7;
+  // "reviewed" after the human approved the exact change, or "skip-review" only
+  // when the human explicitly asked to send without reviewing.
+  string outbound_approval = 8;
+}
+
+message ReopenMilestoneStepFromToolResponse {
+  string workspace_id = 1;
+  string thread_id = 2;
+  string milestone_id = 3;
+  string step_id = 4;
+}
+
 // Human-only ThreadEvent payload. ThreadEvent carries actor, occurrence time
 // and the causal sequence. Labels come from the frozen milestone definition.
 message MilestoneActivity {
@@ -338,6 +430,7 @@ message MilestoneActivity {
   string reason = 5;
   // Only set when this event reaches completion or reopens a completed goal.
   MilestoneGoalTransitionKind goal_transition = 6;
-  // Only true for tool publication. Connection IDs and labels are private.
+  // True when the event was made through a tool connection: publication,
+  // step completion or reopening. Connection IDs and labels are private.
   bool published_through_agent = 7;
 }

@@ -35,6 +35,15 @@ func milestonePublishRequest() *v1.PublishMilestoneFromToolRequest {
 
 func setupMilestoneApp(t *testing.T, milestoneHandler http.Handler, capabilities ...v1.ToolCapability) (*App, *contentFixture) {
 	t.Helper()
+	return setupMilestoneMux(t, func(mux *http.ServeMux) {
+		if milestoneHandler != nil {
+			mux.Handle(syntrav1connect.MilestoneServicePublishMilestoneFromToolProcedure, milestoneHandler)
+		}
+	}, capabilities...)
+}
+
+func setupMilestoneMux(t *testing.T, mount func(*http.ServeMux), capabilities ...v1.ToolCapability) (*App, *contentFixture) {
+	t.Helper()
 	dir := filepath.Join(t.TempDir(), "profile")
 	s, err := OpenStore(context.Background(), dir)
 	if err != nil {
@@ -55,9 +64,7 @@ func setupMilestoneApp(t *testing.T, milestoneHandler http.Handler, capabilities
 	mux.Handle(syntrav1connect.NewWorkspaceServiceHandler(f))
 	mux.Handle(syntrav1connect.NewMessageServiceHandler(f))
 	mux.Handle(syntrav1connect.NewThreadServiceHandler(f))
-	if milestoneHandler != nil {
-		mux.Handle(syntrav1connect.MilestoneServicePublishMilestoneFromToolProcedure, milestoneHandler)
-	}
+	mount(mux)
 	srv := httptest.NewTLSServer(mux)
 	t.Cleanup(srv.Close)
 	pool := x509.NewCertPool()

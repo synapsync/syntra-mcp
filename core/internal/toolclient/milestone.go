@@ -37,17 +37,26 @@ type MilestoneAttemptError struct {
 	Cause     error
 	Unknown   bool
 	CanRetry  bool
+	// Operation names the failed operation in messages: "publication" (default) or "update".
+	Operation string
+}
+
+func (e *MilestoneAttemptError) noun() string {
+	if e.Operation == "" {
+		return "publication"
+	}
+	return e.Operation
 }
 
 func (e *MilestoneAttemptError) Error() string {
 	if !e.Unknown {
-		return fmt.Sprintf("milestone publication attempt %s: %v", e.AttemptID, e.Cause)
+		return fmt.Sprintf("milestone %s attempt %s: %v", e.noun(), e.AttemptID, e.Cause)
 	}
-	message := fmt.Sprintf("milestone publication outcome unknown (attempt %s): %s.", e.AttemptID, strings.TrimSuffix(e.Cause.Error(), "."))
+	message := fmt.Sprintf("milestone %s outcome unknown (attempt %s): %s.", e.noun(), e.AttemptID, strings.TrimSuffix(e.Cause.Error(), "."))
 	if e.CanRetry {
 		return message + " Use retry with the same request ID, original profile and connection, and approval reviewed."
 	}
-	return message + " Check the thread in Syntra before making a new publication."
+	return message + " Check the thread in Syntra before making a new " + e.noun() + "."
 }
 
 func (e *MilestoneAttemptError) Unwrap() error { return e.Cause }
@@ -164,10 +173,17 @@ func (a *App) PublishMilestone(ctx context.Context, q *v1.PublishMilestoneFromTo
 func (s *Store) RetryProfileError(id string, profileErr error) error {
 	raw, err := s.retained("attempt", id)
 	var t attempt
-	if err == nil && strictRecord(raw, attemptKeys, &t) == nil && t.Method == milestoneMethod && t.RequestID == id {
-		return &MilestoneAttemptError{AttemptID: id, Cause: ProfileError(s.dir, profileErr), Unknown: true}
+	if err == nil && strictRecord(raw, attemptKeys, &t) == nil && isMilestoneMethod(t.Method) && t.RequestID == id {
+		return &MilestoneAttemptError{AttemptID: id, Cause: ProfileError(s.dir, profileErr), Unknown: true, Operation: operationFor(t.Method)}
 	}
 	return ProfileError(s.dir, profileErr)
+}
+
+func operationFor(method string) string {
+	if isStepMethod(method) {
+		return "update"
+	}
+	return ""
 }
 
 func (a *App) originalConnection(t attempt) bool {
@@ -191,6 +207,15 @@ func (a *App) RetryOutbound(ctx context.Context, id, approval string) (any, erro
 	var t attempt
 	if strictRecord(raw, attemptKeys, &t) != nil || t.RequestID != id {
 		return nil, ErrProfile
+	}
+	if isStepMethod(t.Method) {
+		if err = ValidateOperationApproval(t.Method, approval); err != nil {
+			return nil, err
+		}
+		if !a.originalConnection(t) {
+			return nil, &MilestoneAttemptError{AttemptID: id, Cause: errors.New("the original profile and connection are required"), Unknown: true, Operation: "update"}
+		}
+		return a.retryStep(ctx, t)
 	}
 	if t.Method != milestoneMethod {
 		return a.Retry(ctx, id)

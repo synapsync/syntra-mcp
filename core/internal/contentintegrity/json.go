@@ -20,7 +20,7 @@ import (
 func DecodeStrictJSON(data []byte, target proto.Message) error {
 	switch target.(type) {
 	case *v1.SendContentRequest, *v1.GetContentSnapshotRequest:
-	case *v1.PublishMilestoneFromToolRequest:
+	case *v1.PublishMilestoneFromToolRequest, *v1.CompleteMilestoneStepFromToolRequest, *v1.ReopenMilestoneStepFromToolRequest:
 		if len(data) > 512*1024 {
 			return ErrWire
 		}

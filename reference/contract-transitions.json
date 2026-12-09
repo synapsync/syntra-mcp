@@ -968,6 +968,26 @@
           "toSha256": "010da7ec8d471f1b13dfc6649ac24be1155c5250f037ab65b527588e8f68b406"
         }
       ]
+    },
+    {
+      "sourceCommit": "7e1bc413423d1e76bd24f0cdd28a473439348c43",
+      "files": [
+        {
+          "path": "core/gen/syntra/v1/milestone.pb.go",
+          "fromSha256": "7e4e8ea1f049e4bc4251f1202dc66aac67fbc2222e93d4544e4a6b31b8c423d7",
+          "toSha256": "0cb8cd7d64f05be837652d3d573dd30da39dab8a3b8f3ef7a8429af98d0ed60d"
+        },
+        {
+          "path": "core/gen/syntra/v1/syntrav1connect/milestone.connect.go",
+          "fromSha256": "bf87813fcba42478e7d3b852232bdd3d07fb85f5edcef98ac5a1456b64785149",
+          "toSha256": "04418eeaa545595d91735fde2514c25b70f6c1a661b5951a1c637c212622fdc6"
+        },
+        {
+          "path": "reference/proto/syntra/v1/milestone.proto",
+          "fromSha256": "658c4db78138e8883533b8d118123b2ac947be1660d84681e60e4071ba19d796",
+          "toSha256": "09d5363ad4f602316f8b74928e2ee3503d045063cb7faf77363b58b7171c73b2"
+        }
+      ]
     }
   ]
 }
