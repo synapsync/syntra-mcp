@@ -87,7 +87,7 @@ func openApp(ctx context.Context, cfg Config, name string, args *arguments) (*to
 		return fail(e)
 	}
 	var app *toolclient.App
-	if name == "retry" || name == "publish-milestone" {
+	if name == "retry" || name == "publish-milestone" || name == "complete-milestone-step" || name == "reopen-milestone-step" {
 		app, e = toolclient.NewRetryApp(client, store)
 	} else {
 		app, e = toolclient.NewApp(ctx, client, store)
@@ -104,7 +104,7 @@ func toolError(message string) *mcp.CallToolResult {
 // readOnlyTool reports whether a tool leaves the remote workspace unchanged.
 func readOnlyTool(name string) bool {
 	switch name {
-	case "reply", "publish", "publish-milestone", "retry", "add-participant", "fork", "upload_attachment", "delete_staged_attachment",
+	case "reply", "publish", "publish-milestone", "complete-milestone-step", "reopen-milestone-step", "retry", "add-participant", "fork", "upload_attachment", "delete_staged_attachment",
 		"queue-list", "queue-take", "queue-heartbeat", "queue-release", "queue-complete":
 		return false
 	}
@@ -255,6 +255,18 @@ func handle(parent context.Context, cfg Config, name string, raw json.RawMessage
 		out, e = app.Publish(ctx, args.request.(*v1.SendContentRequest))
 	case "publish-milestone":
 		out, e = app.PublishMilestone(ctx, args.request.(*v1.PublishMilestoneFromToolRequest))
+	case "milestones":
+		out, e = app.Milestones(ctx, args.workspace, args.thread)
+	case "complete-milestone-step":
+		out, e = app.CompleteMilestoneStep(ctx, &v1.CompleteMilestoneStepFromToolRequest{
+			WorkspaceId: args.workspace, ThreadId: args.thread, MilestoneId: args.milestone, StepId: args.step,
+			RequestId: args.requestID, ExpectedStepRevision: args.revision, OutboundApproval: args.approval,
+		})
+	case "reopen-milestone-step":
+		out, e = app.ReopenMilestoneStep(ctx, &v1.ReopenMilestoneStepFromToolRequest{
+			WorkspaceId: args.workspace, ThreadId: args.thread, MilestoneId: args.milestone, StepId: args.step,
+			RequestId: args.requestID, ExpectedMilestoneRevision: args.revision, Reason: args.reason, OutboundApproval: args.approval,
+		})
 	case "fork":
 		out, e = app.Fork(ctx, args.fork)
 	case "add-participant":
@@ -278,7 +290,7 @@ func handle(parent context.Context, cfg Config, name string, raw json.RawMessage
 			return result(clarification, true, writeOversize)
 		}
 		var milestone *toolclient.MilestoneAttemptError
-		if errors.As(e, &milestone) || errors.Is(e, toolclient.ErrMilestoneReview) {
+		if errors.As(e, &milestone) || errors.Is(e, toolclient.ErrMilestoneReview) || errors.Is(e, toolclient.ErrMilestoneUpdateReview) {
 			return toolError(e.Error())
 		}
 		if ctx.Err() != nil {
@@ -343,6 +355,7 @@ type arguments struct {
 	recipients                                                                 []string
 	asTeam                                                                     bool
 	approval                                                                   string
+	milestone, step, revision, reason                                          string
 	request                                                                    proto.Message
 }
 
@@ -380,6 +393,12 @@ func decodeArgs(name string, raw json.RawMessage) (arguments, error) {
 		optional = []string{"attachments"}
 	case "publish-milestone":
 		required = []string{"request"}
+	case "milestones":
+		required = []string{"workspaceId", "threadId"}
+	case "complete-milestone-step":
+		required = []string{"workspaceId", "threadId", "milestoneId", "stepId", "requestId", "expectedStepRevision"}
+	case "reopen-milestone-step":
+		required = []string{"workspaceId", "threadId", "milestoneId", "stepId", "requestId", "expectedMilestoneRevision", "reason"}
 	case "snapshot":
 		required = []string{"request"}
 		optional = []string{"base"}
@@ -538,7 +557,8 @@ func decodeArgs(name string, raw json.RawMessage) (arguments, error) {
 		a.fork = q
 		return a, nil
 	}
-	values := map[string]*string{"workspaceId": &a.workspace, "projectId": &a.project, "threadId": &a.thread, "userId": &a.member, "workspace": &a.workspace, "project": &a.project, "team": &a.team, "recipient": &a.recipient, "base": &a.base, "requestId": &a.requestID, "direction": &a.direction, "cursor": &a.cursor}
+	values := map[string]*string{"workspaceId": &a.workspace, "projectId": &a.project, "threadId": &a.thread, "userId": &a.member, "workspace": &a.workspace, "project": &a.project, "team": &a.team, "recipient": &a.recipient, "base": &a.base, "requestId": &a.requestID, "direction": &a.direction, "cursor": &a.cursor,
+		"milestoneId": &a.milestone, "stepId": &a.step, "expectedStepRevision": &a.revision, "expectedMilestoneRevision": &a.revision, "reason": &a.reason}
 	for k, p := range values {
 		if _, ok := m[k]; ok {
 			*p, e = text(m, k, true)

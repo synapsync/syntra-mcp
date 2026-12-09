@@ -20,7 +20,7 @@ import (
 
 func isContentCommand(c string) bool {
 	switch c {
-	case "workspaces", "projects", "teams", "members", "resolve", "reply", "publish", "publish-milestone", "retry", "snapshot", "threads", "thread", "messages", "ancestry", "references", "edit-message", "close-thread", "add-participant", "fork", "upload-attachment", "delete-attachment", "download-attachment":
+	case "workspaces", "projects", "teams", "members", "resolve", "reply", "publish", "publish-milestone", "milestones", "complete-milestone-step", "reopen-milestone-step", "retry", "snapshot", "threads", "thread", "messages", "ancestry", "references", "edit-message", "close-thread", "add-participant", "fork", "upload-attachment", "delete-attachment", "download-attachment":
 		return true
 	}
 	return toolclient.IsQueueCommand(c)
@@ -61,6 +61,8 @@ func runContent(parent context.Context, args []string) error {
 	noSource := f.Bool("no-source-members", false, "fork: select no source participants")
 	title := f.String("title", "", "fork: new thread title")
 	messageID := f.String("message", "", "published message UUID")
+	milestoneID := f.String("milestone", "", "milestone UUID")
+	stepID := f.String("step", "", "milestone step UUID")
 	f.Func("member", "active workspace member UUID", func(value string) error {
 		members = append(members, value)
 		return nil
@@ -110,6 +112,15 @@ func runContent(parent context.Context, args []string) error {
 	case "teams":
 		allowed["workspace"] = true
 		allowed["project"] = true
+	case "milestones":
+		allowed["workspace"], allowed["thread"] = true, true
+	case "complete-milestone-step", "reopen-milestone-step":
+		for _, s := range []string{"workspace", "thread", "milestone", "step", "revision", "request-id"} {
+			allowed[s] = true
+		}
+		if args[0] == "reopen-milestone-step" {
+			allowed["reason"] = true
+		}
 	case "thread", "messages", "ancestry", "references":
 		if args[0] == "messages" {
 		}
@@ -257,6 +268,30 @@ func runContent(parent context.Context, args []string) error {
 		if (!linkSet && (*workspace == "" || *thread == "")) || *revision == "" || *requestID == "" {
 			return optionError(args[0], nil)
 		}
+	case "milestones":
+		if *workspace == "" || *thread == "" {
+			return optionError(args[0], nil)
+		}
+		if err := toolclient.ValidateMilestoneListInput(*workspace, *thread); err != nil {
+			return err
+		}
+	case "complete-milestone-step", "reopen-milestone-step":
+		if *workspace == "" || *thread == "" || *milestoneID == "" || *stepID == "" || *revision == "" || *requestID == "" || (args[0] == "reopen-milestone-step" && *reason == "") {
+			return optionError(args[0], nil)
+		}
+		if args[0] == "complete-milestone-step" {
+			if err := toolclient.ValidateCompleteStepRequest(&v1.CompleteMilestoneStepFromToolRequest{
+				WorkspaceId: *workspace, ThreadId: *thread, MilestoneId: *milestoneID, StepId: *stepID,
+				RequestId: *requestID, ExpectedStepRevision: *revision, OutboundApproval: *approval,
+			}); err != nil {
+				return err
+			}
+		} else if err := toolclient.ValidateReopenStepRequest(&v1.ReopenMilestoneStepFromToolRequest{
+			WorkspaceId: *workspace, ThreadId: *thread, MilestoneId: *milestoneID, StepId: *stepID,
+			RequestId: *requestID, ExpectedMilestoneRevision: *revision, Reason: *reason, OutboundApproval: *approval,
+		}); err != nil {
+			return err
+		}
 	case "upload-attachment":
 		if *workspace == "" || *file == "" || *file == "-" || *requestID == "" {
 			return optionError(args[0], nil)
@@ -402,7 +437,7 @@ func runContent(parent context.Context, args []string) error {
 		}
 	}
 	var app *toolclient.App
-	if args[0] == "retry" || args[0] == "publish-milestone" {
+	if args[0] == "retry" || args[0] == "publish-milestone" || args[0] == "complete-milestone-step" || args[0] == "reopen-milestone-step" {
 		app, e = toolclient.NewRetryApp(client, store)
 	} else {
 		app, e = toolclient.NewApp(ctx, client, store)
@@ -532,6 +567,24 @@ func runContent(parent context.Context, args []string) error {
 			WorkspaceId: *workspace, ThreadId: *thread, ExpectedRevision: *revision,
 			RequestId: *requestID, Kind: v1.ClosureKind_CLOSURE_KIND_VALIDATED, Reason: *reason,
 		})
+	case "milestones":
+		message, e = app.Milestones(ctx, *workspace, *thread)
+	case "complete-milestone-step":
+		q := &v1.CompleteMilestoneStepFromToolRequest{
+			WorkspaceId: *workspace, ThreadId: *thread, MilestoneId: *milestoneID, StepId: *stepID,
+			RequestId: *requestID, ExpectedStepRevision: *revision, OutboundApproval: *approval,
+		}
+		if e = toolclient.ValidateCompleteStepRequest(q); e == nil {
+			result, e = app.CompleteMilestoneStep(ctx, q)
+		}
+	case "reopen-milestone-step":
+		q := &v1.ReopenMilestoneStepFromToolRequest{
+			WorkspaceId: *workspace, ThreadId: *thread, MilestoneId: *milestoneID, StepId: *stepID,
+			RequestId: *requestID, ExpectedMilestoneRevision: *revision, Reason: *reason, OutboundApproval: *approval,
+		}
+		if e = toolclient.ValidateReopenStepRequest(q); e == nil {
+			result, e = app.ReopenMilestoneStep(ctx, q)
+		}
 	case "retry":
 		result, e = app.RetryOutbound(ctx, *request, *approval)
 		message, _ = result.(proto.Message)

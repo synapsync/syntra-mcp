@@ -6,7 +6,7 @@ import "errors"
 // publish it, change its destination or retry an earlier transmission.
 func OutboundApproval(command string) bool {
 	switch command {
-	case "reply", "publish", "publish-milestone", "retry", "upload-attachment", "upload_attachment", "close-thread", "edit-message":
+	case "reply", "publish", "publish-milestone", "complete-milestone-step", "reopen-milestone-step", "retry", "upload-attachment", "upload_attachment", "close-thread", "edit-message":
 		return true
 	default:
 		return false
@@ -21,6 +21,12 @@ var ErrMilestoneReview = errors.New("milestone publication requires approval rev
 
 // ValidateOperationApproval keeps review mandatory for milestone publication.
 func ValidateOperationApproval(command, value string) error {
+	if command == completeStepMethod || command == reopenStepMethod {
+		if value != "reviewed" && value != "skip-review" {
+			return ErrMilestoneUpdateReview
+		}
+		return nil
+	}
 	if command == "publish-milestone" {
 		if value != "reviewed" {
 			return ErrMilestoneReview

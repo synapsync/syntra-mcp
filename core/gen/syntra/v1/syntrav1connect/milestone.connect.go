@@ -51,6 +51,15 @@ const (
 	// MilestoneServiceAnnulMilestoneProcedure is the fully-qualified name of the MilestoneService's
 	// AnnulMilestone RPC.
 	MilestoneServiceAnnulMilestoneProcedure = "/syntra.v1.MilestoneService/AnnulMilestone"
+	// MilestoneServiceListMilestonesFromToolProcedure is the fully-qualified name of the
+	// MilestoneService's ListMilestonesFromTool RPC.
+	MilestoneServiceListMilestonesFromToolProcedure = "/syntra.v1.MilestoneService/ListMilestonesFromTool"
+	// MilestoneServiceCompleteMilestoneStepFromToolProcedure is the fully-qualified name of the
+	// MilestoneService's CompleteMilestoneStepFromTool RPC.
+	MilestoneServiceCompleteMilestoneStepFromToolProcedure = "/syntra.v1.MilestoneService/CompleteMilestoneStepFromTool"
+	// MilestoneServiceReopenMilestoneStepFromToolProcedure is the fully-qualified name of the
+	// MilestoneService's ReopenMilestoneStepFromTool RPC.
+	MilestoneServiceReopenMilestoneStepFromToolProcedure = "/syntra.v1.MilestoneService/ReopenMilestoneStepFromTool"
 	// MilestoneServicePinMilestoneProcedure is the fully-qualified name of the MilestoneService's
 	// PinMilestone RPC.
 	MilestoneServicePinMilestoneProcedure = "/syntra.v1.MilestoneService/PinMilestone"
@@ -76,7 +85,8 @@ type MilestoneServiceClient interface {
 	// The account must be a participant or workspace administrator.
 	// A full thread fails ResourceExhausted. The receipt is minimal, even on replay.
 	PublishMilestoneFromTool(context.Context, *connect.Request[v1.PublishMilestoneFromToolRequest]) (*connect.Response[v1.PublishMilestoneFromToolResponse], error)
-	// Web participant or administrator. A pending step is actionable if flexible
+	// Web participant or administrator. Tool connections use CompleteMilestoneStepFromTool.
+	// A pending step is actionable if flexible
 	// or if it is the first incomplete step in sequential mode. One event records
 	// the confirmation, including a goal transition when the last step completes.
 	CompleteMilestoneStep(context.Context, *connect.Request[v1.CompleteMilestoneStepRequest]) (*connect.Response[v1.CompleteMilestoneStepResponse], error)
@@ -84,9 +94,22 @@ type MilestoneServiceClient interface {
 	// sequential mode, all later completed steps. Appends one event for the change.
 	ReopenMilestoneStep(context.Context, *connect.Request[v1.ReopenMilestoneStepRequest]) (*connect.Response[v1.ReopenMilestoneStepResponse], error)
 	// Web publisher with current interaction rights or workspace administrator.
+	// Tool connections can never annul, pin, unpin or react (PermissionDenied).
 	// Irreversible. Keeps existing confirmations, clears a matching pin and
 	// appends one annulment event.
 	AnnulMilestone(context.Context, *connect.Request[v1.AnnulMilestoneRequest]) (*connect.Response[v1.AnnulMilestoneResponse], error)
+	// Tool connection only, with explicit PUBLISH_MILESTONE capability. Reads the
+	// tool-safe projection (no pin, reactions or connection data) of the visible
+	// thread. Never marks anything read or reviewed.
+	ListMilestonesFromTool(context.Context, *connect.Request[v1.ListMilestonesFromToolRequest]) (*connect.Response[v1.ListMilestonesFromToolResponse], error)
+	// Tool connection only, with explicit PUBLISH_MILESTONE capability. Same
+	// rules as CompleteMilestoneStep for the connected account; the receipt is
+	// minimal, even on replay. Events are labeled as made through an agent.
+	CompleteMilestoneStepFromTool(context.Context, *connect.Request[v1.CompleteMilestoneStepFromToolRequest]) (*connect.Response[v1.CompleteMilestoneStepFromToolResponse], error)
+	// Tool connection only, with explicit PUBLISH_MILESTONE capability. Same
+	// rules as ReopenMilestoneStep for the connected account, including the
+	// sequential cascade; the receipt is minimal, even on replay.
+	ReopenMilestoneStepFromTool(context.Context, *connect.Request[v1.ReopenMilestoneStepFromToolRequest]) (*connect.Response[v1.ReopenMilestoneStepFromToolResponse], error)
 	// Web participant or administrator. Sets or replaces the shared pin.
 	// Annulled milestones are ineligible. Pin changes append no event.
 	PinMilestone(context.Context, *connect.Request[v1.PinMilestoneRequest]) (*connect.Response[v1.PinMilestoneResponse], error)
@@ -146,6 +169,24 @@ func NewMilestoneServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(milestoneServiceMethods.ByName("AnnulMilestone")),
 			connect.WithClientOptions(opts...),
 		),
+		listMilestonesFromTool: connect.NewClient[v1.ListMilestonesFromToolRequest, v1.ListMilestonesFromToolResponse](
+			httpClient,
+			baseURL+MilestoneServiceListMilestonesFromToolProcedure,
+			connect.WithSchema(milestoneServiceMethods.ByName("ListMilestonesFromTool")),
+			connect.WithClientOptions(opts...),
+		),
+		completeMilestoneStepFromTool: connect.NewClient[v1.CompleteMilestoneStepFromToolRequest, v1.CompleteMilestoneStepFromToolResponse](
+			httpClient,
+			baseURL+MilestoneServiceCompleteMilestoneStepFromToolProcedure,
+			connect.WithSchema(milestoneServiceMethods.ByName("CompleteMilestoneStepFromTool")),
+			connect.WithClientOptions(opts...),
+		),
+		reopenMilestoneStepFromTool: connect.NewClient[v1.ReopenMilestoneStepFromToolRequest, v1.ReopenMilestoneStepFromToolResponse](
+			httpClient,
+			baseURL+MilestoneServiceReopenMilestoneStepFromToolProcedure,
+			connect.WithSchema(milestoneServiceMethods.ByName("ReopenMilestoneStepFromTool")),
+			connect.WithClientOptions(opts...),
+		),
 		pinMilestone: connect.NewClient[v1.PinMilestoneRequest, v1.PinMilestoneResponse](
 			httpClient,
 			baseURL+MilestoneServicePinMilestoneProcedure,
@@ -175,16 +216,19 @@ func NewMilestoneServiceClient(httpClient connect.HTTPClient, baseURL string, op
 
 // milestoneServiceClient implements MilestoneServiceClient.
 type milestoneServiceClient struct {
-	listMilestones           *connect.Client[v1.ListMilestonesRequest, v1.ListMilestonesResponse]
-	publishMilestone         *connect.Client[v1.PublishMilestoneRequest, v1.PublishMilestoneResponse]
-	publishMilestoneFromTool *connect.Client[v1.PublishMilestoneFromToolRequest, v1.PublishMilestoneFromToolResponse]
-	completeMilestoneStep    *connect.Client[v1.CompleteMilestoneStepRequest, v1.CompleteMilestoneStepResponse]
-	reopenMilestoneStep      *connect.Client[v1.ReopenMilestoneStepRequest, v1.ReopenMilestoneStepResponse]
-	annulMilestone           *connect.Client[v1.AnnulMilestoneRequest, v1.AnnulMilestoneResponse]
-	pinMilestone             *connect.Client[v1.PinMilestoneRequest, v1.PinMilestoneResponse]
-	unpinMilestone           *connect.Client[v1.UnpinMilestoneRequest, v1.UnpinMilestoneResponse]
-	setMilestoneReaction     *connect.Client[v1.SetMilestoneReactionRequest, v1.SetMilestoneReactionResponse]
-	listMilestoneReactors    *connect.Client[v1.ListMilestoneReactorsRequest, v1.ListMilestoneReactorsResponse]
+	listMilestones                *connect.Client[v1.ListMilestonesRequest, v1.ListMilestonesResponse]
+	publishMilestone              *connect.Client[v1.PublishMilestoneRequest, v1.PublishMilestoneResponse]
+	publishMilestoneFromTool      *connect.Client[v1.PublishMilestoneFromToolRequest, v1.PublishMilestoneFromToolResponse]
+	completeMilestoneStep         *connect.Client[v1.CompleteMilestoneStepRequest, v1.CompleteMilestoneStepResponse]
+	reopenMilestoneStep           *connect.Client[v1.ReopenMilestoneStepRequest, v1.ReopenMilestoneStepResponse]
+	annulMilestone                *connect.Client[v1.AnnulMilestoneRequest, v1.AnnulMilestoneResponse]
+	listMilestonesFromTool        *connect.Client[v1.ListMilestonesFromToolRequest, v1.ListMilestonesFromToolResponse]
+	completeMilestoneStepFromTool *connect.Client[v1.CompleteMilestoneStepFromToolRequest, v1.CompleteMilestoneStepFromToolResponse]
+	reopenMilestoneStepFromTool   *connect.Client[v1.ReopenMilestoneStepFromToolRequest, v1.ReopenMilestoneStepFromToolResponse]
+	pinMilestone                  *connect.Client[v1.PinMilestoneRequest, v1.PinMilestoneResponse]
+	unpinMilestone                *connect.Client[v1.UnpinMilestoneRequest, v1.UnpinMilestoneResponse]
+	setMilestoneReaction          *connect.Client[v1.SetMilestoneReactionRequest, v1.SetMilestoneReactionResponse]
+	listMilestoneReactors         *connect.Client[v1.ListMilestoneReactorsRequest, v1.ListMilestoneReactorsResponse]
 }
 
 // ListMilestones calls syntra.v1.MilestoneService.ListMilestones.
@@ -215,6 +259,21 @@ func (c *milestoneServiceClient) ReopenMilestoneStep(ctx context.Context, req *c
 // AnnulMilestone calls syntra.v1.MilestoneService.AnnulMilestone.
 func (c *milestoneServiceClient) AnnulMilestone(ctx context.Context, req *connect.Request[v1.AnnulMilestoneRequest]) (*connect.Response[v1.AnnulMilestoneResponse], error) {
 	return c.annulMilestone.CallUnary(ctx, req)
+}
+
+// ListMilestonesFromTool calls syntra.v1.MilestoneService.ListMilestonesFromTool.
+func (c *milestoneServiceClient) ListMilestonesFromTool(ctx context.Context, req *connect.Request[v1.ListMilestonesFromToolRequest]) (*connect.Response[v1.ListMilestonesFromToolResponse], error) {
+	return c.listMilestonesFromTool.CallUnary(ctx, req)
+}
+
+// CompleteMilestoneStepFromTool calls syntra.v1.MilestoneService.CompleteMilestoneStepFromTool.
+func (c *milestoneServiceClient) CompleteMilestoneStepFromTool(ctx context.Context, req *connect.Request[v1.CompleteMilestoneStepFromToolRequest]) (*connect.Response[v1.CompleteMilestoneStepFromToolResponse], error) {
+	return c.completeMilestoneStepFromTool.CallUnary(ctx, req)
+}
+
+// ReopenMilestoneStepFromTool calls syntra.v1.MilestoneService.ReopenMilestoneStepFromTool.
+func (c *milestoneServiceClient) ReopenMilestoneStepFromTool(ctx context.Context, req *connect.Request[v1.ReopenMilestoneStepFromToolRequest]) (*connect.Response[v1.ReopenMilestoneStepFromToolResponse], error) {
+	return c.reopenMilestoneStepFromTool.CallUnary(ctx, req)
 }
 
 // PinMilestone calls syntra.v1.MilestoneService.PinMilestone.
@@ -248,7 +307,8 @@ type MilestoneServiceHandler interface {
 	// The account must be a participant or workspace administrator.
 	// A full thread fails ResourceExhausted. The receipt is minimal, even on replay.
 	PublishMilestoneFromTool(context.Context, *connect.Request[v1.PublishMilestoneFromToolRequest]) (*connect.Response[v1.PublishMilestoneFromToolResponse], error)
-	// Web participant or administrator. A pending step is actionable if flexible
+	// Web participant or administrator. Tool connections use CompleteMilestoneStepFromTool.
+	// A pending step is actionable if flexible
 	// or if it is the first incomplete step in sequential mode. One event records
 	// the confirmation, including a goal transition when the last step completes.
 	CompleteMilestoneStep(context.Context, *connect.Request[v1.CompleteMilestoneStepRequest]) (*connect.Response[v1.CompleteMilestoneStepResponse], error)
@@ -256,9 +316,22 @@ type MilestoneServiceHandler interface {
 	// sequential mode, all later completed steps. Appends one event for the change.
 	ReopenMilestoneStep(context.Context, *connect.Request[v1.ReopenMilestoneStepRequest]) (*connect.Response[v1.ReopenMilestoneStepResponse], error)
 	// Web publisher with current interaction rights or workspace administrator.
+	// Tool connections can never annul, pin, unpin or react (PermissionDenied).
 	// Irreversible. Keeps existing confirmations, clears a matching pin and
 	// appends one annulment event.
 	AnnulMilestone(context.Context, *connect.Request[v1.AnnulMilestoneRequest]) (*connect.Response[v1.AnnulMilestoneResponse], error)
+	// Tool connection only, with explicit PUBLISH_MILESTONE capability. Reads the
+	// tool-safe projection (no pin, reactions or connection data) of the visible
+	// thread. Never marks anything read or reviewed.
+	ListMilestonesFromTool(context.Context, *connect.Request[v1.ListMilestonesFromToolRequest]) (*connect.Response[v1.ListMilestonesFromToolResponse], error)
+	// Tool connection only, with explicit PUBLISH_MILESTONE capability. Same
+	// rules as CompleteMilestoneStep for the connected account; the receipt is
+	// minimal, even on replay. Events are labeled as made through an agent.
+	CompleteMilestoneStepFromTool(context.Context, *connect.Request[v1.CompleteMilestoneStepFromToolRequest]) (*connect.Response[v1.CompleteMilestoneStepFromToolResponse], error)
+	// Tool connection only, with explicit PUBLISH_MILESTONE capability. Same
+	// rules as ReopenMilestoneStep for the connected account, including the
+	// sequential cascade; the receipt is minimal, even on replay.
+	ReopenMilestoneStepFromTool(context.Context, *connect.Request[v1.ReopenMilestoneStepFromToolRequest]) (*connect.Response[v1.ReopenMilestoneStepFromToolResponse], error)
 	// Web participant or administrator. Sets or replaces the shared pin.
 	// Annulled milestones are ineligible. Pin changes append no event.
 	PinMilestone(context.Context, *connect.Request[v1.PinMilestoneRequest]) (*connect.Response[v1.PinMilestoneResponse], error)
@@ -314,6 +387,24 @@ func NewMilestoneServiceHandler(svc MilestoneServiceHandler, opts ...connect.Han
 		connect.WithSchema(milestoneServiceMethods.ByName("AnnulMilestone")),
 		connect.WithHandlerOptions(opts...),
 	)
+	milestoneServiceListMilestonesFromToolHandler := connect.NewUnaryHandler(
+		MilestoneServiceListMilestonesFromToolProcedure,
+		svc.ListMilestonesFromTool,
+		connect.WithSchema(milestoneServiceMethods.ByName("ListMilestonesFromTool")),
+		connect.WithHandlerOptions(opts...),
+	)
+	milestoneServiceCompleteMilestoneStepFromToolHandler := connect.NewUnaryHandler(
+		MilestoneServiceCompleteMilestoneStepFromToolProcedure,
+		svc.CompleteMilestoneStepFromTool,
+		connect.WithSchema(milestoneServiceMethods.ByName("CompleteMilestoneStepFromTool")),
+		connect.WithHandlerOptions(opts...),
+	)
+	milestoneServiceReopenMilestoneStepFromToolHandler := connect.NewUnaryHandler(
+		MilestoneServiceReopenMilestoneStepFromToolProcedure,
+		svc.ReopenMilestoneStepFromTool,
+		connect.WithSchema(milestoneServiceMethods.ByName("ReopenMilestoneStepFromTool")),
+		connect.WithHandlerOptions(opts...),
+	)
 	milestoneServicePinMilestoneHandler := connect.NewUnaryHandler(
 		MilestoneServicePinMilestoneProcedure,
 		svc.PinMilestone,
@@ -352,6 +443,12 @@ func NewMilestoneServiceHandler(svc MilestoneServiceHandler, opts ...connect.Han
 			milestoneServiceReopenMilestoneStepHandler.ServeHTTP(w, r)
 		case MilestoneServiceAnnulMilestoneProcedure:
 			milestoneServiceAnnulMilestoneHandler.ServeHTTP(w, r)
+		case MilestoneServiceListMilestonesFromToolProcedure:
+			milestoneServiceListMilestonesFromToolHandler.ServeHTTP(w, r)
+		case MilestoneServiceCompleteMilestoneStepFromToolProcedure:
+			milestoneServiceCompleteMilestoneStepFromToolHandler.ServeHTTP(w, r)
+		case MilestoneServiceReopenMilestoneStepFromToolProcedure:
+			milestoneServiceReopenMilestoneStepFromToolHandler.ServeHTTP(w, r)
 		case MilestoneServicePinMilestoneProcedure:
 			milestoneServicePinMilestoneHandler.ServeHTTP(w, r)
 		case MilestoneServiceUnpinMilestoneProcedure:
@@ -391,6 +488,18 @@ func (UnimplementedMilestoneServiceHandler) ReopenMilestoneStep(context.Context,
 
 func (UnimplementedMilestoneServiceHandler) AnnulMilestone(context.Context, *connect.Request[v1.AnnulMilestoneRequest]) (*connect.Response[v1.AnnulMilestoneResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.MilestoneService.AnnulMilestone is not implemented"))
+}
+
+func (UnimplementedMilestoneServiceHandler) ListMilestonesFromTool(context.Context, *connect.Request[v1.ListMilestonesFromToolRequest]) (*connect.Response[v1.ListMilestonesFromToolResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.MilestoneService.ListMilestonesFromTool is not implemented"))
+}
+
+func (UnimplementedMilestoneServiceHandler) CompleteMilestoneStepFromTool(context.Context, *connect.Request[v1.CompleteMilestoneStepFromToolRequest]) (*connect.Response[v1.CompleteMilestoneStepFromToolResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.MilestoneService.CompleteMilestoneStepFromTool is not implemented"))
+}
+
+func (UnimplementedMilestoneServiceHandler) ReopenMilestoneStepFromTool(context.Context, *connect.Request[v1.ReopenMilestoneStepFromToolRequest]) (*connect.Response[v1.ReopenMilestoneStepFromToolResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.MilestoneService.ReopenMilestoneStepFromTool is not implemented"))
 }
 
 func (UnimplementedMilestoneServiceHandler) PinMilestone(context.Context, *connect.Request[v1.PinMilestoneRequest]) (*connect.Response[v1.PinMilestoneResponse], error) {
