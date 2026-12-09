@@ -953,6 +953,21 @@
           "toSha256": "658c4db78138e8883533b8d118123b2ac947be1660d84681e60e4071ba19d796"
         }
       ]
+    },
+    {
+      "sourceCommit": "b33b466007b9b069d05003cc949bd1ae82d794e8",
+      "files": [
+        {
+          "path": "core/gen/syntra/v1/collaboration.pb.go",
+          "fromSha256": "5d56f8f8de15e2791f6c458a39daaeade0b6ec20447485152588bd89417f30a7",
+          "toSha256": "d5dd64ac52735365f15840195bd104e57727d3e84e9c758138c2b2a028641a5c"
+        },
+        {
+          "path": "reference/proto/syntra/v1/collaboration.proto",
+          "fromSha256": "3ae2c7ca2e500dd5f6d594d9ab268bd552dad0bbc2a0c6bc2034de16a3380a2a",
+          "toSha256": "010da7ec8d471f1b13dfc6649ac24be1155c5250f037ab65b527588e8f68b406"
+        }
+      ]
     }
   ]
 }
