@@ -17,7 +17,7 @@ import (
 	"syntra.local/mcp/internal/testsupport"
 )
 
-func fixtureReply() *v1.PrepareContentRequest {
+func fixtureReply() *v1.SendContentRequest {
 	r := request()
 	r.Content.ProjectId = ptr(projectID)
 	r.Content.Title = "Fixture title"
@@ -33,18 +33,12 @@ func TestAuthoredRPCGuidance(t *testing.T) {
 	}{
 		{actionable.ReplyAllRequired, "destination.replyAll: true"},
 		{actionable.ThreadClosed, "reopens the thread in the Syntra web app"},
-		{actionable.ThreadNotPublished, "Publish its initial message"},
-		{actionable.ThreadTitleMismatch, "syntra prepare --template reply or syntra reply"},
+		{actionable.ThreadNotPublished, "Replies require a published thread"},
+		{actionable.ThreadTitleMismatch, "syntra publish --template reply or syntra reply"},
 		{actionable.ProjectMismatch, "Copy the exact projectId"},
 		{actionable.StaleThreadRevision, "Re-read it with syntra thread"},
-		{actionable.StalePreparedMessageRevision, "read it with syntra snapshot"},
-		{actionable.NotAuthoredPrepared, "create a new authored prepared"},
 		{actionable.RecipientNotEligible, "Check syntra members"},
-		{actionable.RecipientNotLinked, "syntra link"},
-		{actionable.InitialPreparedMessageAlreadyPublished, "prepare a reply"},
-		{actionable.PreparedRoutingChange, "may change its Markdown body and attachments"},
-		{actionable.PreparedAlreadyLinked, "prepare a new prepared for a different person"},
-		{actionable.LinkContentChange, "may change only the prepared's destination"},
+		{actionable.RecipientNotLinked, "name that person in destination"},
 		{actionable.RequestIDConflict, "use a fresh requestId"},
 	} {
 		t.Run(string(tc.reason), func(t *testing.T) {
@@ -83,7 +77,7 @@ func TestQuotedReplyRejectsExplicitRecipientsBeforeMutation(t *testing.T) {
 	r.Content.Destination = &v1.ContentDestination{Target: &v1.ContentDestination_LinkedMemberSet{
 		LinkedMemberSet: &v1.LinkedMemberSet{MemberIds: []string{otherID, formerPedroID}},
 	}}
-	snapshot, err := a.Prepare(context.Background(), r, "")
+	snapshot, err := a.Publish(context.Background(), r)
 	if snapshot != nil || err == nil || err.Error() != actionable.New(actionable.ReplyAllRequired).Error() {
 		t.Fatalf("quoted reply returned snapshot or unexpected error: %v", err)
 	}
@@ -94,33 +88,31 @@ func TestQuotedReplyRejectsExplicitRecipientsBeforeMutation(t *testing.T) {
 	}
 }
 
-func TestPrepareReplyPreflight(t *testing.T) {
+func TestSendReplyPreflight(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		state v1.ThreadState
-		edit  func(*v1.PrepareContentRequest)
+		edit  func(*v1.SendContentRequest)
 		want  error
 	}{
 		{"absent", v1.ThreadState_THREAD_STATE_UNSPECIFIED, nil, ErrProfile},
 		{"unknown", 99, nil, ErrProfile},
 		{"closed", v1.ThreadState_THREAD_STATE_CLOSED, nil, actionable.New(actionable.ThreadClosed)},
-		{"private", v1.ThreadState_THREAD_STATE_UNSPECIFIED, nil, actionable.New(actionable.ThreadNotPublished)},
-		{"title", v1.ThreadState_THREAD_STATE_OPEN, func(r *v1.PrepareContentRequest) { r.Content.Title = "Respuesta: Fixture title" }, actionable.TitleMismatch("Fixture title")},
-		{"project", v1.ThreadState_THREAD_STATE_OPEN, func(r *v1.PrepareContentRequest) { r.Content.ProjectId = nil }, actionable.New(actionable.ProjectMismatch)},
-		{"stale", v1.ThreadState_THREAD_STATE_OPEN, func(r *v1.PrepareContentRequest) { r.ExpectedThreadRevision = ptr(rev(1)) }, actionable.New(actionable.StaleThreadRevision)},
+		{"title", v1.ThreadState_THREAD_STATE_OPEN, func(r *v1.SendContentRequest) { r.Content.Title = "Respuesta: Fixture title" }, actionable.TitleMismatch("Fixture title")},
+		{"project", v1.ThreadState_THREAD_STATE_OPEN, func(r *v1.SendContentRequest) { r.Content.ProjectId = nil }, actionable.New(actionable.ProjectMismatch)},
+		{"stale", v1.ThreadState_THREAD_STATE_OPEN, func(r *v1.SendContentRequest) { r.ExpectedThreadRevision = ptr(rev(1)) }, actionable.New(actionable.StaleThreadRevision)},
 		{"happy", v1.ThreadState_THREAD_STATE_OPEN, nil, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a, f, _, _ := setupContent(t)
 			f.mu.Lock()
 			f.threadState = tc.state
-			f.threadPrivate = tc.name == "private"
 			f.mu.Unlock()
 			r := fixtureReply()
 			if tc.edit != nil {
 				tc.edit(r)
 			}
-			s, err := a.Prepare(context.Background(), r, "")
+			s, err := a.Publish(context.Background(), r)
 			f.mu.Lock()
 			reads, calls := f.threadReads, f.calls
 			f.mu.Unlock()
@@ -144,7 +136,7 @@ func TestPrepareReplyPreflight(t *testing.T) {
 			f.mu.Unlock()
 			for _, replay := range []func() (*v1.AuthoredContentSnapshot, error){
 				func() (*v1.AuthoredContentSnapshot, error) { return a.Retry(context.Background(), r.RequestId) },
-				func() (*v1.AuthoredContentSnapshot, error) { return a.Prepare(context.Background(), r, "") },
+				func() (*v1.AuthoredContentSnapshot, error) { return a.Publish(context.Background(), r) },
 			} {
 				again, err := replay()
 				if err != nil || !proto.Equal(s, again) {
@@ -160,7 +152,7 @@ func TestPrepareReplyPreflight(t *testing.T) {
 	}
 }
 
-func TestReplyPreflightKeepsPrepareCapabilityDenial(t *testing.T) {
+func TestReplyPreflightKeepsPublishCapabilityDenial(t *testing.T) {
 	a, f, _, _ := setupContent(t)
 	readOnly := []v1.ToolCapability{v1.ToolCapability_TOOL_CAPABILITY_READ}
 	a.profile.Config.Capabilities = readOnly
@@ -169,9 +161,9 @@ func TestReplyPreflightKeepsPrepareCapabilityDenial(t *testing.T) {
 	f.threadState = v1.ThreadState_THREAD_STATE_CLOSED
 	f.mu.Unlock()
 
-	_, err := a.Prepare(context.Background(), fixtureReply(), "")
+	_, err := a.Publish(context.Background(), fixtureReply())
 	var missing *MissingCapability
-	if !errors.As(err, &missing) || missing.Required != v1.ToolCapability_TOOL_CAPABILITY_PREPARE {
+	if !errors.As(err, &missing) || missing.Required != v1.ToolCapability_TOOL_CAPABILITY_PUBLISH {
 		t.Fatalf("expected capability denial: %v", err)
 	}
 	f.mu.Lock()
@@ -208,13 +200,13 @@ func TestCompiledCLIActionableReplyErrors(t *testing.T) {
 		}
 		t.Log(strings.TrimSpace(string(out)))
 	}
-	check(actionable.TitleMismatch("Fixture title"), "prepare", "--file", input)
+	check(actionable.TitleMismatch("Fixture title"), "publish", "--file", input)
 	f.mu.Lock()
 	f.threadState = v1.ThreadState_THREAD_STATE_CLOSED
 	f.mu.Unlock()
 	closed := actionable.New(actionable.ThreadClosed)
-	check(closed, "prepare", "--file", input)
-	check(closed, "prepare", "--template", "reply", "--workspace", workspaceID, "--thread", threadID)
+	check(closed, "publish", "--file", input)
+	check(closed, "publish", "--template", "reply", "--workspace", workspaceID, "--thread", threadID)
 	check(closed, "reply", "--workspace", workspaceID, "--thread", threadID, "--context-file", ctxPath)
 
 	out, stderr, err := cliReadJSON(t, binary, "thread", "--workspace", workspaceID, "--thread", threadID, "--profile-dir", profile)
@@ -230,7 +222,7 @@ func TestCompiledCLIActionableReplyErrors(t *testing.T) {
 }
 
 func TestReplyRequiresExplicitOpen(t *testing.T) {
-	for _, state := range []v1.ThreadState{v1.ThreadState_THREAD_STATE_PENDING, v1.ThreadState_THREAD_STATE_CLOSED, v1.ThreadState_THREAD_STATE_UNSPECIFIED, 99, -1} {
+	for _, state := range []v1.ThreadState{v1.ThreadState_THREAD_STATE_CLOSED, v1.ThreadState_THREAD_STATE_UNSPECIFIED, 99, -1} {
 		if CheckReplyState(&v1.Thread{State: state}) == nil {
 			t.Fatalf("non-open reply accepted: %v", state)
 		}
@@ -251,7 +243,7 @@ func TestAnchoredReplyRejectsSubstitutedAnchorOnRetry(t *testing.T) {
 	r.Content.Destination = &v1.ContentDestination{Target: &v1.ContentDestination_ReplyAll{ReplyAll: true}}
 	ctx := context.Background()
 	f.tamper = "reply-anchor"
-	if _, err := a.Prepare(ctx, r, ""); err == nil {
+	if _, err := a.Publish(ctx, r); err == nil {
 		t.Fatal("accepted a different anchor with a valid substituted digest")
 	}
 	if _, err := a.Retry(ctx, r.RequestId); err == nil {
@@ -287,12 +279,12 @@ func TestClientReplyAnchorValidation(t *testing.T) {
 	}
 }
 
-func TestPrepareReplyPreservesLegacyThreadTitle(t *testing.T) {
+func TestSendReplyPreservesLegacyThreadTitle(t *testing.T) {
 	app, _, _, _ := setupContent(t)
 	r := fixtureReply()
 	r.Content.Title = strings.Repeat("🚀", 61) + "\nOriginal"
 	thread := &v1.Thread{Id: threadID, WorkspaceId: workspaceID, ProjectId: projectID, Title: r.Content.Title, State: v1.ThreadState_THREAD_STATE_OPEN, Revision: rev(88)}
-	snapshot, err := app.PrepareReply(context.Background(), r, thread)
+	snapshot, err := app.SendReply(context.Background(), r, thread)
 	if err != nil || snapshot.GetContent().GetTitle() != r.Content.Title {
 		t.Fatalf("reply lost its original thread title: %v", err)
 	}

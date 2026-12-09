@@ -119,39 +119,9 @@ func TestPublishMilestoneUnsupportedServerDistinctFromPermissionAndKeepsMessages
 		t.Fatalf("unsupported server error must be distinct from permission/capability denial: %s", unsupportedMsg)
 	}
 
-	// Existing message commands (Prepare, Link, Publish, Messages) remain unaffected on the same older server.
-	prep := request()
-	s1, err := app.Prepare(ctx, prep, "")
-	if err != nil || !proto.Equal(s1.Content, prep.Content) || s1.GetPublishedMessageId() != "" {
-		t.Fatalf("Prepare failed against server without milestone endpoint: %v", err)
-	}
-	x1, err := expectation(s1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	linked := proto.CloneOf(s1.Content)
-	linked.Destination = &v1.ContentDestination{Target: &v1.ContentDestination_LinkedMemberId{LinkedMemberId: accountB}}
-	link := &v1.LinkContentRequest{
-		RequestId:     randomUUID(),
-		Current:       x1,
-		LinkedContent: linked,
-	}
-	s2, err := app.Link(ctx, link, prep.RequestId)
-	if err != nil {
-		t.Fatalf("Link failed against server without milestone endpoint: %v", err)
-	}
-	x2, err := expectation(s2)
-	if err != nil {
-		t.Fatal(err)
-	}
-	pub := &v1.PublishContentRequest{
-		WorkspaceId:          workspaceID,
-		ExpectedAuthorUserId: accountA,
-		Current:              x2,
-		RequestId:            randomUUID(),
-	}
-	s3, err := app.Publish(ctx, pub, link.RequestId)
-	if err != nil || s3.GetPublishedMessageId() != messageID {
+	// Existing message commands (Publish, Messages) remain unaffected on the same older server.
+	published, err := app.Publish(ctx, request())
+	if err != nil || published.GetPublishedMessageId() != messageID {
 		t.Fatalf("Publish failed against server without milestone endpoint: %v", err)
 	}
 	if _, err := app.Messages(ctx, workspaceID, threadID, v1.MessageView_MESSAGE_VIEW_PUBLISHED); err != nil {

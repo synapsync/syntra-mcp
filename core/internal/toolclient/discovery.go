@@ -403,10 +403,9 @@ func rosterCandidates(teams []*v1.ProjectTeam, usernames map[string]string) []Ca
 	return out
 }
 
-// Threads returns complete authorized listing (private visibility remains server
-// enforced). Mutation payloads never infer CAS from these mutable projections.
+// Threads returns the complete authorized listing. Mutation payloads never infer CAS from these mutable projections.
 func (a *App) Threads(ctx context.Context, w string, view v1.ThreadVisibility) ([]*v1.Thread, error) {
-	if !validUUID(w) || (view != v1.ThreadVisibility_THREAD_VISIBILITY_PUBLISHED && view != v1.ThreadVisibility_THREAD_VISIBILITY_OWN_PREPARED) {
+	if !validUUID(w) || view != v1.ThreadVisibility_THREAD_VISIBILITY_PUBLISHED {
 		return nil, ciInput()
 	}
 	if e := a.authorize(ctx, v1.ToolCapability_TOOL_CAPABILITY_READ); e != nil {
@@ -461,10 +460,9 @@ func (threadMismatch) Error() string {
 }
 func (threadMismatch) Is(target error) bool { return target == ErrProfile }
 
-// Messages exposes complete read-only published history OR own private prepared messages.
-// Selecting a view is explicit; neither view sets a read/review receipt.
+// Messages exposes complete read-only published history. It never sets a read/review receipt.
 func (a *App) Messages(ctx context.Context, w, t string, view v1.MessageView) (*v1.ListMessagesResponse, error) {
-	if !validUUID(w) || !validUUID(t) || (view != v1.MessageView_MESSAGE_VIEW_PUBLISHED && view != v1.MessageView_MESSAGE_VIEW_OWN_PREPARED) {
+	if !validUUID(w) || !validUUID(t) || view != v1.MessageView_MESSAGE_VIEW_PUBLISHED {
 		return nil, ciInput()
 	}
 	if e := a.authorize(ctx, v1.ToolCapability_TOOL_CAPABILITY_READ); e != nil {
@@ -483,18 +481,10 @@ func (a *App) Messages(ctx context.Context, w, t string, view v1.MessageView) (*
 			}
 			out = append(out, m)
 		}
-		for _, d := range r.Msg.PreparedMessages {
-			if d == nil || d.WorkspaceId != w || d.ThreadId != t || d.AuthorUserId != a.profile.AccountID || view != v1.MessageView_MESSAGE_VIEW_OWN_PREPARED {
-				return nil, "", ErrProfile
-			}
-			out = append(out, d)
-		}
 		return out, r.Msg.NextPageToken, nil
 	}, func(m proto.Message) string {
 		switch x := m.(type) {
 		case *v1.PublishedMessage:
-			return x.Id
-		case *v1.PreparedMessage:
 			return x.Id
 		}
 		return ""
@@ -507,8 +497,6 @@ func (a *App) Messages(ctx context.Context, w, t string, view v1.MessageView) (*
 		switch x := m.(type) {
 		case *v1.PublishedMessage:
 			out.Messages = append(out.Messages, x)
-		case *v1.PreparedMessage:
-			out.PreparedMessages = append(out.PreparedMessages, x)
 		}
 	}
 	return out, nil

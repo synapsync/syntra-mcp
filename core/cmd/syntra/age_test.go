@@ -33,7 +33,7 @@ func TestThreadsTextShowsAgeAndStaysOneLinePerThread(t *testing.T) {
 	now := time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC)
 	rows := []*v1.Thread{
 		{Id: "t1", State: v1.ThreadState_THREAD_STATE_OPEN, Title: "Recent", LastMessagePublishedAt: timestamppb.New(now.Add(-3 * time.Hour))},
-		{Id: "t2", State: v1.ThreadState_THREAD_STATE_PENDING, Title: "Draft\nsecond line\x1b[31m"},
+		{Id: "t2", State: v1.ThreadState_THREAD_STATE_OPEN, Title: "Silent\nsecond line\x1b[31m"},
 		{Id: "t3", State: v1.ThreadState_THREAD_STATE_CLOSED, Title: "Old", LastMessagePublishedAt: timestamppb.New(now.Add(-20 * 24 * time.Hour))},
 	}
 	var out bytes.Buffer
@@ -44,7 +44,7 @@ func TestThreadsTextShowsAgeAndStaysOneLinePerThread(t *testing.T) {
 	if len(lines) != 4 || !strings.HasPrefix(lines[0], "AGE") {
 		t.Fatalf("unexpected output %q", out.String())
 	}
-	for i, want := range [][]string{{"3h ago", "open", "t1", "Recent"}, {"-", "pending", "t2", "Draft"}, {"2w ago", "closed", "t3", "Old"}} {
+	for i, want := range [][]string{{"3h ago", "open", "t1", "Recent"}, {"-", "open", "t2", "Silent"}, {"2w ago", "closed", "t3", "Old"}} {
 		for _, part := range want {
 			if !strings.Contains(lines[i+1], part) {
 				t.Errorf("line %d %q misses %q", i+1, lines[i+1], part)

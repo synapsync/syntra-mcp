@@ -172,7 +172,7 @@ func TestAttachmentStdioAndCLI(t *testing.T) {
 		viaUploads := rpcArgs(t, newRequest(), "")
 		viaUploads["attachments"] = rawUploads
 		for _, input := range []map[string]any{args, viaUploads} {
-			response := p.call(t, "prepare", input)
+			response := p.call(t, "publish", input)
 			if n == 5 && response["error"] != nil {
 				continue // Rejected by MCP input schema before tool dispatch.
 			}
@@ -181,20 +181,14 @@ func TestAttachmentStdioAndCLI(t *testing.T) {
 	}
 	tooLong := newRequest()
 	tooLong.Content.Title = strings.Repeat("🚀", 61)
-	toolResult(t, p.call(t, "prepare", rpcArgs(t, tooLong, "")), true)
+	toolResult(t, p.call(t, "publish", rpcArgs(t, tooLong, "")), true)
 	q := newRequest()
 	args := rpcArgs(t, q, "")
 	args["attachments"] = []json.RawMessage{imageUpload, noteUpload}
-	s := checkBinding(toolResult(t, p.call(t, "prepare", args), false), image, notes)
+	checkBinding(toolResult(t, p.call(t, "publish", args), false), image, notes)
 
-	linked := proto.Clone(s.Content).(*v1.AuthoredContent)
-	linked.Destination = &v1.ContentDestination{Target: &v1.ContentDestination_LinkedMemberId{LinkedMemberId: recipientID}}
-	linkReq := &v1.LinkContentRequest{RequestId: id(), LinkedContent: linked, Current: expect(s)}
-	linkedSnap := checkBinding(toolResult(t, p.call(t, "link", rpcArgs(t, linkReq, q.RequestId)), false), image, notes)
-	pub := &v1.PublishContentRequest{WorkspaceId: workspaceID, ExpectedAuthorUserId: ownerID, Current: expect(linkedSnap), RequestId: id()}
-	checkBinding(toolResult(t, p.call(t, "publish", rpcArgs(t, pub, linkReq.RequestId)), false), image, notes)
-	snapReq := &v1.GetContentSnapshotRequest{WorkspaceId: workspaceID, ThreadId: threadID, Record: &v1.GetContentSnapshotRequest_PublishedMessageId{PublishedMessageId: messageID}}
-	assertMetadata(toolResult(t, p.call(t, "snapshot", rpcArgs(t, snapReq, pub.RequestId)), false))
+	snapReq := &v1.GetContentSnapshotRequest{WorkspaceId: workspaceID, ThreadId: threadID, PublishedMessageId: messageID}
+	assertMetadata(toolResult(t, p.call(t, "snapshot", rpcArgs(t, snapReq, q.RequestId)), false))
 
 	f.api.mu.Lock()
 	notesProto, _ := notes.Proto()
@@ -220,7 +214,7 @@ func TestAttachmentStdioAndCLI(t *testing.T) {
 	if err := os.WriteFile(cliRequestPath, requestRaw, 0600); err != nil {
 		t.Fatal(err)
 	}
-	checkBinding(runCLI("prepare", "--approval", "reviewed", "--file", cliRequestPath, "--attachment-json", string(noteUpload), "--attachment-json", string(imageUpload)), notes, image)
+	checkBinding(runCLI("publish", "--approval", "reviewed", "--file", cliRequestPath, "--attachment-json", string(noteUpload), "--attachment-json", string(imageUpload)), notes, image)
 	const replyBody = "Hola, @pgomez. Adjunto la captura de la factura.\n"
 	replyPath := filepath.Join(dir, "reply.md")
 	if err := os.WriteFile(replyPath, []byte(replyBody), 0600); err != nil {
@@ -229,31 +223,20 @@ func TestAttachmentStdioAndCLI(t *testing.T) {
 	f.api.mu.Lock()
 	publishesBeforeReply := f.api.publishes
 	f.api.mu.Unlock()
-	replyOutput := runCLI("reply", "--approval", "reviewed", "--workspace", workspaceID, "--thread", threadID,
-		"--message", messageID, "--context-file", replyPath, "--attachment-json", string(imageUpload))
-	_, retained, found := strings.Cut(string(replyOutput), "; retained request ")
-	base, _, ended := strings.Cut(retained, ".\n")
-	if !found || !ended {
-		t.Fatalf("CLI reply did not return the retained request ID: %s", replyOutput)
-	}
-	f.api.mu.Lock()
-	preparedReply := f.api.snapshots[base]
-	publishesAfterReply := f.api.publishes
-	f.api.mu.Unlock()
-	if preparedReply == nil || publishesAfterReply != publishesBeforeReply {
-		t.Fatal("reply must prepare exactly one private snapshot without publishing")
-	}
-	publishReply := &v1.PublishContentRequest{WorkspaceId: workspaceID, ExpectedAuthorUserId: ownerID, RequestId: id(), Current: expect(preparedReply)}
-	publishRaw, err := protojson.Marshal(publishReply)
+	replyCommand := exec.Command(f.binary, "reply", "--approval", "reviewed", "--workspace", workspaceID, "--thread", threadID,
+		"--message", messageID, "--context-file", replyPath, "--attachment-json", string(imageUpload), "--profile-dir", f.dir)
+	replyCommand.Env = testsupport.FixtureCLIEnv()
+	publishedRaw, err := replyCommand.Output()
 	if err != nil {
 		t.Fatal(err)
 	}
-	publishPath := filepath.Join(dir, "publish-reply.json")
-	if err := os.WriteFile(publishPath, publishRaw, 0600); err != nil {
-		t.Fatal(err)
+	f.api.mu.Lock()
+	publishesAfterReply := f.api.publishes
+	f.api.mu.Unlock()
+	if publishesAfterReply != publishesBeforeReply+1 {
+		t.Fatal("reply must send exactly once")
 	}
 	var publishedReply v1.AuthoredContentSnapshot
-	publishedRaw := runCLI("publish", "--approval", "reviewed", "--base", base, "--file", publishPath)
 	if err := protojson.Unmarshal(publishedRaw, &publishedReply); err != nil {
 		t.Fatal(err, string(publishedRaw))
 	}

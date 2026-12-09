@@ -9,7 +9,7 @@ import (
 )
 
 func TestSelfDescribingTools(t *testing.T) {
-	for _, name := range []string{"prepare", "link", "publish", "resolve", "thread"} {
+	for _, name := range []string{"publish", "reply", "resolve", "thread"} {
 		t.Run(name, func(t *testing.T) {
 			tool := toolDefinition(name)
 			raw, e := json.Marshal(tool.InputSchema)
@@ -35,7 +35,7 @@ func TestSelfDescribingTools(t *testing.T) {
 				}
 			}
 			inspect(schema, name)
-			if name == "prepare" && (!strings.Contains(string(raw), "top level") || !strings.Contains(string(raw), "expectedThreadRevision")) {
+			if name == "publish" && (!strings.Contains(string(raw), "top level") || !strings.Contains(string(raw), "expectedThreadRevision")) {
 				t.Fatal("revision placement missing")
 			}
 		})
@@ -64,12 +64,12 @@ func TestAttachmentToolReadOnlyHints(t *testing.T) {
 
 func TestMCPNestedDiagnosticMatchesCLI(t *testing.T) {
 	const request = `{"requestId":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","content":{"summary":null}}`
-	var q v1.PrepareContentRequest
+	var q v1.SendContentRequest
 	err := toolclient.ReadContentInput(strings.NewReader(request), &q)
 	if err == nil {
 		t.Fatal("CLI accepted null")
 	}
-	_, mcpErr := decodeArgs("prepare", json.RawMessage(`{"request":`+request+`}`))
+	_, mcpErr := decodeArgs("publish", json.RawMessage(`{"request":`+request+`}`))
 	if mcpErr == nil || mcpErr.Error() != err.Error() {
 		t.Fatalf("CLI %v; MCP %v", err, mcpErr)
 	}

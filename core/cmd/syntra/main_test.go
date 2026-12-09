@@ -830,7 +830,7 @@ func TestAllCommandHelp(t *testing.T) {
 	if err := run(context.Background(), []string{"--help"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := unknownCommand("prepar"); !strings.Contains(err.Error(), `Did you mean "prepare"`) {
+	if err := unknownCommand("publis"); !strings.Contains(err.Error(), `Did you mean "publish"`) {
 		t.Fatal(err)
 	}
 }

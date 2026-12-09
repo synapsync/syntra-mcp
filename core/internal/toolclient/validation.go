@@ -32,25 +32,6 @@ func clientRevision(name, value string) error {
 	}
 	return nil
 }
-func clientExpectation(name string, e *v1.PreparedContentExpectation) error {
-	if e == nil {
-		return clientField(name, "is required (copy the retained snapshot expectation)")
-	}
-	for _, f := range []struct{ name, value string }{{"threadId", e.ThreadId}, {"preparedMessageId", e.PreparedMessageId}} {
-		if err := clientID(name+"."+f.name, f.value); err != nil {
-			return err
-		}
-	}
-	for _, f := range []struct{ name, value string }{{"expectedThreadRevision", e.ExpectedThreadRevision}, {"expectedPreparedMessageRevision", e.ExpectedPreparedMessageRevision}} {
-		if err := clientRevision(name+"."+f.name, f.value); err != nil {
-			return err
-		}
-	}
-	if len(e.ExpectedContentDigest) != 32 {
-		return clientField(name+".expectedContentDigest", "must be the retained 32-byte content digest encoded as base64")
-	}
-	return nil
-}
 
 // ValidateReplyAnchor checks the anchor before opening a profile or sending a request.
 func ValidateReplyAnchor(field, thread, message string) error {
@@ -157,24 +138,11 @@ func ValidateLocalContentRequest(target proto.Message, baseID string) error {
 	switch q := target.(type) {
 	case *v1.PublishMilestoneFromToolRequest:
 		return validateMilestoneRequest(q)
-	case *v1.DiscardContentRequest:
-		if q == nil || baseID != "" {
-			return clientField("request", "is required and takes no --base")
-		}
-		for name, value := range map[string]string{"workspaceId": q.WorkspaceId, "threadId": q.ThreadId, "preparedMessageId": q.PreparedMessageId, "requestId": q.RequestId} {
-			if err := clientID(name, value); err != nil {
-				return err
-			}
-		}
-		if q.ExpectedThreadRevision == "" || q.ExpectedPreparedMessageRevision == "" {
-			return clientField("expectedThreadRevision", "and expectedPreparedMessageRevision are required")
-		}
-		return nil
-	case *v1.PrepareContentRequest:
+	case *v1.SendContentRequest:
 		if q == nil {
 			return clientField("request", "is required")
 		}
-		if err := checkPreparePlaceholders(q); err != nil {
+		if err := checkSendPlaceholders(q); err != nil {
 			return err
 		}
 		if err := clientID("requestId", q.RequestId); err != nil {
@@ -183,56 +151,19 @@ func ValidateLocalContentRequest(target proto.Message, baseID string) error {
 		if err := clientContent("content", q.Content, ""); err != nil {
 			return err
 		}
-		if q.Update == nil && baseID != "" {
-			return clientField("base", "is allowed only for an existing prepared update")
+		if baseID != "" {
+			return clientField("base", "is not accepted when sending")
 		}
-		if q.Update != nil {
-			if err := clientExpectation("update", q.Update); err != nil {
-				return err
-			}
-			if baseID != "" {
-				if err := clientID("base", baseID); err != nil {
-					return err
-				}
-			}
-		} else if q.Content.ExistingThreadId != nil {
+		if q.Content.ExistingThreadId != nil {
 			if err := clientRevision("expectedThreadRevision", q.GetExpectedThreadRevision()); err != nil {
 				return err
 			}
 		}
-		clone := proto.Clone(q).(*v1.PrepareContentRequest)
+		clone := proto.Clone(q).(*v1.SendContentRequest)
 		if err := fillDigest(clone.Content, &clone.ExpectedContentDigest); err != nil {
 			return err
 		}
-		return ci.ValidatePrepare(clone, clone.Content.ExpectedAuthorUserId)
-	case *v1.LinkContentRequest:
-		if q == nil {
-			return clientField("request", "is required")
-		}
-		if err := clientID("requestId", q.RequestId); err != nil {
-			return err
-		}
-		if err := clientExpectation("current", q.Current); err != nil {
-			return err
-		}
-		if err := clientContent("linkedContent", q.LinkedContent, ""); err != nil {
-			return err
-		}
-		if err := clientID("base", baseID); err != nil {
-			return err
-		}
-		clone := proto.Clone(q).(*v1.LinkContentRequest)
-		return fillDigest(clone.LinkedContent, &clone.ExpectedContentDigest)
-	case *v1.PublishContentRequest:
-		if q == nil {
-			return clientField("request", "is required")
-		}
-		for _, f := range []struct{ name, value string }{{"requestId", q.RequestId}, {"workspaceId", q.WorkspaceId}, {"expectedAuthorUserId", q.ExpectedAuthorUserId}, {"base", baseID}} {
-			if err := clientID(f.name, f.value); err != nil {
-				return err
-			}
-		}
-		return clientExpectation("current", q.Current)
+		return ci.ValidateSend(clone, clone.Content.ExpectedAuthorUserId)
 	case *v1.GetContentSnapshotRequest:
 		return ci.ValidateSnapshotRequest(q)
 	default:
@@ -260,7 +191,7 @@ func ValidateReplyInput(workspace, thread, body string) error {
 		return clientField("contextMarkdown", "must be valid UTF-8 without NUL and at most 131072 bytes")
 	}
 	if strings.Contains(body, "TODO: SYNTRA") {
-		return clientField("contextMarkdown", "contains a TODO: SYNTRA placeholder; replace it before preparing")
+		return clientField("contextMarkdown", "contains a TODO: SYNTRA placeholder; replace it before sending")
 	}
 	return nil
 }
