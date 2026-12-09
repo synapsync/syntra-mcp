@@ -14,8 +14,8 @@ type helpEntry struct{ purpose, flags, example, output string }
 
 var helpEntries = map[string]helpEntry{
 	"version":             {"Print native binary version.", "", "syntra version", "Native binary version."},
-	"login":               {"Connect a human account.", "[--method browser|otp] [--api URL] [--browser-origin URL] [--no-browser] [--reauthorize] [--prepare] [--publish] [--work-queue] [--publish-milestone] [--label TEXT] [--lifetime-seconds N]", "syntra login --prepare", "Connection metadata; browser consent or human OTP authentication."},
-	"relogin":             {"Sign in again, or change permissions: opens the browser with every permission to choose from.", "[--no-browser] [--api URL] [--browser-origin URL]", "syntra relogin", "Connection metadata after browser consent."},
+	"login":               {"Connect a human account.", "[--method browser|otp] [--browser-origin URL] [--no-browser] [--reauthorize] [--prepare] [--publish] [--work-queue] [--publish-milestone] [--label TEXT] [--lifetime-seconds N]", "syntra login --prepare", "Connection metadata; browser consent or human OTP authentication."},
+	"relogin":             {"Sign in again, or change permissions: opens the browser with every permission to choose from.", "[--no-browser] [--browser-origin URL]", "syntra relogin", "Connection metadata after browser consent."},
 	"logout":              {"Revoke the connection and remove the profile. Works when it already expired.", "", "syntra logout", "Confirmation."},
 	"status":              {"Show local connection status.", "", "syntra status", "Local profile metadata."},
 	"identity":            {"Verify the current identity.", "", "syntra identity", "Account and connection metadata."},
