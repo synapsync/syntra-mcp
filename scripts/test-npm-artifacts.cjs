@@ -32,7 +32,7 @@ const TARGETS = Object.freeze({
 });
 const HANDOFF_TOOLS = Object.freeze([
   'identity', 'workspaces', 'projects', 'teams', 'members', 'resolve',
-  'threads', 'thread', 'messages', 'snapshot', 'prepare', 'link', 'publish', 'discard', 'retry', 'add-participant',
+  'threads', 'thread', 'messages', 'snapshot', 'publish', 'retry', 'add-participant',
 ]);
 const EXPECTED_TOOLS = Object.freeze([
   ...HANDOFF_TOOLS, 'fork', 'ancestry', 'reply',
