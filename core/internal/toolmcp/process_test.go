@@ -59,8 +59,8 @@ func contentDigest(c *v1.AuthoredContent) []byte {
 	d, _ := ci.Digest(x)
 	return d[:]
 }
-func newRequest() *v1.PrepareContentRequest {
-	return &v1.PrepareContentRequest{RequestId: id(), Content: &v1.AuthoredContent{FormatVersion: 3, ExpectedAuthorUserId: ownerID, WorkspaceId: workspaceID, Title: "Exact e\u0301", OriginalDestinationIntent: "  Pedro e\u0301  ", Destination: &v1.ContentDestination{Target: &v1.ContentDestination_UnlinkedLabel{UnlinkedLabel: "Pedro"}}, ContextMarkdown: "e\u0301\r\n```go\r\nvar endpoint = `/records`;\r\n```\r\n$HOME is thread data"}, ClientReported: &v1.ClientReportedProvenance{Model: str("first-model"), Tool: str("fixture")}}
+func newRequest() *v1.SendContentRequest {
+	return &v1.SendContentRequest{RequestId: id(), Content: &v1.AuthoredContent{FormatVersion: 3, ExpectedAuthorUserId: ownerID, WorkspaceId: workspaceID, Title: "Exact e\u0301", OriginalDestinationIntent: "  Pedro e\u0301  ", Destination: &v1.ContentDestination{Target: &v1.ContentDestination_LinkedMemberId{LinkedMemberId: recipientID}}, ContextMarkdown: "e\u0301\r\n```go\r\nvar endpoint = `/records`;\r\n```\r\n$HOME is thread data"}, ClientReported: &v1.ClientReportedProvenance{Model: str("first-model"), Tool: str("fixture")}}
 }
 
 type apiFixture struct {
@@ -72,6 +72,7 @@ type apiFixture struct {
 	syntrav1connect.UnimplementedMessageServiceHandler
 	syntrav1connect.UnimplementedWorkQueueServiceHandler
 	threadClosed  bool
+	lastPublished *v1.AuthoredContentSnapshot
 	mutationError error
 	mu            sync.Mutex
 	p             *toolclient.Profile
@@ -230,12 +231,6 @@ func (f *apiFixture) ListThreads(_ context.Context, r *connect.Request[v1.ListTh
 }
 
 func (f *apiFixture) ListMessages(_ context.Context, r *connect.Request[v1.ListMessagesRequest]) (*connect.Response[v1.ListMessagesResponse], error) {
-	if r.Msg.View == v1.MessageView_MESSAGE_VIEW_OWN_PREPARED {
-		return connect.NewResponse(&v1.ListMessagesResponse{PreparedMessages: []*v1.PreparedMessage{{
-			Id: preparedID, WorkspaceId: r.Msg.WorkspaceId, ThreadId: r.Msg.ThreadId,
-			AuthorUserId: ownerID, ContextMarkdown: "Private preparation",
-		}}}), nil
-	}
 	f.mu.Lock()
 	total, body, attachments := f.ancestryMessages, f.ancestryBody, f.attachments
 	f.mu.Unlock()
@@ -281,50 +276,36 @@ func (f *apiFixture) apply(id string, req proto.Message, c *v1.AuthoredContent, 
 	if f.p != nil {
 		owner, connection = f.p.AccountID, f.p.ConnectionID
 	}
-	s := &v1.AuthoredContentSnapshot{Content: proto.Clone(c).(*v1.AuthoredContent), Receipt: &v1.ContentProvenanceReceipt{ContentDigest: contentDigest(c), OwnerUserId: owner, ConnectionId: str(connection), RequestId: id, ThreadId: threadID, RecordedAt: timestamppb.Now(), ClientReported: p, IntegrityOrigin: v1.ContentIntegrityOrigin_CONTENT_INTEGRITY_ORIGIN_CLIENT_EXPECTED}, ThreadRevision: revision(byte(len(f.snapshots) + 1)), Record: &v1.AuthoredContentSnapshot_PreparedMessage{PreparedMessage: &v1.PrivateContentRevision{PreparedMessageId: preparedID, Revision: revision(byte(len(f.snapshots) + 1))}}}
-	if q, ok := req.(*v1.PrepareContentRequest); ok && q.ExpectedThreadRevision != nil {
-		s.ThreadRevision = *q.ExpectedThreadRevision
+	s := &v1.AuthoredContentSnapshot{Content: proto.Clone(c).(*v1.AuthoredContent), Receipt: &v1.ContentProvenanceReceipt{ContentDigest: contentDigest(c), OwnerUserId: owner, ConnectionId: str(connection), RequestId: id, ThreadId: threadID, RecordedAt: timestamppb.Now(), ClientReported: p, IntegrityOrigin: v1.ContentIntegrityOrigin_CONTENT_INTEGRITY_ORIGIN_CLIENT_EXPECTED}, ThreadRevision: revision(byte(len(f.snapshots) + 1))}
+	if q, ok := req.(*v1.SendContentRequest); ok && q.GetExpectedThreadRevision() == s.ThreadRevision {
+		s.ThreadRevision = revision(200)
 	}
 	if publish {
 		s.Receipt.MessageId = messageID
-		s.Record = &v1.AuthoredContentSnapshot_PublishedMessageId{PublishedMessageId: messageID}
+		s.PublishedMessageId = messageID
 	}
 	f.attempts[id] = proto.Clone(req)
+	if publish {
+		f.lastPublished = s
+	}
 	f.snapshots[id] = s
 	return proto.Clone(s).(*v1.AuthoredContentSnapshot), nil
 }
-func (f *apiFixture) PrepareContent(_ context.Context, r *connect.Request[v1.PrepareContentRequest]) (*connect.Response[v1.PrepareContentResponse], error) {
-	s, e := f.apply(r.Msg.RequestId, r.Msg, r.Msg.Content, r.Msg.ClientReported, false)
-	return connect.NewResponse(&v1.PrepareContentResponse{Snapshot: s}), e
-}
-func (f *apiFixture) LinkContent(_ context.Context, r *connect.Request[v1.LinkContentRequest]) (*connect.Response[v1.LinkContentResponse], error) {
-	s, e := f.apply(r.Msg.RequestId, r.Msg, r.Msg.LinkedContent, r.Msg.ClientReported, false)
-	return connect.NewResponse(&v1.LinkContentResponse{Snapshot: s}), e
-}
-func (f *apiFixture) PublishContent(_ context.Context, r *connect.Request[v1.PublishContentRequest]) (*connect.Response[v1.PublishContentResponse], error) {
-	f.mu.Lock()
-	f.publishes++
-	var c *v1.AuthoredContent
-	for _, s := range f.snapshots {
-		if bytes.Equal(s.Receipt.ContentDigest, r.Msg.Current.ExpectedContentDigest) {
-			c = s.Content
-			break
-		}
+func (f *apiFixture) SendContent(_ context.Context, r *connect.Request[v1.SendContentRequest]) (*connect.Response[v1.SendContentResponse], error) {
+	s, e := f.apply(r.Msg.RequestId, r.Msg, r.Msg.Content, r.Msg.ClientReported, true)
+	if e == nil {
+		f.mu.Lock()
+		f.publishes++
+		f.mu.Unlock()
 	}
-	f.mu.Unlock()
-	if c == nil {
-		return nil, connect.NewError(connect.CodeNotFound, errors.New("private-no-prepared"))
-	}
-	s, e := f.apply(r.Msg.RequestId, r.Msg, c, r.Msg.ClientReported, true)
-	return connect.NewResponse(&v1.PublishContentResponse{Snapshot: s}), e
+	return connect.NewResponse(&v1.SendContentResponse{Snapshot: s}), e
 }
 func (f *apiFixture) GetContentSnapshot(_ context.Context, r *connect.Request[v1.GetContentSnapshotRequest]) (*connect.Response[v1.GetContentSnapshotResponse], error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	for _, s := range f.snapshots {
-		if s.GetPublishedMessageId() == r.Msg.GetPublishedMessageId() && s.GetPublishedMessageId() != "" {
-			return connect.NewResponse(snapshotRecord(s)), nil
-		}
+	// Every fixture publication reuses one message ID, so the latest one answers.
+	if s := f.lastPublished; s != nil && s.GetPublishedMessageId() == r.Msg.GetPublishedMessageId() {
+		return connect.NewResponse(snapshotRecord(s)), nil
 	}
 	return nil, connect.NewError(connect.CodeNotFound, errors.New("private-not-found"))
 }
@@ -728,7 +709,7 @@ func rpcArgs(t *testing.T, r proto.Message, base string) map[string]any {
 	}
 	out := map[string]any{"request": json.RawMessage(raw)}
 	switch r.(type) {
-	case *v1.PrepareContentRequest, *v1.LinkContentRequest, *v1.PublishContentRequest:
+	case *v1.SendContentRequest:
 		out["approval"] = "reviewed"
 	}
 	if base != "" {
@@ -736,10 +717,6 @@ func rpcArgs(t *testing.T, r proto.Message, base string) map[string]any {
 	}
 	return out
 }
-func expect(s *v1.AuthoredContentSnapshot) *v1.PreparedContentExpectation {
-	return &v1.PreparedContentExpectation{ThreadId: s.Receipt.ThreadId, PreparedMessageId: s.GetPreparedMessage().PreparedMessageId, ExpectedThreadRevision: s.ThreadRevision, ExpectedPreparedMessageRevision: s.GetPreparedMessage().Revision, ExpectedContentDigest: s.Receipt.ContentDigest}
-}
-
 func TestOutboundApprovalPrecedesProfileAndRemoteMutation(t *testing.T) {
 	f := fixture(t)
 	p := spawn(t, f)
@@ -747,7 +724,7 @@ func TestOutboundApprovalPrecedesProfileAndRemoteMutation(t *testing.T) {
 	request := newRequest()
 	args := rpcArgs(t, request, "")
 	delete(args, "approval")
-	refusal := toolResult(t, p.call(t, "prepare", args), true)
+	refusal := toolResult(t, p.call(t, "publish", args), true)
 	if !bytes.Contains(refusal, []byte("approval")) {
 		t.Fatalf("MCP returned unexpected refusal: %s", refusal)
 	}
@@ -755,7 +732,7 @@ func TestOutboundApprovalPrecedesProfileAndRemoteMutation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command(f.binary, "prepare", "--profile-dir", f.dir, "--file", "-")
+	cmd := exec.Command(f.binary, "publish", "--profile-dir", f.dir, "--file", "-")
 	cmd.Env = testsupport.FixtureCLIEnv()
 	cmd.Stdin = bytes.NewReader(raw)
 	output, err := cmd.CombinedOutput()
@@ -769,7 +746,7 @@ func TestOutboundApprovalPrecedesProfileAndRemoteMutation(t *testing.T) {
 		t.Fatalf("unapproved draft reached Syntra: %d mutations", mutations)
 	}
 	args["approval"] = "skip-review"
-	toolResult(t, p.call(t, "prepare", args), false)
+	toolResult(t, p.call(t, "publish", args), false)
 }
 
 func TestMCPConnectionDiagnosticCLIParity(t *testing.T) {
@@ -796,7 +773,7 @@ func TestMCPConnectionDiagnosticCLIParity(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		assertParity("prepare", rpcArgs(t, r, ""), []string{"prepare", "--approval", "reviewed", "--file", "-"}, data, want)
+		assertParity("publish", rpcArgs(t, r, ""), []string{"publish", "--approval", "reviewed", "--file", "-"}, data, want)
 	}
 	identity := toolResult(t, p.call(t, "identity", map[string]any{}), false)
 	var status struct {
@@ -815,9 +792,9 @@ func TestMCPConnectionDiagnosticCLIParity(t *testing.T) {
 	}
 	suffix := " --profile-dir '" + f.dir + "' (approve in the browser)."
 	f.api.mu.Lock()
-	f.api.mutationError = actionable.DeniedCapability(v1.ToolCapability_TOOL_CAPABILITY_PREPARE)
+	f.api.mutationError = actionable.DeniedCapability(v1.ToolCapability_TOOL_CAPABILITY_PUBLISH)
 	f.api.mu.Unlock()
-	prepare("Missing capability PREPARE: the server denied this permission for the connection. Run: syntra relogin" + suffix)
+	prepare("Missing capability PUBLISH: the server denied this permission for the connection. Run: syntra relogin" + suffix)
 
 	f.api.mu.Lock()
 	f.api.p.Config.Capabilities = []v1.ToolCapability{v1.ToolCapability_TOOL_CAPABILITY_READ}
@@ -835,7 +812,7 @@ func TestMCPConnectionDiagnosticCLIParity(t *testing.T) {
 		t.Fatal(err)
 	}
 	store.Close()
-	prepare("Missing capability PREPARE: this connection allows READ only. Run: syntra relogin" + suffix)
+	prepare("Missing capability PUBLISH: this connection allows READ only. Run: syntra relogin" + suffix)
 	store, err = toolclient.OpenStore(context.Background(), f.dir)
 	if err != nil {
 		t.Fatal(err)
@@ -845,7 +822,7 @@ func TestMCPConnectionDiagnosticCLIParity(t *testing.T) {
 	}
 	store.Close()
 	assertParity("workspaces", map[string]any{}, []string{"workspaces"}, nil,
-		"No Syntra connection. Run: syntra login --profile-dir '"+f.dir+"' (choose permissions in the browser; use --prepare for prepared_messages, or --prepare --publish to send).")
+		"No Syntra connection. Run: syntra login --profile-dir '"+f.dir+"' (choose permissions in the browser; use --prepare --publish to send).")
 }
 
 func TestMCPActionableErrorCLIParity(t *testing.T) {
@@ -853,13 +830,13 @@ func TestMCPActionableErrorCLIParity(t *testing.T) {
 	p := spawn(t, f)
 	p.init(t)
 
-	checkCLI := func(r *v1.PrepareContentRequest, want string) {
+	checkCLI := func(r *v1.SendContentRequest, want string) {
 		t.Helper()
 		body, err := protojson.Marshal(r)
 		if err != nil {
 			t.Fatal(err)
 		}
-		cmd := exec.Command(f.binary, "prepare", "--approval", "reviewed", "--profile-dir", f.dir, "--file", "-")
+		cmd := exec.Command(f.binary, "publish", "--approval", "reviewed", "--profile-dir", f.dir, "--file", "-")
 		cmd.Env = testsupport.FixtureCLIEnv()
 		cmd.Stdin = bytes.NewReader(body)
 		out, err := cmd.CombinedOutput()
@@ -874,7 +851,7 @@ func TestMCPActionableErrorCLIParity(t *testing.T) {
 		r := newRequest()
 		r.Content.ExistingThreadId = str(threadID)
 		r.ExpectedThreadRevision = str(revision(1))
-		got := string(toolResult(t, p.call(t, "prepare", rpcArgs(t, r, "")), true))
+		got := string(toolResult(t, p.call(t, "publish", rpcArgs(t, r, "")), true))
 		want := actionable.New(actionable.ThreadClosed).Error()
 		if got != want {
 			t.Fatalf("MCP output differs: %q, wanted %q", got, want)
@@ -896,7 +873,7 @@ func TestMCPActionableErrorCLIParity(t *testing.T) {
 		r.Content.ExistingThreadId = str(threadID)
 		r.Content.Title = "Visible title"
 		r.ExpectedThreadRevision = str(revision(1))
-		got := string(toolResult(t, p.call(t, "prepare", rpcArgs(t, r, "")), true))
+		got := string(toolResult(t, p.call(t, "publish", rpcArgs(t, r, "")), true))
 		want := remote.Error() + " (retained request " + r.RequestId + ")"
 		if got != want {
 			t.Fatalf("MCP output differs: %q, wanted %q", got, want)
@@ -1037,7 +1014,7 @@ func TestForkProcessCLIParity(t *testing.T) {
 }
 
 func TestMCPActualProcessCLIParity(t *testing.T) {
-	expectedTools := []string{"identity", "workspaces", "projects", "teams", "members", "resolve", "threads", "thread", "messages", "ancestry", "references", "snapshot", "prepare", "link", "publish", "publish-milestone", "discard", "retry", "add-participant", "fork", "reply", "upload_attachment", "delete_staged_attachment", "download_attachment", "read_attachment_text", "queue-list", "queue-take", "queue-heartbeat", "queue-release", "queue-complete"}
+	expectedTools := []string{"identity", "workspaces", "projects", "teams", "members", "resolve", "threads", "thread", "messages", "ancestry", "references", "snapshot", "publish", "publish-milestone", "retry", "add-participant", "fork", "reply", "upload_attachment", "delete_staged_attachment", "download_attachment", "read_attachment_text", "queue-list", "queue-take", "queue-heartbeat", "queue-release", "queue-complete"}
 	f := fixture(t)
 	p := spawn(t, f)
 	p.init(t)
@@ -1065,10 +1042,10 @@ func TestMCPActualProcessCLIParity(t *testing.T) {
 	if !bytes.Contains([]byte(q.Content.ContextMarkdown), []byte{13, 10}) || !bytes.Contains([]byte(q.Content.ContextMarkdown), []byte{0x65, 0xcc, 0x81}) {
 		t.Fatal("fixture lacks actual CRLF/NFD")
 	}
-	raw := toolResult(t, p.call(t, "prepare", rpcArgs(t, q, "")), false)
-	var prepared v1.AuthoredContentSnapshot
-	if protojson.Unmarshal(raw, &prepared) != nil || !proto.Equal(prepared.Content, q.Content) || prepared.GetPublishedMessageId() != "" {
-		t.Fatal("MCP private exact data changed")
+	raw := toolResult(t, p.call(t, "publish", rpcArgs(t, q, "")), false)
+	var published v1.AuthoredContentSnapshot
+	if protojson.Unmarshal(raw, &published) != nil || !proto.Equal(published.Content, q.Content) || published.GetPublishedMessageId() != messageID {
+		t.Fatal("MCP exact publication changed")
 	}
 
 	bad := newRequest()
@@ -1076,7 +1053,7 @@ func TestMCPActualProcessCLIParity(t *testing.T) {
 	f.api.mu.Lock()
 	beforeDigest := f.api.mutations
 	f.api.mu.Unlock()
-	toolResult(t, p.call(t, "prepare", rpcArgs(t, bad, "")), true)
+	toolResult(t, p.call(t, "publish", rpcArgs(t, bad, "")), true)
 	f.api.mu.Lock()
 	if f.api.mutations != beforeDigest {
 		t.Error("MCP mismatched expected digest reached mutation")
@@ -1090,25 +1067,11 @@ func TestMCPActualProcessCLIParity(t *testing.T) {
 		t.Fatal("CLI could not interleave with idle MCP", e, string(cliRaw))
 	}
 	var cliSnapshot v1.AuthoredContentSnapshot
-	if protojson.Unmarshal(cliRaw, &cliSnapshot) != nil || !proto.Equal(&prepared, &cliSnapshot) || cliSnapshot.Receipt.ClientReported.GetModel() != "first-model" {
+	if protojson.Unmarshal(cliRaw, &cliSnapshot) != nil || !proto.Equal(&published, &cliSnapshot) || cliSnapshot.Receipt.ClientReported.GetModel() != "first-model" {
 		t.Fatal("CLI/MCP retry parity changed attribution")
 	}
-	linked := proto.Clone(prepared.Content).(*v1.AuthoredContent)
-	linked.Destination = &v1.ContentDestination{Target: &v1.ContentDestination_LinkedMemberId{LinkedMemberId: recipientID}}
-	link := &v1.LinkContentRequest{RequestId: id(), Current: expect(&prepared), LinkedContent: linked, ClientReported: &v1.ClientReportedProvenance{Model: str("second-model")}}
-	raw = toolResult(t, p.call(t, "link", rpcArgs(t, link, q.RequestId)), false)
-	var linkedSnapshot v1.AuthoredContentSnapshot
-	if protojson.Unmarshal(raw, &linkedSnapshot) != nil || linkedSnapshot.GetPublishedMessageId() != "" || linkedSnapshot.Content.OriginalDestinationIntent != q.Content.OriginalDestinationIntent {
-		t.Fatal("link sent/changed intent")
-	}
-	pub := &v1.PublishContentRequest{WorkspaceId: workspaceID, ExpectedAuthorUserId: ownerID, Current: expect(&linkedSnapshot), RequestId: id(), ClientReported: &v1.ClientReportedProvenance{Model: str("third-model")}}
-	raw = toolResult(t, p.call(t, "publish", rpcArgs(t, pub, link.RequestId)), false)
-	var published v1.AuthoredContentSnapshot
-	if protojson.Unmarshal(raw, &published) != nil || published.GetPublishedMessageId() != messageID {
-		t.Fatal("explicit MCP publish failed")
-	}
-	snapshot := &v1.GetContentSnapshotRequest{WorkspaceId: workspaceID, ThreadId: threadID, Record: &v1.GetContentSnapshotRequest_PublishedMessageId{PublishedMessageId: messageID}}
-	raw = toolResult(t, p.call(t, "snapshot", rpcArgs(t, snapshot, pub.RequestId)), false)
+	snapshot := &v1.GetContentSnapshotRequest{WorkspaceId: workspaceID, ThreadId: threadID, PublishedMessageId: messageID}
+	raw = toolResult(t, p.call(t, "snapshot", rpcArgs(t, snapshot, q.RequestId)), false)
 	if !bytes.Contains(raw, []byte("retained-client-expectation")) {
 		t.Fatal("retained snapshot verification absent")
 	}
@@ -1143,7 +1106,7 @@ func TestMCPActualProcessCLIParity(t *testing.T) {
 	f.api.p.Config.Capabilities = []v1.ToolCapability{1, 2}
 	before := f.api.mutations
 	f.api.mu.Unlock()
-	raw = toolResult(t, p.call(t, "retry", map[string]any{"requestId": pub.RequestId, "approval": "reviewed"}), true)
+	raw = toolResult(t, p.call(t, "retry", map[string]any{"requestId": q.RequestId, "approval": "reviewed"}), true)
 	if !bytes.Contains(raw, []byte("Missing capability PUBLISH")) || !bytes.Contains(raw, []byte("syntra relogin")) {
 		t.Fatalf("missing recovery guidance for read-only connection: %s", raw)
 	}
@@ -1244,7 +1207,7 @@ func TestBrowserCLIRecoveryThenMCPProcess(t *testing.T) {
 	process.next++
 	process.send(t, []byte(fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"method":"tools/list","params":{}}`, process.next)))
 	listed := process.receive(t)
-	expectedTools := []string{"identity", "workspaces", "projects", "teams", "members", "resolve", "threads", "thread", "messages", "ancestry", "references", "snapshot", "prepare", "link", "publish", "publish-milestone", "discard", "retry", "add-participant", "fork", "reply", "upload_attachment", "delete_staged_attachment", "download_attachment", "read_attachment_text", "queue-list", "queue-take", "queue-heartbeat", "queue-release", "queue-complete"}
+	expectedTools := []string{"identity", "workspaces", "projects", "teams", "members", "resolve", "threads", "thread", "messages", "ancestry", "references", "snapshot", "publish", "publish-milestone", "retry", "add-participant", "fork", "reply", "upload_attachment", "delete_staged_attachment", "download_attachment", "read_attachment_text", "queue-list", "queue-take", "queue-heartbeat", "queue-release", "queue-complete"}
 	var catalog struct {
 		Tools []struct {
 			Name string `json:"name"`
@@ -1269,40 +1232,13 @@ func TestBrowserCLIRecoveryThenMCPProcess(t *testing.T) {
 
 	request := newRequest()
 	request.Content.ExpectedAuthorUserId = profile.AccountID
-	preparedRaw := toolResult(t, process.call(t, "prepare", rpcArgs(t, request, "")), false)
-	var prepared v1.AuthoredContentSnapshot
-	if protojson.Unmarshal(preparedRaw, &prepared) != nil || !proto.Equal(prepared.Content, request.Content) || prepared.GetPublishedMessageId() != "" {
-		t.Fatal("browser grant did not create an exact private prepare")
-	}
-
-	cli := exec.Command(f.binary, "retry", "--approval", "reviewed", "--profile-dir", f.dir, "--request", request.RequestId)
-	cli.Env = testsupport.FixtureCLIEnv()
-	cliOutput, err := cli.CombinedOutput()
-	var retried v1.AuthoredContentSnapshot
-	if err != nil || protojson.Unmarshal(cliOutput, &retried) != nil || !proto.Equal(&prepared, &retried) {
-		t.Fatalf("CLI retry did not return the exact MCP private prepare: %v", err)
-	}
-
-	linkedContent := proto.Clone(prepared.Content).(*v1.AuthoredContent)
-	linkedContent.Destination = &v1.ContentDestination{Target: &v1.ContentDestination_LinkedMemberId{LinkedMemberId: recipientID}}
-	link := &v1.LinkContentRequest{RequestId: id(), Current: expect(&prepared), LinkedContent: linkedContent, ClientReported: &v1.ClientReportedProvenance{Model: str("browser-link")}}
-	linkedRaw := toolResult(t, process.call(t, "link", rpcArgs(t, link, request.RequestId)), false)
-	var linked v1.AuthoredContentSnapshot
-	if protojson.Unmarshal(linkedRaw, &linked) != nil || linked.GetPublishedMessageId() != "" || linked.Content.Destination.GetLinkedMemberId() != recipientID {
-		t.Fatal("browser grant did not retain the private link")
-	}
-
 	f.api.mu.Lock()
 	mutationsBefore, publishesBefore := f.api.mutations, f.api.publishes
 	f.api.mu.Unlock()
-	publish := &v1.PublishContentRequest{
-		WorkspaceId: workspaceID, ExpectedAuthorUserId: profile.AccountID, Current: expect(&linked), RequestId: id(),
-		ClientReported: &v1.ClientReportedProvenance{Model: str("browser-publish-denied")},
-	}
-	toolResult(t, process.call(t, "publish", rpcArgs(t, publish, link.RequestId)), true)
+	toolResult(t, process.call(t, "publish", rpcArgs(t, request, "")), true)
 	f.api.mu.Lock()
 	if f.api.mutations != mutationsBefore || f.api.publishes != publishesBefore {
-		t.Error("reduced browser scope reached the PublishContent RPC")
+		t.Error("reduced browser scope reached the SendContent RPC")
 	}
 	f.api.mu.Unlock()
 }
@@ -1328,7 +1264,7 @@ func TestMCPRawInvalidInputAndOutputBounds(t *testing.T) {
 		{"unknown-inner", `{"request":` + strings.Replace(nested, `"contextMarkdown":`, `"unknownField":`, 1) + `}`},
 		{"legacy-title", `{"request":` + strings.Replace(nested, `"contextMarkdown":`, `"summary":`, 1) + `}`},
 		{"alias-inner", `{"request":` + strings.Replace(nested, `"formatVersion":`, `"format_version":`, 1) + `}`},
-		{"contradictory-destination", `{"request":` + strings.Replace(nested, `"unlinkedLabel":"Pedro"`, `"unlinkedLabel":"Pedro","linkedMemberId":""`, 1) + `}`},
+		{"contradictory-destination", `{"request":` + strings.Replace(nested, `"linkedMemberId":"`+recipientID+`"`, `"linkedMemberId":"`+recipientID+`","unlinkedLabel":""`, 1) + `}`},
 		{"lone-surrogate", `{"request":` + strings.Replace(nested, `"title":`, `"bad":"\ud800","title":`, 1) + `}`},
 		{"invalid-utf8", `{"request":` + strings.Replace(nested, "Pedro", string([]byte{255}), 1) + `}`},
 		{"oversized-arguments", `{"request":{"summary":"` + strings.Repeat("x", MaxArgumentsBytes) + `"}}`},
@@ -1340,7 +1276,7 @@ func TestMCPRawInvalidInputAndOutputBounds(t *testing.T) {
 			f.api.mu.Lock()
 			beforeMut, beforeID := f.api.mutations, f.api.identities
 			f.api.mu.Unlock()
-			raw := []byte(`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"prepare","arguments":` + tc.args + `}}`)
+			raw := []byte(`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"publish","arguments":` + tc.args + `}}`)
 			p.send(t, raw)
 			select {
 			case line, ok := <-p.lines:
@@ -1584,10 +1520,8 @@ func snapshotRecord(s *v1.AuthoredContentSnapshot) *v1.GetContentSnapshotRespons
 		return &v1.GetContentSnapshotResponse{}
 	}
 	out := &v1.GetContentSnapshotResponse{Authored: s, Thread: &v1.Thread{Id: s.Receipt.ThreadId, WorkspaceId: s.Content.WorkspaceId}}
-	if d := s.GetPreparedMessage(); d != nil {
-		out.Record = &v1.GetContentSnapshotResponse_CurrentPreparedMessage{CurrentPreparedMessage: &v1.PreparedMessage{Id: d.PreparedMessageId, Revision: d.Revision, WorkspaceId: s.Content.WorkspaceId, ThreadId: s.Receipt.ThreadId, AuthorUserId: s.Content.ExpectedAuthorUserId, ContextMarkdown: s.Content.ContextMarkdown}}
-	} else {
-		out.Record = &v1.GetContentSnapshotResponse_PublishedMessage{PublishedMessage: &v1.PublishedMessage{Id: s.GetPublishedMessageId(), WorkspaceId: s.Content.WorkspaceId, ThreadId: s.Receipt.ThreadId, AuthorUserId: s.Content.ExpectedAuthorUserId, ContextMarkdown: s.Content.ContextMarkdown, Attachments: s.Content.Attachments, Recipients: fixtureRecipients(s.Content.Destination)}}
+	{
+		out.PublishedMessage = &v1.PublishedMessage{Id: s.GetPublishedMessageId(), WorkspaceId: s.Content.WorkspaceId, ThreadId: s.Receipt.ThreadId, AuthorUserId: s.Content.ExpectedAuthorUserId, ContextMarkdown: s.Content.ContextMarkdown, Attachments: s.Content.Attachments, Recipients: fixtureRecipients(s.Content.Destination)}
 	}
 	return out
 }

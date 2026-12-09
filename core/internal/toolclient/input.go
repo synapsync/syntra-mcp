@@ -34,43 +34,9 @@ func rejectDuplicates(b []byte, target proto.Message) error {
 	return ci.ErrWire
 }
 
-// moveMisplacedRevision only moves recognized concurrency fields. Ambiguous
+// normalizeRoot only moves the recognized concurrency field. Ambiguous
 // placement fails closed; authored content itself is never interpreted here.
-func moveMisplacedRevision(root, content map[string]json.RawMessage, contentKey, expectationKey, key string) (string, bool, error) {
-	rev, exists := content[key]
-	if !exists {
-		return "", false, nil
-	}
-	destination := "top level"
-	if _, has := root[expectationKey]; has {
-		var expectation map[string]json.RawMessage
-		if json.Unmarshal(root[expectationKey], &expectation) != nil || expectation == nil {
-			return "", false, fmt.Errorf("%w: %s must be an object", ci.ErrWire, expectationKey)
-		}
-		if _, exists = expectation[key]; exists {
-			return "", false, fmt.Errorf("%w: duplicate %s in %s and %s", ci.ErrWire, key, contentKey, expectationKey)
-		}
-		expectation[key] = rev
-		raw, err := json.Marshal(expectation)
-		if err != nil {
-			return "", false, ci.ErrWire
-		}
-		root[expectationKey] = raw
-		destination = expectationKey
-	} else {
-		if key != "expectedThreadRevision" || contentKey != "content" {
-			return "", false, fmt.Errorf("%w: %s belongs in %s", ci.ErrWire, key, expectationKey)
-		}
-		if _, exists = root[key]; exists {
-			return "", false, fmt.Errorf("%w: duplicate %s in content and top level", ci.ErrWire, key)
-		}
-		root[key] = rev
-	}
-	delete(content, key)
-	return destination, true, nil
-}
-
-func normalizeRoot(b []byte, contentKey, expectationKey string, report func(string)) ([]byte, error) {
+func normalizeRoot(b []byte, report func(string)) ([]byte, error) {
 	var root map[string]json.RawMessage
 	if json.Unmarshal(b, &root) != nil {
 		return nil, ci.ErrWire
@@ -79,33 +45,30 @@ func normalizeRoot(b []byte, contentKey, expectationKey string, report func(stri
 	if _, sent := root["summary"]; sent {
 		return nil, actionable.New(actionable.MessageHasNoTitle)
 	}
-	if json.Unmarshal(root[contentKey], &content) != nil || content == nil {
+	if json.Unmarshal(root["content"], &content) != nil || content == nil {
 		return b, nil
 	}
 	if _, sent := content["summary"]; sent {
 		return nil, actionable.New(actionable.MessageHasNoTitle)
 	}
-	changed := false
-	for _, key := range []string{"expectedThreadRevision", "expectedPreparedMessageRevision"} {
-		destination, moved, err := moveMisplacedRevision(root, content, contentKey, expectationKey, key)
-		if err != nil {
-			return nil, err
-		}
-		if moved {
-			changed = true
-			if report != nil {
-				report("moved " + contentKey + "." + key + " to " + destination)
-			}
-		}
-	}
-	if !changed {
+	const key = "expectedThreadRevision"
+	revision, exists := content[key]
+	if !exists {
 		return b, nil
+	}
+	if _, exists = root[key]; exists {
+		return nil, fmt.Errorf("%w: duplicate %s in content and top level", ci.ErrWire, key)
+	}
+	root[key] = revision
+	delete(content, key)
+	if report != nil {
+		report("moved content." + key + " to top level")
 	}
 	raw, err := json.Marshal(content)
 	if err != nil {
 		return nil, ci.ErrWire
 	}
-	root[contentKey] = raw
+	root["content"] = raw
 	raw, err = json.Marshal(root)
 	if err != nil {
 		return nil, ci.ErrWire
@@ -114,21 +77,15 @@ func normalizeRoot(b []byte, contentKey, expectationKey string, report func(stri
 }
 
 func decodeClientContent(b []byte, target proto.Message, report func(string)) error {
-	contentKey, expectationKey := "", ""
 	switch q := target.(type) {
 	case *v1.PublishMilestoneFromToolRequest:
 		return decodeMilestoneInput(b, q)
-	case *v1.PrepareContentRequest:
-		contentKey, expectationKey = "content", "update"
-	case *v1.LinkContentRequest:
-		contentKey, expectationKey = "linkedContent", "current"
-	}
-	if contentKey != "" {
+	case *v1.SendContentRequest:
 		if err := rejectDuplicates(b, target); err != nil {
 			return err
 		}
 		var err error
-		b, err = normalizeRoot(b, contentKey, expectationKey, report)
+		b, err = normalizeRoot(b, report)
 		if err != nil {
 			return err
 		}
@@ -139,8 +96,8 @@ func decodeClientContent(b []byte, target proto.Message, report func(string)) er
 		}
 		return err
 	}
-	if q, ok := target.(*v1.PrepareContentRequest); ok && q.Content != nil {
-		if err := checkPreparePlaceholders(q); err != nil {
+	if q, ok := target.(*v1.SendContentRequest); ok && q.Content != nil {
+		if err := checkSendPlaceholders(q); err != nil {
 			return err
 		}
 	}

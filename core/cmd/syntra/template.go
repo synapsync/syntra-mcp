@@ -19,7 +19,7 @@ func printTemplate(kind, workspace, project, account string, thread *v1.Thread, 
 	if e != nil {
 		return e
 	}
-	content := map[string]any{"formatVersion": 3, "expectedAuthorUserId": account, "workspaceId": workspace, "title": "TODO: SYNTRA title", "originalDestinationIntent": "TODO: SYNTRA recipient", "destination": map[string]any{"unlinkedLabel": "TODO: SYNTRA recipient"}, "contextMarkdown": "TODO: SYNTRA message body"}
+	content := map[string]any{"formatVersion": 3, "expectedAuthorUserId": account, "workspaceId": workspace, "title": "TODO: SYNTRA title", "originalDestinationIntent": "TODO: SYNTRA recipient", "destination": map[string]any{"linkedMemberId": "TODO: SYNTRA member UUID"}, "contextMarkdown": "TODO: SYNTRA message body"}
 	request := map[string]any{"requestId": uuid, "content": content}
 	if project != "" {
 		content["projectId"] = project
@@ -49,7 +49,7 @@ func printTemplate(kind, workspace, project, account string, thread *v1.Thread, 
 		return errors.New("--template must be reply or new")
 	}
 	if term.IsTerminal(int(os.Stdout.Fd())) {
-		fmt.Fprintln(os.Stderr, terminalText("Replace every TODO: SYNTRA placeholder before running syntra prepare --file.", "Reemplaza cada marcador TODO: SYNTRA antes de ejecutar syntra prepare --file."))
+		fmt.Fprintln(os.Stderr, terminalText("Replace every TODO: SYNTRA placeholder before running syntra publish --file.", "Reemplaza cada marcador TODO: SYNTRA antes de ejecutar syntra publish --file."))
 	}
 	enc := json.NewEncoder(os.Stdout)
 	enc.SetIndent("", "  ")

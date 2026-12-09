@@ -14,9 +14,6 @@ func CheckReplyState(t *v1.Thread) error {
 	if t == nil {
 		return ErrProfile
 	}
-	if t.State == v1.ThreadState_THREAD_STATE_PENDING {
-		return actionable.New(actionable.ThreadNotPublished)
-	}
 	switch t.State {
 	case v1.ThreadState_THREAD_STATE_CLOSED:
 		return actionable.New(actionable.ThreadClosed)
@@ -27,7 +24,7 @@ func CheckReplyState(t *v1.Thread) error {
 	}
 }
 
-func (a *App) preflightReply(ctx context.Context, r *v1.PrepareContentRequest, thread *v1.Thread) error {
+func (a *App) preflightReply(ctx context.Context, r *v1.SendContentRequest, thread *v1.Thread) error {
 	// A retained request must still reach the server's immutable retry path.
 	// Its expected revision can predate a successful write.
 	if _, err := a.store.retained("attempt", r.RequestId); !errors.Is(err, os.ErrNotExist) {
@@ -48,9 +45,6 @@ func (a *App) preflightReply(ctx context.Context, r *v1.PrepareContentRequest, t
 		return err
 	}
 	revision := r.GetExpectedThreadRevision()
-	if r.Update != nil {
-		revision = r.Update.ExpectedThreadRevision
-	}
 	switch {
 	case content.Title != thread.Title:
 		return actionable.TitleMismatch(thread.Title)

@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -38,7 +39,6 @@ const qaTeamID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 const formerPedroID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
 const otherID = "66666666-6666-4666-8666-666666666666"
 const threadID = "77777777-7777-4777-8777-777777777777"
-const preparedID = "88888888-8888-4888-8888-888888888888"
 const messageID = "99999999-9999-4999-8999-999999999999"
 
 func rev(n byte) string    { return base64.RawURLEncoding.EncodeToString(bytes.Repeat([]byte{n}, 32)) }
@@ -66,7 +66,6 @@ type contentFixture struct {
 	closed              bool
 	threadReads         int
 	threadState         v1.ThreadState
-	threadPrivate       bool
 	participantRequests []*v1.AddThreadParticipantRequest
 	closeRequest        *v1.CloseThreadRequest
 	editRequest         *v1.EditPublishedMessageRequest
@@ -132,7 +131,7 @@ func (f *contentFixture) ListMembers(_ context.Context, r *connect.Request[v1.Li
 	}
 	return connect.NewResponse(&v1.ListMembersResponse{Members: []*v1.WorkspaceMember{{UserId: accountB, DisplayName: "Pedro", Username: "pgomez"}}}), nil
 }
-func (f *contentFixture) apply(ctx context.Context, id string, req proto.Message, c *v1.AuthoredContent, p *v1.ClientReportedProvenance, publish bool) (*v1.AuthoredContentSnapshot, error) {
+func (f *contentFixture) apply(ctx context.Context, id string, req proto.Message, c *v1.AuthoredContent, p *v1.ClientReportedProvenance) (*v1.AuthoredContentSnapshot, error) {
 	f.mu.Lock()
 	f.calls++
 	if f.closed {
@@ -151,24 +150,8 @@ func (f *contentFixture) apply(ctx context.Context, id string, req proto.Message
 	s := f.snapshots[id]
 	if s == nil {
 		h, _ := digest(c)
-		receipt := &v1.ContentProvenanceReceipt{ContentDigest: h, OwnerUserId: accountA, ConnectionId: ptr(f.p.ConnectionID), RequestId: id, ThreadId: threadID, RecordedAt: timestamppb.Now(), ClientReported: p, IntegrityOrigin: 1}
-		s = &v1.AuthoredContentSnapshot{Content: proto.Clone(c).(*v1.AuthoredContent), Receipt: receipt, ThreadRevision: rev(byte(len(f.snapshots) + 1)), Record: &v1.AuthoredContentSnapshot_PreparedMessage{PreparedMessage: &v1.PrivateContentRevision{PreparedMessageId: preparedID, Revision: rev(byte(len(f.snapshots) + 1))}}}
-		if publish {
-			receipt.MessageId = messageID
-			s.Record = &v1.AuthoredContentSnapshot_PublishedMessageId{PublishedMessageId: messageID}
-		}
-		switch q := req.(type) {
-		case *v1.PrepareContentRequest:
-			if q.Update != nil {
-				s.ThreadRevision = q.Update.ExpectedThreadRevision
-			} else if q.ExpectedThreadRevision != nil {
-				s.ThreadRevision = *q.ExpectedThreadRevision
-			}
-		case *v1.LinkContentRequest:
-			if q.LinkedContent.ExistingThreadId != nil {
-				s.ThreadRevision = q.Current.ExpectedThreadRevision
-			}
-		}
+		receipt := &v1.ContentProvenanceReceipt{ContentDigest: h, OwnerUserId: accountA, ConnectionId: ptr(f.p.ConnectionID), RequestId: id, ThreadId: threadID, MessageId: messageID, RecordedAt: timestamppb.Now(), ClientReported: p, IntegrityOrigin: 1}
+		s = &v1.AuthoredContentSnapshot{Content: proto.Clone(c).(*v1.AuthoredContent), Receipt: receipt, ThreadRevision: rev(byte(len(f.snapshots) + 1)), PublishedMessageId: messageID}
 		f.attempts[id] = proto.Clone(req)
 		f.snapshots[id] = s
 	}
@@ -178,15 +161,13 @@ func (f *contentFixture) apply(ctx context.Context, id string, req proto.Message
 	if hold {
 		close(f.committed)
 	}
-	tamper := f.tamper
-	switch tamper {
+	switch f.tamper {
 	case "reply-anchor":
 		out.Content.ReplyToMessageId = ptr(accountB)
 		out.Receipt.ContentDigest, _ = digest(out.Content)
 	case "content":
 		out.Content.ContextMarkdown += "altered"
-		h, _ := digest(out.Content)
-		out.Receipt.ContentDigest = h
+		out.Receipt.ContentDigest, _ = digest(out.Content)
 	case "owner":
 		out.Receipt.OwnerUserId = accountB
 	case "connection":
@@ -195,25 +176,13 @@ func (f *contentFixture) apply(ctx context.Context, id string, req proto.Message
 		out.Receipt.RequestId = accountB
 	case "reported":
 		out.Receipt.ClientReported = &v1.ClientReportedProvenance{Model: ptr("substitute")}
-	case "thread":
-		out.Receipt.ThreadId = accountB
 	case "record":
-		out.Receipt.MessageId = messageID
+		out.PublishedMessageId = accountB
 	case "origin":
 		out.Receipt.IntegrityOrigin = 2
 	case "presence":
 		out.Content.ProjectId = ptr(projectID)
-		h, _ := digest(out.Content)
-		out.Receipt.ContentDigest = h
-	case "same-thread-cas":
-		switch q := req.(type) {
-		case *v1.LinkContentRequest:
-			out.ThreadRevision = q.Current.ExpectedThreadRevision
-		case *v1.PublishContentRequest:
-			out.ThreadRevision = q.Current.ExpectedThreadRevision
-		}
-	case "thread-cas":
-		out.ThreadRevision = rev(99)
+		out.Receipt.ContentDigest, _ = digest(out.Content)
 	case "timestamp":
 		out.Receipt.RecordedAt = nil
 	}
@@ -224,29 +193,9 @@ func (f *contentFixture) apply(ctx context.Context, id string, req proto.Message
 	}
 	return out, nil
 }
-func (f *contentFixture) PrepareContent(ctx context.Context, r *connect.Request[v1.PrepareContentRequest]) (*connect.Response[v1.PrepareContentResponse], error) {
-	s, e := f.apply(ctx, r.Msg.RequestId, r.Msg, r.Msg.Content, r.Msg.ClientReported, false)
-	return connect.NewResponse(&v1.PrepareContentResponse{Snapshot: s}), e
-}
-func (f *contentFixture) LinkContent(ctx context.Context, r *connect.Request[v1.LinkContentRequest]) (*connect.Response[v1.LinkContentResponse], error) {
-	s, e := f.apply(ctx, r.Msg.RequestId, r.Msg, r.Msg.LinkedContent, r.Msg.ClientReported, false)
-	return connect.NewResponse(&v1.LinkContentResponse{Snapshot: s}), e
-}
-func (f *contentFixture) PublishContent(ctx context.Context, r *connect.Request[v1.PublishContentRequest]) (*connect.Response[v1.PublishContentResponse], error) {
-	f.mu.Lock()
-	var content *v1.AuthoredContent
-	for _, s := range f.snapshots {
-		if bytes.Equal(s.Receipt.ContentDigest, r.Msg.Current.ExpectedContentDigest) {
-			content = s.Content
-			break
-		}
-	}
-	f.mu.Unlock()
-	if content == nil {
-		return nil, connect.NewError(connect.CodeNotFound, errors.New("no base"))
-	}
-	s, e := f.apply(ctx, r.Msg.RequestId, r.Msg, content, r.Msg.ClientReported, true)
-	return connect.NewResponse(&v1.PublishContentResponse{Snapshot: s}), e
+func (f *contentFixture) SendContent(ctx context.Context, r *connect.Request[v1.SendContentRequest]) (*connect.Response[v1.SendContentResponse], error) {
+	s, e := f.apply(ctx, r.Msg.RequestId, r.Msg, r.Msg.Content, r.Msg.ClientReported)
+	return connect.NewResponse(&v1.SendContentResponse{Snapshot: s}), e
 }
 func (f *contentFixture) GetContentSnapshot(context.Context, *connect.Request[v1.GetContentSnapshotRequest]) (*connect.Response[v1.GetContentSnapshotResponse], error) {
 	f.mu.Lock()
@@ -306,8 +255,8 @@ func setupContent(t *testing.T, attachments ...http.Handler) (*App, *contentFixt
 	}
 	return app, f, dir, srv.Certificate()
 }
-func request() *v1.PrepareContentRequest {
-	return &v1.PrepareContentRequest{RequestId: randomUUID(), Content: &v1.AuthoredContent{FormatVersion: 3, ExpectedAuthorUserId: accountA, WorkspaceId: workspaceID, Title: "Issue e\u0301", OriginalDestinationIntent: "  Pedro e\u0301  ", Destination: &v1.ContentDestination{Target: &v1.ContentDestination_UnlinkedLabel{UnlinkedLabel: "Pedro"}}, ContextMarkdown: "e\u0301\r\n```go\r\nvar token = `input`\r\n```\r\n/api/v1?q=$HOME"}, ClientReported: &v1.ClientReportedProvenance{Model: ptr("first-model")}}
+func request() *v1.SendContentRequest {
+	return &v1.SendContentRequest{RequestId: randomUUID(), Content: &v1.AuthoredContent{FormatVersion: 3, ExpectedAuthorUserId: accountA, WorkspaceId: workspaceID, Title: "Issue e\u0301", OriginalDestinationIntent: "  Pedro e\u0301  ", Destination: &v1.ContentDestination{Target: &v1.ContentDestination_LinkedMemberId{LinkedMemberId: accountB}}, ContextMarkdown: "e\u0301\r\n```go\r\nvar token = `input`\r\n```\r\n/api/v1?q=$HOME"}, ClientReported: &v1.ClientReportedProvenance{Model: ptr("first-model")}}
 }
 func TestProjectTeamDiscoveryReturnsEffectiveMembersOnly(t *testing.T) {
 	a, _, _, _ := setupContent(t)
@@ -445,59 +394,58 @@ func TestCompleteResolutionAndClarification(t *testing.T) {
 		t.Fatal("resolution mutated")
 	}
 }
-func TestExactContentLinkPublishRetryAndModelSwitch(t *testing.T) {
+func TestExactContentSendRetryAndSnapshot(t *testing.T) {
 	a, f, _, _ := setupContent(t)
 	ctx := context.Background()
 	r := request()
-	s, e := a.Prepare(ctx, r, "")
+	s, e := a.Publish(ctx, r)
 	if e != nil {
 		t.Fatal(e)
 	}
-	same, e := a.Prepare(ctx, r, "")
+	same, e := a.Publish(ctx, r)
 	if e != nil || !proto.Equal(s, same) {
 		t.Fatal("identical typed request did not resume", e)
 	}
-	if !proto.Equal(s.Content, r.Content) || s.Content.ProjectId != nil || s.GetPublishedMessageId() != "" {
-		t.Fatal("private exact bytes/presence changed")
+	if !proto.Equal(s.Content, r.Content) || s.Content.ProjectId != nil || s.GetPublishedMessageId() != messageID || len(f.snapshots) != 1 {
+		t.Fatal("exact bytes/presence changed or duplicate send")
 	}
-	x, _ := expectation(s)
-	linked := proto.Clone(s.Content).(*v1.AuthoredContent)
-	linked.Destination = &v1.ContentDestination{Target: &v1.ContentDestination_LinkedMemberId{LinkedMemberId: accountB}}
-	link := &v1.LinkContentRequest{RequestId: randomUUID(), Current: x, LinkedContent: linked, ClientReported: &v1.ClientReportedProvenance{Model: ptr("second-model")}}
-	s2, e := a.Link(ctx, link, r.RequestId)
-	if e != nil {
-		t.Fatal(e)
+	again, e := a.Retry(ctx, r.RequestId)
+	if e != nil || !proto.Equal(again, s) || again.Receipt.ClientReported.GetModel() != "first-model" {
+		t.Fatal("retry changed immutable publication", e)
 	}
-	if s2.Content.OriginalDestinationIntent != r.Content.OriginalDestinationIntent || s2.GetPublishedMessageId() != "" || f.calls != 3 {
-		t.Fatal("link sent or changed intent")
-	}
-	x2, _ := expectation(s2)
-	pub := &v1.PublishContentRequest{WorkspaceId: workspaceID, ExpectedAuthorUserId: accountA, Current: x2, RequestId: randomUUID(), ClientReported: &v1.ClientReportedProvenance{Model: ptr("third-model")}}
-	s3, e := a.Publish(ctx, pub, link.RequestId)
-	if e != nil {
-		t.Fatal(e)
-	}
-	if s3.GetPublishedMessageId() != messageID {
-		t.Fatal("explicit publish absent")
-	}
-	again, e := a.Retry(ctx, pub.RequestId)
-	if e != nil || !proto.Equal(again, s3) {
-		t.Fatal("consumed prepared retry changed immutable publication", e)
-	}
-	first, e := a.Retry(ctx, r.RequestId)
-	if e != nil || first.Receipt.ClientReported.GetModel() != "first-model" {
-		t.Fatal("model switch relabelled first", e)
+	changed := proto.Clone(r).(*v1.SendContentRequest)
+	changed.Content.ContextMarkdown += "!"
+	before := f.calls
+	if _, e = a.Publish(ctx, changed); e == nil || f.calls != before {
+		t.Fatal("changed content reused a retained request")
 	}
 	f.mu.Lock()
-	f.snapshot = s3
+	f.snapshot = s
 	f.mu.Unlock()
-	got, e := a.Snapshot(ctx, &v1.GetContentSnapshotRequest{WorkspaceId: workspaceID, ThreadId: threadID, Record: &v1.GetContentSnapshotRequest_PublishedMessageId{PublishedMessageId: messageID}}, pub.RequestId)
+	read := &v1.GetContentSnapshotRequest{WorkspaceId: workspaceID, ThreadId: threadID, PublishedMessageId: messageID}
+	got, e := a.Snapshot(ctx, read, r.RequestId)
 	if e != nil || got.Verification != "retained-client-expectation" {
 		t.Fatal(e)
 	}
-	got, e = a.Snapshot(ctx, &v1.GetContentSnapshotRequest{WorkspaceId: workspaceID, ThreadId: threadID, Record: &v1.GetContentSnapshotRequest_PublishedMessageId{PublishedMessageId: messageID}}, "")
+	got, e = a.Snapshot(ctx, read, "")
 	if e != nil || got.Verification != "receipt-consistency-only" {
 		t.Fatal(e)
+	}
+}
+func TestRetainedTwoStepAttemptIsNeverResent(t *testing.T) {
+	a, f, _, _ := setupContent(t)
+	for _, method := range []string{"prepare", "link", "publish"} {
+		id := randomUUID()
+		raw, e := json.Marshal(attempt{a.client.origin, a.profile.AccountID, a.profile.ConnectionID, method, id, json.RawMessage(`{}`), json.RawMessage(`{}`), ""})
+		if e != nil {
+			t.Fatal(e)
+		}
+		if e = a.store.retain("attempt", id, raw); e != nil {
+			t.Fatal(e)
+		}
+		if _, e = a.Retry(context.Background(), id); !errors.Is(e, ErrLegacyAttempt) || f.calls != 0 {
+			t.Fatal("legacy attempt handled incorrectly", method, e)
+		}
 	}
 }
 func TestContentResponseSubstitutionRejected(t *testing.T) {
@@ -507,7 +455,7 @@ func TestContentResponseSubstitutionRejected(t *testing.T) {
 			f.mu.Lock()
 			f.tamper = kind
 			f.mu.Unlock()
-			if _, e := a.Prepare(context.Background(), request(), ""); e == nil {
+			if _, e := a.Publish(context.Background(), request()); e == nil {
 				t.Fatal("accepted substituted response", kind)
 			}
 		})
@@ -517,12 +465,12 @@ func TestRetainedTamperingAndCapabilities(t *testing.T) {
 	a, f, dir, _ := setupContent(t)
 	ctx := context.Background()
 	r := request()
-	s, e := a.Prepare(ctx, r, "")
+	s, e := a.Publish(ctx, r)
 	if e != nil {
 		t.Fatal(e)
 	}
-	if s.GetPreparedMessage() == nil {
-		t.Fatal("missing private")
+	if s.GetPublishedMessageId() == "" {
+		t.Fatal("missing publication")
 	}
 	path := filepath.Join(dir, "attempt-"+r.RequestId+".json")
 	raw, _ := os.ReadFile(path)
@@ -538,8 +486,8 @@ func TestRetainedTamperingAndCapabilities(t *testing.T) {
 	f.p.Config.Capabilities = []v1.ToolCapability{1}
 	f.mu.Unlock()
 	a.profile.Config.Capabilities = []v1.ToolCapability{1}
-	if _, e = a.Prepare(ctx, request(), ""); e == nil || f.calls != before {
-		t.Fatal("missing prepare accepted")
+	if _, e = a.Publish(ctx, request()); e == nil || f.calls != before {
+		t.Fatal("missing publish accepted")
 	}
 	f.mu.Lock()
 	f.deny = true
@@ -551,11 +499,11 @@ func TestRetainedTamperingAndCapabilities(t *testing.T) {
 func TestStrictContentInput(t *testing.T) {
 	valid := `{"content":{"formatVersion":3,"expectedAuthorUserId":"` + accountA + `","workspaceId":"` + workspaceID + `","title":"x","originalDestinationIntent":"Pedro","destination":{"unlinkedLabel":"Pedro"},"contextMarkdown":"e\u0301\r\n"}}`
 	for _, raw := range []string{strings.Replace(valid, `"title":"x"`, `"title":"x","title":"y"`, 1), strings.Replace(valid, `"title":"x"`, `"unknown":"x"`, 1), strings.Replace(valid, `"title":"x"`, `"title":null`, 1), strings.Replace(valid, `"unlinkedLabel":"Pedro"`, `"unlinkedLabel":"Pedro","linkedMemberId":""`, 1), strings.Replace(valid, `"formatVersion":3`, `"format_version":1`, 1), strings.Replace(valid, `e\u0301`, string([]byte{255}), 1)} {
-		if e := ReadContentInput(strings.NewReader(raw), &v1.PrepareContentRequest{}); e == nil {
+		if e := ReadContentInput(strings.NewReader(raw), &v1.SendContentRequest{}); e == nil {
 			t.Fatal("strict gate accepted malformed input")
 		}
 	}
-	var r v1.PrepareContentRequest
+	var r v1.SendContentRequest
 	if e := ReadContentInput(strings.NewReader(valid), &r); e != nil || r.Content.ContextMarkdown != "e\u0301\r\n" {
 		t.Fatal("exact decoder failed", e)
 	}
@@ -602,7 +550,7 @@ func TestCompiledCLIProcessCrashRetryAndLocking(t *testing.T) {
 	f.mu.Lock()
 	f.hold = true
 	f.mu.Unlock()
-	cmd := exec.Command(binary, "prepare", "--approval", "reviewed", "--profile-dir", dir, "--file", input)
+	cmd := exec.Command(binary, "publish", "--approval", "reviewed", "--profile-dir", dir, "--file", input)
 	cmd.Env = testsupport.FixtureCLIEnv()
 	var output bytes.Buffer
 	cmd.Stdout = &output
@@ -615,7 +563,7 @@ func TestCompiledCLIProcessCrashRetryAndLocking(t *testing.T) {
 	case <-time.After(20 * time.Second):
 		cmd.Process.Kill()
 		cmd.Wait()
-		t.Fatal("prepare did not reach committed fixture", output.String())
+		t.Fatal("publish did not reach committed fixture", output.String())
 	}
 	// The first live process owns flock; a second binary must time out, not send.
 	out, e := cliCall(t, binary, "retry", "--profile-dir", dir, "--request", r.RequestId, "--timeout", "80ms")
@@ -650,38 +598,25 @@ func TestCompiledCLIProcessCrashRetryAndLocking(t *testing.T) {
 	if e != nil || protojson.Unmarshal(out, &history) != nil || len(history.Messages) != 2 || !bytes.Contains(stderr, []byte(ErrLinkOriginUnavailable.Error())) {
 		t.Fatal("compiled message discovery failed", e, string(out))
 	}
-	out, stderr, e = cliReadJSON(t, binary, "threads", "--profile-dir", dir, "--workspace", workspaceID, "--view", "own-prepared")
+	out, stderr, e = cliReadJSON(t, binary, "threads", "--profile-dir", dir, "--workspace", workspaceID)
 	var listing v1.ListThreadsResponse
 	if e != nil || protojson.Unmarshal(out, &listing) != nil || len(listing.Threads) != 1 || !bytes.Contains(stderr, []byte(ErrLinkOriginUnavailable.Error())) {
-		t.Fatal("compiled explicit thread view failed", e, string(out))
+		t.Fatal("compiled thread listing failed", e, string(out))
 	}
-	current, _ := expectation(&got)
-	linkedContent := proto.Clone(got.Content).(*v1.AuthoredContent)
-	linkedContent.Destination = &v1.ContentDestination{Target: &v1.ContentDestination_LinkedMemberId{LinkedMemberId: accountB}}
-	link := &v1.LinkContentRequest{RequestId: randomUUID(), Current: current, LinkedContent: linkedContent, ClientReported: &v1.ClientReportedProvenance{Model: ptr("next-cli-model")}}
-	raw, _ = protojson.Marshal(link)
-	os.WriteFile(input, raw, 0600)
-	out, e = cliCall(t, binary, "link", "--profile-dir", dir, "--file", input, "--base", r.RequestId)
-	var linkedSnapshot v1.AuthoredContentSnapshot
-	if e != nil || protojson.Unmarshal(out, &linkedSnapshot) != nil || linkedSnapshot.GetPublishedMessageId() != "" || linkedSnapshot.Content.OriginalDestinationIntent != r.Content.OriginalDestinationIntent {
-		t.Fatal("compiled link changed intent/sent", e, string(out))
-	}
-	current, _ = expectation(&linkedSnapshot)
-	publish := &v1.PublishContentRequest{RequestId: randomUUID(), WorkspaceId: workspaceID, ExpectedAuthorUserId: accountA, Current: current}
-	raw, _ = protojson.Marshal(publish)
-	os.WriteFile(input, raw, 0600)
-	out, e = cliCall(t, binary, "publish", "--profile-dir", dir, "--file", input, "--base", link.RequestId)
-	var published v1.AuthoredContentSnapshot
-	if e != nil || protojson.Unmarshal(out, &published) != nil || published.GetPublishedMessageId() != messageID {
-		t.Fatal("compiled explicit publication failed", e, string(out))
+	published := proto.Clone(&got).(*v1.AuthoredContentSnapshot)
+	for _, removed := range []string{"prepare", "link", "discard"} {
+		out, e = cliCall(t, binary, removed, "--profile-dir", dir)
+		if e == nil || !bytes.Contains(out, []byte("unknown command")) {
+			t.Fatal("removed command still exists", removed, string(out))
+		}
 	}
 	f.mu.Lock()
-	f.snapshot = &published
+	f.snapshot = published
 	f.mu.Unlock()
-	snapshotRequest := &v1.GetContentSnapshotRequest{WorkspaceId: workspaceID, ThreadId: threadID, Record: &v1.GetContentSnapshotRequest_PublishedMessageId{PublishedMessageId: messageID}}
+	snapshotRequest := &v1.GetContentSnapshotRequest{WorkspaceId: workspaceID, ThreadId: threadID, PublishedMessageId: messageID}
 	raw, _ = protojson.Marshal(snapshotRequest)
 	os.WriteFile(input, raw, 0600)
-	out, e = cliCall(t, binary, "snapshot", "--profile-dir", dir, "--file", input, "--base", publish.RequestId)
+	out, e = cliCall(t, binary, "snapshot", "--profile-dir", dir, "--file", input, "--base", r.RequestId)
 	if e != nil || !bytes.Contains(out, []byte("retained-client-expectation")) {
 		t.Fatal("compiled retained snapshot failed", e, string(out))
 	}
@@ -704,12 +639,12 @@ func TestCompiledCLIProcessCrashRetryAndLocking(t *testing.T) {
 		}
 	}
 	// A different command payload with the same retained request ID is rejected.
-	changed := proto.Clone(r).(*v1.PrepareContentRequest)
+	changed := proto.Clone(r).(*v1.SendContentRequest)
 	changed.ClientReported.Model = ptr("later-model")
 	raw, _ = protojson.Marshal(changed)
 	os.WriteFile(input, raw, 0600)
 	before := f.calls
-	out, e = cliCall(t, binary, "prepare", "--profile-dir", dir, "--file", input)
+	out, e = cliCall(t, binary, "publish", "--profile-dir", dir, "--file", input)
 	if e == nil || f.calls != before {
 		t.Fatal("CLI relabelled retained request", e, string(out))
 	}
@@ -760,67 +695,35 @@ func TestRecordNoOverwriteAndUnsafeObjects(t *testing.T) {
 	}
 }
 
-func TestNilExplicitIDEditCASAndPublicationCapability(t *testing.T) {
+func TestNilExplicitIDRecipientAndPublicationCapability(t *testing.T) {
 	a, f, _, _ := setupContent(t)
 	ctx := context.Background()
-	for _, call := range []func() error{func() error { _, e := a.Prepare(ctx, nil, ""); return e }, func() error { _, e := a.Link(ctx, nil, ""); return e }, func() error { _, e := a.Publish(ctx, nil, ""); return e }} {
-		if call() == nil {
-			t.Fatal("nil input accepted")
-		}
+	if _, e := a.Publish(ctx, nil); e == nil {
+		t.Fatal("nil input accepted")
 	}
 	q := request()
 	q.RequestId = ""
-	if _, e := a.Prepare(ctx, q, ""); e == nil {
+	if _, e := a.Publish(ctx, q); e == nil {
 		t.Fatal("implicit request ID accepted")
 	}
 	q = request()
-	s, e := a.Prepare(ctx, q, "")
-	if e != nil {
-		t.Fatal(e)
+	q.Content.Destination = &v1.ContentDestination{Target: &v1.ContentDestination_UnlinkedLabel{UnlinkedLabel: "Pedro"}}
+	if _, e := a.Publish(ctx, q); e == nil || f.calls != 0 {
+		t.Fatal("unlinked destination reached the server", e)
 	}
-	x, _ := expectation(s)
-	edited := proto.Clone(s.Content).(*v1.AuthoredContent)
-	edited.ContextMarkdown = "new exact summary\r\n"
-	edit := &v1.PrepareContentRequest{Content: edited, RequestId: randomUUID(), Update: x}
-	s2, e := a.Prepare(ctx, edit, q.RequestId)
-	if e != nil || s2.Content.ContextMarkdown != edited.ContextMarkdown {
-		t.Fatal("permitted edit failed", e)
-	}
-	bad := proto.Clone(edit).(*v1.PrepareContentRequest)
-	bad.RequestId = randomUUID()
-	other := randomUUID()
-	bad.Content.ExistingThreadId = &other
-	before := f.calls
-	if _, e = a.Prepare(ctx, bad, q.RequestId); e == nil || f.calls != before {
-		t.Fatal("edit changed the thread identity")
-	}
-	bad = proto.Clone(edit).(*v1.PrepareContentRequest)
-	bad.RequestId = randomUUID()
-	bad.Update.ExpectedThreadRevision = rev(99)
-	if _, e = a.Prepare(ctx, bad, q.RequestId); e == nil || f.calls != before {
-		t.Fatal("stale CAS reached mutation")
-	}
-	// Prepare a linked private record, then deny publication locally without PUBLISH.
-	linked := request()
-	linked.Content.Destination = &v1.ContentDestination{Target: &v1.ContentDestination_LinkedMemberId{LinkedMemberId: accountB}}
-	ls, e := a.Prepare(ctx, linked, "")
-	if e != nil {
-		t.Fatal(e)
-	}
-	lx, _ := expectation(ls)
-	pub := &v1.PublishContentRequest{WorkspaceId: workspaceID, ExpectedAuthorUserId: accountA, Current: lx, RequestId: randomUUID()}
 	f.mu.Lock()
 	f.p.Config.Capabilities = []v1.ToolCapability{1, 2}
 	f.mu.Unlock()
 	a.profile.Config.Capabilities = []v1.ToolCapability{1, 2}
-	before = f.calls
-	if _, e = a.Publish(ctx, pub, linked.RequestId); e == nil || f.calls != before {
+	if _, e := a.Publish(ctx, request()); e == nil || f.calls != 0 {
 		t.Fatal("missing PUBLISH accepted")
 	}
 	f.mu.Lock()
+	f.p.Config.Capabilities = []v1.ToolCapability{1, 2, 3}
 	f.closed = true
 	f.mu.Unlock()
-	if _, e = a.Prepare(ctx, request(), ""); e == nil || strings.Contains(e.Error(), "DO-NOT-LEAK") {
+	a.profile.Config.Capabilities = []v1.ToolCapability{1, 2, 3}
+	if _, e := a.Publish(ctx, request()); e == nil || strings.Contains(e.Error(), "DO-NOT-LEAK") {
 		t.Fatal("closed mutation/error handling failed")
 	}
 }
@@ -828,11 +731,11 @@ func TestStoredResultTamperAndImmutableRetryMetadata(t *testing.T) {
 	a, f, dir, _ := setupContent(t)
 	ctx := context.Background()
 	q := request()
-	if _, e := a.Prepare(ctx, q, ""); e != nil {
+	if _, e := a.Publish(ctx, q); e != nil {
 		t.Fatal(e)
 	}
 	f.mu.Lock()
-	f.tamper = "thread"
+	f.tamper = "content"
 	f.mu.Unlock()
 	if _, e := a.Retry(ctx, q.RequestId); e == nil {
 		t.Fatal("retry changed immutable resource ID")
@@ -883,13 +786,13 @@ func TestActualUnicodeCRLFAndLiteralBackslashRemainDistinct(t *testing.T) {
 	if !bytes.Contains([]byte(q.Content.ContextMarkdown), []byte{13, 10}) || !bytes.Contains([]byte(q.Content.ContextMarkdown), []byte{0x65, 0xcc, 0x81}) {
 		t.Fatal("fixture must contain actual CRLF and decomposed e-acute")
 	}
-	first, e := a.Prepare(context.Background(), q, "")
+	first, e := a.Publish(context.Background(), q)
 	if e != nil {
 		t.Fatal(e)
 	}
 	literal := request()
 	literal.Content.ContextMarkdown = `  exact\r\n e\u0301  `
-	second, e := a.Prepare(context.Background(), literal, "")
+	second, e := a.Publish(context.Background(), literal)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -897,32 +800,23 @@ func TestActualUnicodeCRLFAndLiteralBackslashRemainDistinct(t *testing.T) {
 		t.Fatal("literal backslashes normalized into actual Unicode/newlines")
 	}
 }
-func TestSnapshotMessageContextAndPrivateOwnerSubstitution(t *testing.T) {
-	for _, kind := range []string{"good", "prepared-workspace", "prepared-thread", "prepared-owner", "published-workspace", "published-thread", "authored-private-owner", "authored-missing-thread", "authored-missing-record", "authored-cross-thread"} {
+func TestSnapshotMessageContextSubstitution(t *testing.T) {
+	for _, kind := range []string{"good", "published-workspace", "published-thread", "published-other-message", "authored-missing-thread", "authored-missing-record", "authored-cross-thread"} {
 		t.Run(kind, func(t *testing.T) {
 			a, f, _, _ := setupContent(t)
 			ctx := context.Background()
-			d := &v1.PreparedMessage{Id: preparedID, WorkspaceId: workspaceID, ThreadId: threadID, AuthorUserId: accountA, Revision: rev(1)}
-			l := &v1.GetContentSnapshotResponse{Thread: &v1.Thread{Id: threadID, WorkspaceId: workspaceID}, Record: &v1.GetContentSnapshotResponse_CurrentPreparedMessage{CurrentPreparedMessage: d}}
-			r := &v1.GetContentSnapshotRequest{WorkspaceId: workspaceID, ThreadId: threadID, Record: &v1.GetContentSnapshotRequest_PreparedMessage{PreparedMessage: &v1.PrivateContentRevision{PreparedMessageId: preparedID, Revision: rev(1)}}}
+			m := &v1.PublishedMessage{Id: messageID, WorkspaceId: workspaceID, ThreadId: threadID}
+			l := &v1.GetContentSnapshotResponse{Thread: &v1.Thread{Id: threadID, WorkspaceId: workspaceID}, PublishedMessage: m}
+			r := &v1.GetContentSnapshotRequest{WorkspaceId: workspaceID, ThreadId: threadID, PublishedMessageId: messageID}
 			switch kind {
-			case "prepared-workspace":
-				d.WorkspaceId = accountB
-			case "prepared-thread":
-				d.ThreadId = accountB
-			case "prepared-owner":
-				d.AuthorUserId = accountB
-			case "published-workspace", "published-thread":
-				m := &v1.PublishedMessage{Id: messageID, WorkspaceId: workspaceID, ThreadId: threadID}
-				if kind == "published-workspace" {
-					m.WorkspaceId = accountB
-				} else {
-					m.ThreadId = accountB
-				}
-				l.Record = &v1.GetContentSnapshotResponse_PublishedMessage{PublishedMessage: m}
-				r.Record = &v1.GetContentSnapshotRequest_PublishedMessageId{PublishedMessageId: messageID}
+			case "published-workspace":
+				m.WorkspaceId = accountB
+			case "published-thread":
+				m.ThreadId = accountB
+			case "published-other-message":
+				m.Id = otherID
 			case "authored-missing-thread", "authored-missing-record", "authored-cross-thread":
-				original, e := a.Prepare(ctx, request(), "")
+				original, e := a.Publish(ctx, request())
 				if e != nil {
 					t.Fatal(e)
 				}
@@ -931,7 +825,7 @@ func TestSnapshotMessageContextAndPrivateOwnerSubstitution(t *testing.T) {
 				case "authored-missing-thread":
 					malformed.Thread = nil
 				case "authored-missing-record":
-					malformed.Record = nil
+					malformed.PublishedMessage = nil
 				case "authored-cross-thread":
 					malformed.Thread.Id = accountB
 				}
@@ -941,25 +835,6 @@ func TestSnapshotMessageContextAndPrivateOwnerSubstitution(t *testing.T) {
 				got, e := a.Snapshot(ctx, r, "")
 				if e == nil || got != nil {
 					t.Fatal("authored evidence bypassed common message identity binding")
-				}
-				return
-
-			case "authored-private-owner":
-				q := request()
-				s, e := a.Prepare(ctx, q, "")
-				if e != nil {
-					t.Fatal(e)
-				}
-				other := proto.Clone(s).(*v1.AuthoredContentSnapshot)
-				other.Content.ExpectedAuthorUserId = accountB
-				other.Receipt.OwnerUserId = accountB
-				other.Receipt.ContentDigest, _ = digest(other.Content)
-				f.mu.Lock()
-				f.snapshot = other
-				f.mu.Unlock()
-				got, e := a.Snapshot(ctx, r, "")
-				if e == nil || got != nil {
-					t.Fatal("foreign authored private owner accepted")
 				}
 				return
 			}
@@ -1005,9 +880,6 @@ func (f *contentFixture) ListMessages(_ context.Context, r *connect.Request[v1.L
 	if f.chain != nil {
 		return f.chain.listMessages(r.Msg)
 	}
-	if r.Msg.View == v1.MessageView_MESSAGE_VIEW_OWN_PREPARED {
-		return connect.NewResponse(&v1.ListMessagesResponse{PreparedMessages: []*v1.PreparedMessage{{Id: preparedID, WorkspaceId: workspaceID, ThreadId: threadID, AuthorUserId: accountA}}}), nil
-	}
 	if r.Msg.View != v1.MessageView_MESSAGE_VIEW_PUBLISHED {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("view required"))
 	}
@@ -1017,7 +889,7 @@ func (f *contentFixture) ListMessages(_ context.Context, r *connect.Request[v1.L
 	return connect.NewResponse(&v1.ListMessagesResponse{Messages: []*v1.PublishedMessage{{Id: otherID, WorkspaceId: workspaceID, ThreadId: threadID}}}), nil
 }
 func (f *contentFixture) ListThreads(_ context.Context, r *connect.Request[v1.ListThreadsRequest]) (*connect.Response[v1.ListThreadsResponse], error) {
-	if r.Msg.Visibility != v1.ThreadVisibility_THREAD_VISIBILITY_OWN_PREPARED && r.Msg.Visibility != v1.ThreadVisibility_THREAD_VISIBILITY_PUBLISHED {
+	if r.Msg.Visibility != v1.ThreadVisibility_THREAD_VISIBILITY_PUBLISHED {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("explicit visibility required"))
 	}
 	return connect.NewResponse(&v1.ListThreadsResponse{Threads: []*v1.Thread{{Id: threadID, WorkspaceId: workspaceID}}}), nil
@@ -1030,9 +902,6 @@ func (f *contentFixture) GetThread(_ context.Context, r *connect.Request[v1.GetT
 	defer f.mu.Unlock()
 	f.threadReads++
 	state := f.threadState
-	if f.threadPrivate {
-		state = v1.ThreadState_THREAD_STATE_PENDING
-	}
 	return connect.NewResponse(&v1.GetThreadResponse{Thread: &v1.Thread{Id: r.Msg.ThreadId, WorkspaceId: r.Msg.WorkspaceId, CreatorUserId: accountB, Title: "Fixture title", ProjectId: projectID, State: state, Revision: rev(88)}}), nil
 }
 func (f *contentFixture) ListThreadReferences(ctx context.Context, r *connect.Request[v1.ListThreadReferencesRequest]) (*connect.Response[v1.ListThreadReferencesResponse], error) {
@@ -1051,75 +920,21 @@ func TestCompleteMessagesAndExplicitThreadViews(t *testing.T) {
 	if e != nil || len(messages.Messages) != 2 || messages.NextPageToken != "" {
 		t.Fatal("complete publication discovery failed", e)
 	}
-	prepared_messages, e := a.Messages(ctx, workspaceID, threadID, v1.MessageView_MESSAGE_VIEW_OWN_PREPARED)
-	if e != nil || len(prepared_messages.PreparedMessages) != 1 || len(prepared_messages.Messages) != 0 {
-		t.Fatal("private message view failed", e)
+	// The retired private view is not a view any more.
+	if _, e = a.Messages(ctx, workspaceID, threadID, v1.MessageView(2)); e == nil {
+		t.Fatal("retired private message view accepted")
 	}
 	if _, e = a.Messages(ctx, workspaceID, threadID, v1.MessageView_MESSAGE_VIEW_UNSPECIFIED); e == nil {
 		t.Fatal("implicit message view")
 	}
-	for _, view := range []v1.ThreadVisibility{v1.ThreadVisibility_THREAD_VISIBILITY_OWN_PREPARED, v1.ThreadVisibility_THREAD_VISIBILITY_PUBLISHED} {
-		rows, e := a.Threads(ctx, workspaceID, view)
-		if e != nil || len(rows) != 1 {
-			t.Fatal("explicit thread view failed", e)
-		}
+	rows, e := a.Threads(ctx, workspaceID, v1.ThreadVisibility_THREAD_VISIBILITY_PUBLISHED)
+	if e != nil || len(rows) != 1 {
+		t.Fatal("explicit thread view failed", e)
+	}
+	if _, e = a.Threads(ctx, workspaceID, v1.ThreadVisibility_THREAD_VISIBILITY_UNSPECIFIED); e == nil {
+		t.Fatal("implicit thread visibility accepted")
 	}
 }
-func TestReturnedThreadCASModeRules(t *testing.T) {
-	ctx := context.Background()
-	for _, kind := range []string{"edit-preserves", "link-initial-advances", "link-reply-preserves", "publish-advances"} {
-		t.Run(kind, func(t *testing.T) {
-			a, f, _, _ := setupContent(t)
-			q := request()
-			if kind == "link-reply-preserves" {
-				q.Content.ExistingThreadId = ptr(threadID)
-				q.Content.ProjectId = ptr(projectID)
-				q.Content.Title = "Fixture title"
-				q.ExpectedThreadRevision = ptr(rev(88))
-			}
-			s, e := a.Prepare(ctx, q, "")
-			if e != nil {
-				t.Fatal(e)
-			}
-			x, _ := expectation(s)
-			switch kind {
-			case "edit-preserves":
-				edited := proto.Clone(s.Content).(*v1.AuthoredContent)
-				edited.ContextMarkdown = "edit"
-				f.mu.Lock()
-				f.tamper = "thread-cas"
-				f.mu.Unlock()
-				_, e = a.Prepare(ctx, &v1.PrepareContentRequest{RequestId: randomUUID(), Content: edited, Update: x}, q.RequestId)
-			case "link-initial-advances", "link-reply-preserves":
-				c := proto.Clone(s.Content).(*v1.AuthoredContent)
-				c.Destination = &v1.ContentDestination{Target: &v1.ContentDestination_LinkedMemberId{LinkedMemberId: accountB}}
-				f.mu.Lock()
-				f.tamper = "same-thread-cas"
-				if kind == "link-reply-preserves" {
-					f.tamper = "thread-cas"
-				}
-				f.mu.Unlock()
-				_, e = a.Link(ctx, &v1.LinkContentRequest{RequestId: randomUUID(), Current: x, LinkedContent: c}, q.RequestId)
-			case "publish-advances":
-				linked := request()
-				linked.Content.Destination = &v1.ContentDestination{Target: &v1.ContentDestination_LinkedMemberId{LinkedMemberId: accountB}}
-				s, e = a.Prepare(ctx, linked, "")
-				if e != nil {
-					t.Fatal(e)
-				}
-				x, _ = expectation(s)
-				f.mu.Lock()
-				f.tamper = "same-thread-cas"
-				f.mu.Unlock()
-				_, e = a.Publish(ctx, &v1.PublishContentRequest{RequestId: randomUUID(), WorkspaceId: workspaceID, ExpectedAuthorUserId: accountA, Current: x}, linked.RequestId)
-			}
-			if e == nil {
-				t.Fatal("incorrect returned thread CAS accepted", kind)
-			}
-		})
-	}
-}
-
 func TestPendingRetainedAnchorRejectsTamperedRequest(t *testing.T) {
 	a, f, dir, _ := setupContent(t)
 	ctx := context.Background()
@@ -1127,7 +942,7 @@ func TestPendingRetainedAnchorRejectsTamperedRequest(t *testing.T) {
 	f.mu.Lock()
 	f.closed = true
 	f.mu.Unlock()
-	if _, e := a.Prepare(ctx, q, ""); e == nil {
+	if _, e := a.Publish(ctx, q); e == nil {
 		t.Fatal("fixture must leave pending request")
 	}
 	path := filepath.Join(dir, "attempt-"+q.RequestId+".json")
@@ -1152,7 +967,7 @@ func TestRetainedAccountAndOriginMismatchBeforeReplay(t *testing.T) {
 	a, f, _, _ := setupContent(t)
 	ctx := context.Background()
 	q := request()
-	if _, e := a.Prepare(ctx, q, ""); e != nil {
+	if _, e := a.Publish(ctx, q); e != nil {
 		t.Fatal(e)
 	}
 	before := f.calls
@@ -1221,16 +1036,16 @@ func TestCursorErrorRestartBoundaries(t *testing.T) {
 	}
 }
 
-func TestPrepareReportsInvalidReplyFieldsWithoutContent(t *testing.T) {
+func TestPublishReportsInvalidReplyFieldsWithoutContent(t *testing.T) {
 	a, _, _, _ := setupContent(t)
 	for _, tc := range []struct {
 		name   string
-		change func(*v1.PrepareContentRequest)
+		change func(*v1.SendContentRequest)
 		field  string
 	}{
-		{"missing title", func(r *v1.PrepareContentRequest) { r.Content.Title = "" }, "content.title"},
-		{"missing revision", func(r *v1.PrepareContentRequest) { r.Content.ExistingThreadId = ptr(projectID) }, "expectedThreadRevision"},
-		{"documented numeric revision", func(r *v1.PrepareContentRequest) {
+		{"missing title", func(r *v1.SendContentRequest) { r.Content.Title = "" }, "content.title"},
+		{"missing revision", func(r *v1.SendContentRequest) { r.Content.ExistingThreadId = ptr(projectID) }, "expectedThreadRevision"},
+		{"documented numeric revision", func(r *v1.SendContentRequest) {
 			r.Content.ExistingThreadId = ptr(projectID)
 			r.ExpectedThreadRevision = ptr("12")
 		}, "expectedThreadRevision"},
@@ -1239,7 +1054,7 @@ func TestPrepareReportsInvalidReplyFieldsWithoutContent(t *testing.T) {
 			r := request()
 			r.Content.ContextMarkdown = "PRIVATE-SENTINEL"
 			tc.change(r)
-			_, err := a.Prepare(context.Background(), r, "")
+			_, err := a.Publish(context.Background(), r)
 			if !errors.Is(err, ci.ErrWire) || !strings.Contains(err.Error(), tc.field) || strings.Contains(err.Error(), "PRIVATE-SENTINEL") {
 				t.Fatalf("expected safe field diagnostic %q; got %v", tc.field, err)
 			}
@@ -1266,7 +1081,7 @@ func TestCompiledCLIReplyRevision(t *testing.T) {
 		if err := os.WriteFile(input, raw, 0600); err != nil {
 			t.Fatal(err)
 		}
-		out, err := cliCall(t, binary, "prepare", "--profile-dir", dir, "--file", input)
+		out, err := cliCall(t, binary, "publish", "--profile-dir", dir, "--file", input)
 		if revision == "12" {
 			if err == nil || !bytes.Contains(out, []byte("expectedThreadRevision")) || f.calls != 0 {
 				t.Fatalf("invalid revision: %v %s", err, out)
@@ -1364,7 +1179,7 @@ func TestCompiledCLICloseThread(t *testing.T) {
 
 func TestNestedThreadRevisionNormalization(t *testing.T) {
 	raw := `{"requestId":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","content":{"formatVersion":3,"expectedAuthorUserId":"11111111-1111-4111-8111-111111111111","workspaceId":"22222222-2222-4222-8222-222222222222","projectId":"33333333-3333-4333-8333-333333333333","existingThreadId":"44444444-4444-4444-8444-444444444444","expectedThreadRevision":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","title":"...","originalDestinationIntent":"...","contextMarkdown":"Body","destination":{"unlinkedLabel":"..."}},"clientReported":{"tool":"Claude Code","model":"..."}}`
-	var request v1.PrepareContentRequest
+	var request v1.SendContentRequest
 	var correction string
 	if err := ReadContentInputWithCorrections(strings.NewReader(raw), &request, func(s string) { correction = s }); err != nil {
 		t.Fatal(err)
@@ -1378,7 +1193,7 @@ func TestNestedThreadRevisionNormalization(t *testing.T) {
 	}
 	correct := strings.Replace(raw, `"content":{`, `"expectedThreadRevision":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","content":{`, 1)
 	correct = strings.Replace(correct, `"expectedThreadRevision":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","title"`, `"title"`, 1)
-	var canonical v1.PrepareContentRequest
+	var canonical v1.SendContentRequest
 	if err := ReadContentInput(strings.NewReader(correct), &canonical); err != nil {
 		t.Fatal(err)
 	}
@@ -1391,16 +1206,16 @@ func TestNestedThreadRevisionNormalization(t *testing.T) {
 	}
 }
 
-func TestCompiledReplyPublishesOnlyOnExplicitCommand(t *testing.T) {
+func TestCompiledReplySendsInOneOperation(t *testing.T) {
 	for _, anchored := range []bool{false, true} {
 		name := "unanchored"
 		if anchored {
 			name = "anchored"
 		}
-		t.Run(name, func(t *testing.T) { compiledReplyPublishesOnlyOnExplicitCommand(t, anchored) })
+		t.Run(name, func(t *testing.T) { compiledReplySends(t, anchored) })
 	}
 }
-func compiledReplyPublishesOnlyOnExplicitCommand(t *testing.T, anchored bool) {
+func compiledReplySends(t *testing.T, anchored bool) {
 	a, f, dir, ca := setupContent(t)
 	binary := testsupport.BuildCLI(t, "../../cmd/syntra", ca)
 	a.store.Close()
@@ -1412,29 +1227,27 @@ func compiledReplyPublishesOnlyOnExplicitCommand(t *testing.T, anchored bool) {
 	if anchored {
 		args = append(args, "--message", messageID)
 	}
-	out, err := cliCall(t, binary, args...)
-	if err != nil {
-		t.Fatalf("reply: %v %s", err, out)
-	}
-	parts := strings.SplitN(string(out), "Publish explicitly with:\n", 2)
-	if len(parts) != 2 || !strings.Contains(parts[0], preparedID) {
-		t.Fatalf("missing next command: %s", out)
-	}
+	// The first send commits and its response is lost; only the printed request ID survives.
 	f.mu.Lock()
-	before, reads := f.calls, f.threadReads
+	f.hold = true
 	f.mu.Unlock()
-	if before != 1 || reads != 1 {
-		t.Fatalf("reply sent %d mutations and %d thread reads", before, reads)
+	out, stderr, err := cliReadJSON(t, binary, append(args, "--timeout", "10s")...)
+	found := regexp.MustCompile(`retry --request ([0-9a-f-]{36})`).FindSubmatch(stderr)
+	if err == nil || len(out) != 0 || found == nil {
+		t.Fatalf("uncertain reply: %v %s %s", err, out, stderr)
 	}
-	cmd := exec.Command("bash", "-c", strings.TrimSpace(parts[1]))
-	cmd.Env = append(testsupport.FixtureCLIEnv(), "PATH="+filepath.Dir(binary)+":"+os.Getenv("PATH"))
-	published, err := cmd.CombinedOutput()
+	published, err := cliCall(t, binary, "retry", "--profile-dir", dir, "--request", string(found[1]))
 	if err != nil {
-		t.Fatalf("publish: %v %s", err, published)
+		t.Fatalf("retry: %v %s", err, published)
 	}
 	var snapshot v1.AuthoredContentSnapshot
 	if protojson.Unmarshal(published, &snapshot) != nil || snapshot.GetPublishedMessageId() != messageID {
 		t.Fatalf("not published: %s", published)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.calls != 2 || len(f.snapshots) != 1 || f.threadReads != 1 {
+		t.Fatalf("reply sent %d mutations, %d publications and %d thread reads", f.calls, len(f.snapshots), f.threadReads)
 	}
 	if anchored {
 		if snapshot.Content.FormatVersion != 3 || snapshot.Content.GetReplyToMessageId() != messageID {
@@ -1445,11 +1258,11 @@ func compiledReplyPublishesOnlyOnExplicitCommand(t *testing.T, anchored bool) {
 	}
 }
 
-func TestCompiledTemplateToPrepare(t *testing.T) {
+func TestCompiledTemplateToPublish(t *testing.T) {
 	a, f, dir, ca := setupContent(t)
 	binary := testsupport.BuildCLI(t, "../../cmd/syntra", ca)
 	a.store.Close()
-	out, err := cliCall(t, binary, "prepare", "--profile-dir", dir, "--template", "reply", "--workspace", workspaceID, "--thread", threadID)
+	out, err := cliCall(t, binary, "publish", "--profile-dir", dir, "--template", "reply", "--workspace", workspaceID, "--thread", threadID)
 	if err != nil {
 		t.Fatalf("template: %v %s", err, out)
 	}
@@ -1465,7 +1278,7 @@ func TestCompiledTemplateToPrepare(t *testing.T) {
 	if err = os.WriteFile(input, out, 0600); err != nil {
 		t.Fatal(err)
 	}
-	rejected, err := cliCall(t, binary, "prepare", "--profile-dir", dir, "--file", input)
+	rejected, err := cliCall(t, binary, "publish", "--profile-dir", dir, "--file", input)
 	if err == nil || !bytes.Contains(rejected, []byte("TODO: SYNTRA")) {
 		t.Fatalf("placeholder: %v %s", err, rejected)
 	}
@@ -1478,12 +1291,12 @@ func TestCompiledTemplateToPrepare(t *testing.T) {
 	if err = os.WriteFile(input, body, 0600); err != nil {
 		t.Fatal(err)
 	}
-	result, err := cliCall(t, binary, "prepare", "--profile-dir", dir, "--file", input)
+	result, err := cliCall(t, binary, "publish", "--profile-dir", dir, "--file", input)
 	if err != nil {
-		t.Fatalf("prepare: %v %s", err, result)
+		t.Fatalf("publish: %v %s", err, result)
 	}
 	var snap v1.AuthoredContentSnapshot
-	if err = protojson.Unmarshal(result, &snap); err != nil || snap.Content.GetOriginalDestinationIntent() != "Pedro" || snap.GetPreparedMessage() == nil || f.calls != 1 {
+	if err = protojson.Unmarshal(result, &snap); err != nil || snap.Content.GetOriginalDestinationIntent() != "Pedro" || snap.GetPublishedMessageId() == "" || f.calls != 1 {
 		t.Fatalf("bad result %v %s", err, result)
 	}
 }
@@ -1493,31 +1306,27 @@ func snapshotRecord(s *v1.AuthoredContentSnapshot) *v1.GetContentSnapshotRespons
 		return &v1.GetContentSnapshotResponse{}
 	}
 	out := &v1.GetContentSnapshotResponse{Authored: s, Thread: &v1.Thread{Id: s.Receipt.ThreadId, WorkspaceId: s.Content.WorkspaceId}}
-	if d := s.GetPreparedMessage(); d != nil {
-		out.Record = &v1.GetContentSnapshotResponse_CurrentPreparedMessage{CurrentPreparedMessage: &v1.PreparedMessage{Id: d.PreparedMessageId, Revision: d.Revision, WorkspaceId: s.Content.WorkspaceId, ThreadId: s.Receipt.ThreadId, AuthorUserId: s.Content.ExpectedAuthorUserId, ContextMarkdown: s.Content.ContextMarkdown}}
-	} else {
-		out.Record = &v1.GetContentSnapshotResponse_PublishedMessage{PublishedMessage: &v1.PublishedMessage{Id: s.GetPublishedMessageId(), WorkspaceId: s.Content.WorkspaceId, ThreadId: s.Receipt.ThreadId, AuthorUserId: s.Content.ExpectedAuthorUserId, ContextMarkdown: s.Content.ContextMarkdown}}
-	}
+	out.PublishedMessage = &v1.PublishedMessage{Id: s.GetPublishedMessageId(), WorkspaceId: s.Content.WorkspaceId, ThreadId: s.Receipt.ThreadId, AuthorUserId: s.Content.ExpectedAuthorUserId, ContextMarkdown: s.Content.ContextMarkdown}
 	return out
 }
 
-func TestHistoricalAuthoredEvidenceIsSeparateFromCurrentPrivateRecord(t *testing.T) {
+func TestHistoricalAuthoredEvidenceIsSeparateFromCurrentPublishedRecord(t *testing.T) {
 	a, f, _, _ := setupContent(t)
 	ctx := context.Background()
-	old, e := a.Prepare(ctx, request(), "")
+	sent, e := a.Publish(ctx, request())
 	if e != nil {
 		t.Fatal(e)
 	}
-	response := snapshotRecord(old)
-	response.GetCurrentPreparedMessage().Revision = rev(99)
-	response.GetCurrentPreparedMessage().ContextMarkdown = "Current edited server text"
+	response := snapshotRecord(sent)
+	response.PublishedMessage.ContextMarkdown = "Current edited server text"
+	response.PublishedMessage.Revision = rev(99)
 	f.mu.Lock()
 	f.record = response
 	f.mu.Unlock()
-	r := &v1.GetContentSnapshotRequest{WorkspaceId: workspaceID, ThreadId: threadID, Record: &v1.GetContentSnapshotRequest_PreparedMessage{PreparedMessage: old.GetPreparedMessage()}}
+	r := &v1.GetContentSnapshotRequest{WorkspaceId: workspaceID, ThreadId: threadID, PublishedMessageId: sent.GetPublishedMessageId()}
 	got, e := a.Snapshot(ctx, r, "")
-	if e != nil || !proto.Equal(got.Snapshot, old) || got.Snapshot.Content.ContextMarkdown == response.GetCurrentPreparedMessage().ContextMarkdown {
-		t.Fatal("historical authored evidence conflated with current record", e)
+	if e != nil || !proto.Equal(got.Snapshot, sent) || got.Snapshot.Content.ContextMarkdown == response.PublishedMessage.ContextMarkdown {
+		t.Fatal("historical authored evidence conflated with the current record", e)
 	}
 }
 
@@ -1558,53 +1367,19 @@ func TestResolveTeamAndSeveralPeopleDestinations(t *testing.T) {
 	}
 }
 
-func TestLegacyPreparationUpgradeWithoutLocalBase(t *testing.T) {
-	a, f, _, _ := setupContent(t)
-	ctx := context.Background()
-	old, err := a.Prepare(ctx, request(), "")
+func TestLegacySnapshotDisplayKeepsRetainedBytes(t *testing.T) {
+	a, _, _, _ := setupContent(t)
+	sent, err := a.Publish(context.Background(), request())
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Install a remote-only retained v1 result with an old signed thread token.
-	old = proto.CloneOf(old)
+	old := proto.CloneOf(sent)
 	old.Content.FormatVersion = 1
 	old.Content.Summary = "Recovered message"
 	old.Content.ContextMarkdown = ""
-	old.Receipt.ContentDigest, err = digest(old.Content)
-	if err != nil {
-		t.Fatal(err)
-	}
-	old.Receipt.RequestId = randomUUID()
-	record := snapshotRecord(old)
-	record.Thread.Revision = rev(99)
-	record.GetCurrentPreparedMessage().ContextMarkdown = "Recovered message"
-	f.mu.Lock()
-	f.record = record
-	f.mu.Unlock()
-
 	display, err := MarshalPublicResult(old)
 	if err != nil || bytes.Contains(display, []byte(`"summary"`)) || old.Content.Summary != "Recovered message" ||
 		!bytes.Contains(display, []byte(`"contextMarkdown":"Recovered message"`)) {
 		t.Fatalf("legacy projection or retained bytes changed: %v", err)
-	}
-
-	update, err := expectation(old)
-	if err != nil {
-		t.Fatal(err)
-	}
-	update.ExpectedThreadRevision = record.Thread.Revision
-	replacement := proto.CloneOf(old.Content)
-	replacement.FormatVersion, replacement.Summary, replacement.ContextMarkdown = 3, "", record.GetCurrentPreparedMessage().ContextMarkdown
-	in := &v1.PrepareContentRequest{Content: replacement, Update: update, RequestId: randomUUID()}
-	upgraded, err := a.Prepare(ctx, in, "")
-	if err != nil || !proto.Equal(upgraded.GetContent(), replacement) {
-		t.Fatalf("legacy replacement: %v", err)
-	}
-	f.mu.Lock()
-	f.record = nil
-	f.mu.Unlock()
-	replayed, err := a.Retry(ctx, in.RequestId)
-	if err != nil || !proto.Equal(replayed, upgraded) {
-		t.Fatalf("legacy replacement replay without current legacy preparation: %v", err)
 	}
 }

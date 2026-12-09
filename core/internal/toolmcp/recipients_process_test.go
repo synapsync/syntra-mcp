@@ -10,8 +10,8 @@ import (
 	v1 "syntra.local/mcp/gen/syntra/v1"
 )
 
-// Exercises the compiled stdio MCP process end to end against the fixture API: preparing to two
-// people and to an explicit team, publishing exactly, and reading the recipient set back.
+// Exercises the compiled stdio MCP process end to end against the fixture API: publishing to two
+// people and to an explicit team, and reading the recipient set back.
 func TestMCPActualProcessRecipientSets(t *testing.T) {
 	f := fixture(t)
 	p := spawn(t, f)
@@ -20,10 +20,10 @@ func TestMCPActualProcessRecipientSets(t *testing.T) {
 	third := "55555555-0000-4000-8000-000000000003"
 	team := "66666666-0000-4000-8000-000000000001"
 
-	prepare := func(destination *v1.ContentDestination) (*v1.PrepareContentRequest, *v1.AuthoredContentSnapshot) {
+	publish := func(destination *v1.ContentDestination) (*v1.SendContentRequest, *v1.AuthoredContentSnapshot) {
 		q := newRequest()
 		q.Content.Destination = destination
-		raw := toolResult(t, p.call(t, "prepare", rpcArgs(t, q, "")), false)
+		raw := toolResult(t, p.call(t, "publish", rpcArgs(t, q, "")), false)
 		snapshot := &v1.AuthoredContentSnapshot{}
 		if protojson.Unmarshal(raw, snapshot) != nil || !proto.Equal(snapshot.Content, q.Content) {
 			t.Fatalf("exact destination changed: %s", raw)
@@ -31,19 +31,16 @@ func TestMCPActualProcessRecipientSets(t *testing.T) {
 		return q, snapshot
 	}
 	people := &v1.ContentDestination{Target: &v1.ContentDestination_LinkedMemberSet{LinkedMemberSet: &v1.LinkedMemberSet{MemberIds: []string{recipientID, second}}}}
-	q, prepared := prepare(people)
-	if len(prepared.Content.Destination.GetLinkedMemberSet().MemberIds) != 2 {
+	q, published := publish(people)
+	if len(published.Content.Destination.GetLinkedMemberSet().MemberIds) != 2 {
 		t.Fatal("recipient set lost")
 	}
-	// Publication binds the exact reviewed content, then the snapshot lists every recipient in order.
-	pub := &v1.PublishContentRequest{WorkspaceId: workspaceID, ExpectedAuthorUserId: ownerID, Current: expect(prepared), RequestId: id()}
-	raw := toolResult(t, p.call(t, "publish", rpcArgs(t, pub, q.RequestId)), false)
-	var published v1.AuthoredContentSnapshot
-	if protojson.Unmarshal(raw, &published) != nil || published.GetPublishedMessageId() != messageID {
-		t.Fatalf("publish failed: %s", raw)
+	if published.GetPublishedMessageId() != messageID {
+		t.Fatal("publish failed")
 	}
-	snapshot := &v1.GetContentSnapshotRequest{WorkspaceId: workspaceID, ThreadId: threadID, Record: &v1.GetContentSnapshotRequest_PublishedMessageId{PublishedMessageId: messageID}}
-	raw = toolResult(t, p.call(t, "snapshot", rpcArgs(t, snapshot, pub.RequestId)), false)
+	// The snapshot lists every recipient in order.
+	snapshot := &v1.GetContentSnapshotRequest{WorkspaceId: workspaceID, ThreadId: threadID, PublishedMessageId: messageID}
+	raw := toolResult(t, p.call(t, "snapshot", rpcArgs(t, snapshot, q.RequestId)), false)
 	var read struct {
 		Recipients []struct {
 			UserId string `json:"userId"`
@@ -54,7 +51,7 @@ func TestMCPActualProcessRecipientSets(t *testing.T) {
 	}
 
 	// An explicit team destination is accepted unchanged (the server expands it at send time).
-	_, byTeam := prepare(&v1.ContentDestination{Target: &v1.ContentDestination_TeamId{TeamId: team}})
+	_, byTeam := publish(&v1.ContentDestination{Target: &v1.ContentDestination_TeamId{TeamId: team}})
 	if byTeam.Content.Destination.GetTeamId() != team {
 		t.Fatal("team destination lost")
 	}
@@ -71,7 +68,7 @@ func TestMCPActualProcessRecipientSets(t *testing.T) {
 	} {
 		bad := newRequest()
 		bad.Content.Destination = destination
-		out := toolResult(t, p.call(t, "prepare", rpcArgs(t, bad, "")), true)
+		out := toolResult(t, p.call(t, "publish", rpcArgs(t, bad, "")), true)
 		if len(out) == 0 {
 			t.Fatalf("%s set was not rejected with a diagnostic", name)
 		}

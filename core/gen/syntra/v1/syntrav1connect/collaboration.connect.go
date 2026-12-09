@@ -74,9 +74,6 @@ const (
 	ThreadServiceListThreadsProcedure = "/syntra.v1.ThreadService/ListThreads"
 	// ThreadServiceGetThreadProcedure is the fully-qualified name of the ThreadService's GetThread RPC.
 	ThreadServiceGetThreadProcedure = "/syntra.v1.ThreadService/GetThread"
-	// ThreadServiceCreateThreadProcedure is the fully-qualified name of the ThreadService's
-	// CreateThread RPC.
-	ThreadServiceCreateThreadProcedure = "/syntra.v1.ThreadService/CreateThread"
 	// ThreadServiceUpdateThreadProcedure is the fully-qualified name of the ThreadService's
 	// UpdateThread RPC.
 	ThreadServiceUpdateThreadProcedure = "/syntra.v1.ThreadService/UpdateThread"
@@ -113,15 +110,6 @@ const (
 	// MessageServiceSearchMessagesProcedure is the fully-qualified name of the MessageService's
 	// SearchMessages RPC.
 	MessageServiceSearchMessagesProcedure = "/syntra.v1.MessageService/SearchMessages"
-	// MessageServiceSavePreparedMessageProcedure is the fully-qualified name of the MessageService's
-	// SavePreparedMessage RPC.
-	MessageServiceSavePreparedMessageProcedure = "/syntra.v1.MessageService/SavePreparedMessage"
-	// MessageServicePublishMessageProcedure is the fully-qualified name of the MessageService's
-	// PublishMessage RPC.
-	MessageServicePublishMessageProcedure = "/syntra.v1.MessageService/PublishMessage"
-	// MessageServiceDiscardPreparedMessageProcedure is the fully-qualified name of the MessageService's
-	// DiscardPreparedMessage RPC.
-	MessageServiceDiscardPreparedMessageProcedure = "/syntra.v1.MessageService/DiscardPreparedMessage"
 	// MessageServiceEditPublishedMessageProcedure is the fully-qualified name of the MessageService's
 	// EditPublishedMessage RPC.
 	MessageServiceEditPublishedMessageProcedure = "/syntra.v1.MessageService/EditPublishedMessage"
@@ -451,7 +439,6 @@ func (UnimplementedProjectTeamServiceHandler) RemoveProjectTeam(context.Context,
 type ThreadServiceClient interface {
 	ListThreads(context.Context, *connect.Request[v1.ListThreadsRequest]) (*connect.Response[v1.ListThreadsResponse], error)
 	GetThread(context.Context, *connect.Request[v1.GetThreadRequest]) (*connect.Response[v1.GetThreadResponse], error)
-	CreateThread(context.Context, *connect.Request[v1.CreateThreadRequest]) (*connect.Response[v1.CreateThreadResponse], error)
 	UpdateThread(context.Context, *connect.Request[v1.UpdateThreadRequest]) (*connect.Response[v1.UpdateThreadResponse], error)
 	CloseThread(context.Context, *connect.Request[v1.CloseThreadRequest]) (*connect.Response[v1.CloseThreadResponse], error)
 	ReopenThread(context.Context, *connect.Request[v1.ReopenThreadRequest]) (*connect.Response[v1.ReopenThreadResponse], error)
@@ -485,12 +472,6 @@ func NewThreadServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			httpClient,
 			baseURL+ThreadServiceGetThreadProcedure,
 			connect.WithSchema(threadServiceMethods.ByName("GetThread")),
-			connect.WithClientOptions(opts...),
-		),
-		createThread: connect.NewClient[v1.CreateThreadRequest, v1.CreateThreadResponse](
-			httpClient,
-			baseURL+ThreadServiceCreateThreadProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("CreateThread")),
 			connect.WithClientOptions(opts...),
 		),
 		updateThread: connect.NewClient[v1.UpdateThreadRequest, v1.UpdateThreadResponse](
@@ -560,7 +541,6 @@ func NewThreadServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 type threadServiceClient struct {
 	listThreads          *connect.Client[v1.ListThreadsRequest, v1.ListThreadsResponse]
 	getThread            *connect.Client[v1.GetThreadRequest, v1.GetThreadResponse]
-	createThread         *connect.Client[v1.CreateThreadRequest, v1.CreateThreadResponse]
 	updateThread         *connect.Client[v1.UpdateThreadRequest, v1.UpdateThreadResponse]
 	closeThread          *connect.Client[v1.CloseThreadRequest, v1.CloseThreadResponse]
 	reopenThread         *connect.Client[v1.ReopenThreadRequest, v1.ReopenThreadResponse]
@@ -581,11 +561,6 @@ func (c *threadServiceClient) ListThreads(ctx context.Context, req *connect.Requ
 // GetThread calls syntra.v1.ThreadService.GetThread.
 func (c *threadServiceClient) GetThread(ctx context.Context, req *connect.Request[v1.GetThreadRequest]) (*connect.Response[v1.GetThreadResponse], error) {
 	return c.getThread.CallUnary(ctx, req)
-}
-
-// CreateThread calls syntra.v1.ThreadService.CreateThread.
-func (c *threadServiceClient) CreateThread(ctx context.Context, req *connect.Request[v1.CreateThreadRequest]) (*connect.Response[v1.CreateThreadResponse], error) {
-	return c.createThread.CallUnary(ctx, req)
 }
 
 // UpdateThread calls syntra.v1.ThreadService.UpdateThread.
@@ -642,7 +617,6 @@ func (c *threadServiceClient) ResolveShortLink(ctx context.Context, req *connect
 type ThreadServiceHandler interface {
 	ListThreads(context.Context, *connect.Request[v1.ListThreadsRequest]) (*connect.Response[v1.ListThreadsResponse], error)
 	GetThread(context.Context, *connect.Request[v1.GetThreadRequest]) (*connect.Response[v1.GetThreadResponse], error)
-	CreateThread(context.Context, *connect.Request[v1.CreateThreadRequest]) (*connect.Response[v1.CreateThreadResponse], error)
 	UpdateThread(context.Context, *connect.Request[v1.UpdateThreadRequest]) (*connect.Response[v1.UpdateThreadResponse], error)
 	CloseThread(context.Context, *connect.Request[v1.CloseThreadRequest]) (*connect.Response[v1.CloseThreadResponse], error)
 	ReopenThread(context.Context, *connect.Request[v1.ReopenThreadRequest]) (*connect.Response[v1.ReopenThreadResponse], error)
@@ -672,12 +646,6 @@ func NewThreadServiceHandler(svc ThreadServiceHandler, opts ...connect.HandlerOp
 		ThreadServiceGetThreadProcedure,
 		svc.GetThread,
 		connect.WithSchema(threadServiceMethods.ByName("GetThread")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServiceCreateThreadHandler := connect.NewUnaryHandler(
-		ThreadServiceCreateThreadProcedure,
-		svc.CreateThread,
-		connect.WithSchema(threadServiceMethods.ByName("CreateThread")),
 		connect.WithHandlerOptions(opts...),
 	)
 	threadServiceUpdateThreadHandler := connect.NewUnaryHandler(
@@ -746,8 +714,6 @@ func NewThreadServiceHandler(svc ThreadServiceHandler, opts ...connect.HandlerOp
 			threadServiceListThreadsHandler.ServeHTTP(w, r)
 		case ThreadServiceGetThreadProcedure:
 			threadServiceGetThreadHandler.ServeHTTP(w, r)
-		case ThreadServiceCreateThreadProcedure:
-			threadServiceCreateThreadHandler.ServeHTTP(w, r)
 		case ThreadServiceUpdateThreadProcedure:
 			threadServiceUpdateThreadHandler.ServeHTTP(w, r)
 		case ThreadServiceCloseThreadProcedure:
@@ -783,10 +749,6 @@ func (UnimplementedThreadServiceHandler) ListThreads(context.Context, *connect.R
 
 func (UnimplementedThreadServiceHandler) GetThread(context.Context, *connect.Request[v1.GetThreadRequest]) (*connect.Response[v1.GetThreadResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.ThreadService.GetThread is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) CreateThread(context.Context, *connect.Request[v1.CreateThreadRequest]) (*connect.Response[v1.CreateThreadResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.ThreadService.CreateThread is not implemented"))
 }
 
 func (UnimplementedThreadServiceHandler) UpdateThread(context.Context, *connect.Request[v1.UpdateThreadRequest]) (*connect.Response[v1.UpdateThreadResponse], error) {
@@ -833,9 +795,6 @@ func (UnimplementedThreadServiceHandler) ResolveShortLink(context.Context, *conn
 type MessageServiceClient interface {
 	ListMessages(context.Context, *connect.Request[v1.ListMessagesRequest]) (*connect.Response[v1.ListMessagesResponse], error)
 	SearchMessages(context.Context, *connect.Request[v1.SearchMessagesRequest]) (*connect.Response[v1.SearchMessagesResponse], error)
-	SavePreparedMessage(context.Context, *connect.Request[v1.SavePreparedMessageRequest]) (*connect.Response[v1.SavePreparedMessageResponse], error)
-	PublishMessage(context.Context, *connect.Request[v1.PublishMessageRequest]) (*connect.Response[v1.PublishMessageResponse], error)
-	DiscardPreparedMessage(context.Context, *connect.Request[v1.DiscardPreparedMessageRequest]) (*connect.Response[v1.DiscardPreparedMessageResponse], error)
 	EditPublishedMessage(context.Context, *connect.Request[v1.EditPublishedMessageRequest]) (*connect.Response[v1.EditPublishedMessageResponse], error)
 	DeletePublishedMessage(context.Context, *connect.Request[v1.DeletePublishedMessageRequest]) (*connect.Response[v1.DeletePublishedMessageResponse], error)
 	MarkThreadRead(context.Context, *connect.Request[v1.MarkThreadReadRequest]) (*connect.Response[v1.MarkThreadReadResponse], error)
@@ -866,24 +825,6 @@ func NewMessageServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			httpClient,
 			baseURL+MessageServiceSearchMessagesProcedure,
 			connect.WithSchema(messageServiceMethods.ByName("SearchMessages")),
-			connect.WithClientOptions(opts...),
-		),
-		savePreparedMessage: connect.NewClient[v1.SavePreparedMessageRequest, v1.SavePreparedMessageResponse](
-			httpClient,
-			baseURL+MessageServiceSavePreparedMessageProcedure,
-			connect.WithSchema(messageServiceMethods.ByName("SavePreparedMessage")),
-			connect.WithClientOptions(opts...),
-		),
-		publishMessage: connect.NewClient[v1.PublishMessageRequest, v1.PublishMessageResponse](
-			httpClient,
-			baseURL+MessageServicePublishMessageProcedure,
-			connect.WithSchema(messageServiceMethods.ByName("PublishMessage")),
-			connect.WithClientOptions(opts...),
-		),
-		discardPreparedMessage: connect.NewClient[v1.DiscardPreparedMessageRequest, v1.DiscardPreparedMessageResponse](
-			httpClient,
-			baseURL+MessageServiceDiscardPreparedMessageProcedure,
-			connect.WithSchema(messageServiceMethods.ByName("DiscardPreparedMessage")),
 			connect.WithClientOptions(opts...),
 		),
 		editPublishedMessage: connect.NewClient[v1.EditPublishedMessageRequest, v1.EditPublishedMessageResponse](
@@ -929,9 +870,6 @@ func NewMessageServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 type messageServiceClient struct {
 	listMessages           *connect.Client[v1.ListMessagesRequest, v1.ListMessagesResponse]
 	searchMessages         *connect.Client[v1.SearchMessagesRequest, v1.SearchMessagesResponse]
-	savePreparedMessage    *connect.Client[v1.SavePreparedMessageRequest, v1.SavePreparedMessageResponse]
-	publishMessage         *connect.Client[v1.PublishMessageRequest, v1.PublishMessageResponse]
-	discardPreparedMessage *connect.Client[v1.DiscardPreparedMessageRequest, v1.DiscardPreparedMessageResponse]
 	editPublishedMessage   *connect.Client[v1.EditPublishedMessageRequest, v1.EditPublishedMessageResponse]
 	deletePublishedMessage *connect.Client[v1.DeletePublishedMessageRequest, v1.DeletePublishedMessageResponse]
 	markThreadRead         *connect.Client[v1.MarkThreadReadRequest, v1.MarkThreadReadResponse]
@@ -948,21 +886,6 @@ func (c *messageServiceClient) ListMessages(ctx context.Context, req *connect.Re
 // SearchMessages calls syntra.v1.MessageService.SearchMessages.
 func (c *messageServiceClient) SearchMessages(ctx context.Context, req *connect.Request[v1.SearchMessagesRequest]) (*connect.Response[v1.SearchMessagesResponse], error) {
 	return c.searchMessages.CallUnary(ctx, req)
-}
-
-// SavePreparedMessage calls syntra.v1.MessageService.SavePreparedMessage.
-func (c *messageServiceClient) SavePreparedMessage(ctx context.Context, req *connect.Request[v1.SavePreparedMessageRequest]) (*connect.Response[v1.SavePreparedMessageResponse], error) {
-	return c.savePreparedMessage.CallUnary(ctx, req)
-}
-
-// PublishMessage calls syntra.v1.MessageService.PublishMessage.
-func (c *messageServiceClient) PublishMessage(ctx context.Context, req *connect.Request[v1.PublishMessageRequest]) (*connect.Response[v1.PublishMessageResponse], error) {
-	return c.publishMessage.CallUnary(ctx, req)
-}
-
-// DiscardPreparedMessage calls syntra.v1.MessageService.DiscardPreparedMessage.
-func (c *messageServiceClient) DiscardPreparedMessage(ctx context.Context, req *connect.Request[v1.DiscardPreparedMessageRequest]) (*connect.Response[v1.DiscardPreparedMessageResponse], error) {
-	return c.discardPreparedMessage.CallUnary(ctx, req)
 }
 
 // EditPublishedMessage calls syntra.v1.MessageService.EditPublishedMessage.
@@ -999,9 +922,6 @@ func (c *messageServiceClient) ListMessageReactors(ctx context.Context, req *con
 type MessageServiceHandler interface {
 	ListMessages(context.Context, *connect.Request[v1.ListMessagesRequest]) (*connect.Response[v1.ListMessagesResponse], error)
 	SearchMessages(context.Context, *connect.Request[v1.SearchMessagesRequest]) (*connect.Response[v1.SearchMessagesResponse], error)
-	SavePreparedMessage(context.Context, *connect.Request[v1.SavePreparedMessageRequest]) (*connect.Response[v1.SavePreparedMessageResponse], error)
-	PublishMessage(context.Context, *connect.Request[v1.PublishMessageRequest]) (*connect.Response[v1.PublishMessageResponse], error)
-	DiscardPreparedMessage(context.Context, *connect.Request[v1.DiscardPreparedMessageRequest]) (*connect.Response[v1.DiscardPreparedMessageResponse], error)
 	EditPublishedMessage(context.Context, *connect.Request[v1.EditPublishedMessageRequest]) (*connect.Response[v1.EditPublishedMessageResponse], error)
 	DeletePublishedMessage(context.Context, *connect.Request[v1.DeletePublishedMessageRequest]) (*connect.Response[v1.DeletePublishedMessageResponse], error)
 	MarkThreadRead(context.Context, *connect.Request[v1.MarkThreadReadRequest]) (*connect.Response[v1.MarkThreadReadResponse], error)
@@ -1028,24 +948,6 @@ func NewMessageServiceHandler(svc MessageServiceHandler, opts ...connect.Handler
 		MessageServiceSearchMessagesProcedure,
 		svc.SearchMessages,
 		connect.WithSchema(messageServiceMethods.ByName("SearchMessages")),
-		connect.WithHandlerOptions(opts...),
-	)
-	messageServiceSavePreparedMessageHandler := connect.NewUnaryHandler(
-		MessageServiceSavePreparedMessageProcedure,
-		svc.SavePreparedMessage,
-		connect.WithSchema(messageServiceMethods.ByName("SavePreparedMessage")),
-		connect.WithHandlerOptions(opts...),
-	)
-	messageServicePublishMessageHandler := connect.NewUnaryHandler(
-		MessageServicePublishMessageProcedure,
-		svc.PublishMessage,
-		connect.WithSchema(messageServiceMethods.ByName("PublishMessage")),
-		connect.WithHandlerOptions(opts...),
-	)
-	messageServiceDiscardPreparedMessageHandler := connect.NewUnaryHandler(
-		MessageServiceDiscardPreparedMessageProcedure,
-		svc.DiscardPreparedMessage,
-		connect.WithSchema(messageServiceMethods.ByName("DiscardPreparedMessage")),
 		connect.WithHandlerOptions(opts...),
 	)
 	messageServiceEditPublishedMessageHandler := connect.NewUnaryHandler(
@@ -1090,12 +992,6 @@ func NewMessageServiceHandler(svc MessageServiceHandler, opts ...connect.Handler
 			messageServiceListMessagesHandler.ServeHTTP(w, r)
 		case MessageServiceSearchMessagesProcedure:
 			messageServiceSearchMessagesHandler.ServeHTTP(w, r)
-		case MessageServiceSavePreparedMessageProcedure:
-			messageServiceSavePreparedMessageHandler.ServeHTTP(w, r)
-		case MessageServicePublishMessageProcedure:
-			messageServicePublishMessageHandler.ServeHTTP(w, r)
-		case MessageServiceDiscardPreparedMessageProcedure:
-			messageServiceDiscardPreparedMessageHandler.ServeHTTP(w, r)
 		case MessageServiceEditPublishedMessageProcedure:
 			messageServiceEditPublishedMessageHandler.ServeHTTP(w, r)
 		case MessageServiceDeletePublishedMessageProcedure:
@@ -1123,18 +1019,6 @@ func (UnimplementedMessageServiceHandler) ListMessages(context.Context, *connect
 
 func (UnimplementedMessageServiceHandler) SearchMessages(context.Context, *connect.Request[v1.SearchMessagesRequest]) (*connect.Response[v1.SearchMessagesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.MessageService.SearchMessages is not implemented"))
-}
-
-func (UnimplementedMessageServiceHandler) SavePreparedMessage(context.Context, *connect.Request[v1.SavePreparedMessageRequest]) (*connect.Response[v1.SavePreparedMessageResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.MessageService.SavePreparedMessage is not implemented"))
-}
-
-func (UnimplementedMessageServiceHandler) PublishMessage(context.Context, *connect.Request[v1.PublishMessageRequest]) (*connect.Response[v1.PublishMessageResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.MessageService.PublishMessage is not implemented"))
-}
-
-func (UnimplementedMessageServiceHandler) DiscardPreparedMessage(context.Context, *connect.Request[v1.DiscardPreparedMessageRequest]) (*connect.Response[v1.DiscardPreparedMessageResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.MessageService.DiscardPreparedMessage is not implemented"))
 }
 
 func (UnimplementedMessageServiceHandler) EditPublishedMessage(context.Context, *connect.Request[v1.EditPublishedMessageRequest]) (*connect.Response[v1.EditPublishedMessageResponse], error) {

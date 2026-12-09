@@ -63,7 +63,7 @@ func (c attachmentCompatibilityTransport) Do(request *http.Request) (*http.Respo
 		c.t.Fatalf("pre-attachment binary client rejected response: %v", err)
 	}
 	if name == "ListMessagesResponse" {
-		for _, field := range []protoreflect.Name{"prepared_messages", "messages"} {
+		for _, field := range []protoreflect.Name{"messages"} {
 			list := legacy.Get(legacy.Descriptor().Fields().ByName(field)).List()
 			if list.Len() != 1 || len(list.Get(0).Message().GetUnknown()) == 0 {
 				c.t.Fatalf("old binary schema lost the message or failed to preserve its unknown %s metadata", field)
@@ -92,7 +92,7 @@ func TestInstalledClientAttachmentResponseCompatibility(t *testing.T) {
 	// keeps the old field numbers and the same Connect request/response types.
 	file := protodesc.ToFileDescriptorProto(v1.File_syntra_v1_collaboration_proto)
 	for _, m := range file.MessageType {
-		if m.GetName() != "PublishedMessage" && m.GetName() != "PreparedMessage" {
+		if m.GetName() != "PublishedMessage" {
 			continue
 		}
 		found := false
@@ -113,8 +113,7 @@ func TestInstalledClientAttachmentResponseCompatibility(t *testing.T) {
 	}
 	d := &v1.AttachmentDescriptor{Id: uid(2), Sha256: make([]byte, 32), SizeBytes: 1, DetectedMime: "text/plain", Filename: "report.txt"}
 	s := attachmentCompatibilityService{messages: &v1.ListMessagesResponse{
-		Messages:         []*v1.PublishedMessage{{Id: uid(3), Attachments: []*v1.AttachmentDescriptor{d}}},
-		PreparedMessages: []*v1.PreparedMessage{{Id: uid(4), Attachments: []*v1.AttachmentDescriptor{d}}},
+		Messages: []*v1.PublishedMessage{{Id: uid(3), Attachments: []*v1.AttachmentDescriptor{d}}},
 	}}
 	mux := http.NewServeMux()
 	mux.Handle(syntrav1connect.NewThreadServiceHandler(s))

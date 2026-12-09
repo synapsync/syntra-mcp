@@ -253,13 +253,13 @@ func checkPlaceholders(c *v1.AuthoredContent) error {
 	}
 	for _, f := range []struct{ name, value string }{{"title", c.Title}, {"originalDestinationIntent", c.OriginalDestinationIntent}, {"contextMarkdown", c.ContextMarkdown}, {"destination.unlinkedLabel", c.GetDestination().GetUnlinkedLabel()}} {
 		if strings.Contains(f.value, "TODO: SYNTRA") {
-			return fmt.Errorf("%w: content.%s contains a TODO: SYNTRA placeholder; replace it before preparing", ci.ErrWire, f.name)
+			return fmt.Errorf("%w: content.%s contains a TODO: SYNTRA placeholder; replace it before sending", ci.ErrWire, f.name)
 		}
 	}
 	return nil
 }
 
-func checkPreparePlaceholders(q *v1.PrepareContentRequest) error {
+func checkSendPlaceholders(q *v1.SendContentRequest) error {
 	if q == nil {
 		return nil
 	}
@@ -283,7 +283,7 @@ func checkPreparePlaceholders(q *v1.PrepareContentRequest) error {
 					return err
 				}
 			} else if f.Kind() == protoreflect.StringKind && strings.Contains(v.String(), "TODO: SYNTRA") {
-				return fmt.Errorf("%w: %s contains a TODO: SYNTRA placeholder; replace it before preparing", ci.ErrWire, field)
+				return fmt.Errorf("%w: %s contains a TODO: SYNTRA placeholder; replace it before sending", ci.ErrWire, field)
 			}
 		}
 		return nil

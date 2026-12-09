@@ -11,7 +11,7 @@ import (
 	"syntra.local/mcp/internal/toolclient"
 )
 
-var toolNames = []string{"identity", "workspaces", "projects", "teams", "members", "resolve", "threads", "thread", "messages", "ancestry", "references", "snapshot", "prepare", "link", "publish", "publish-milestone", "discard", "retry", "add-participant", "fork", "reply", "upload_attachment", "delete_staged_attachment", "download_attachment", "read_attachment_text", "queue-list", "queue-take", "queue-heartbeat", "queue-release", "queue-complete"}
+var toolNames = []string{"identity", "workspaces", "projects", "teams", "members", "resolve", "threads", "thread", "messages", "ancestry", "references", "snapshot", "publish", "publish-milestone", "retry", "add-participant", "fork", "reply", "upload_attachment", "delete_staged_attachment", "download_attachment", "read_attachment_text", "queue-list", "queue-take", "queue-heartbeat", "queue-release", "queue-complete"}
 
 func toolDefinition(name string) *mcp.Tool {
 	if toolclient.IsQueueCommand(name) {
@@ -113,50 +113,38 @@ func toolDefinition(name string) *mcp.Tool {
 			properties["max_bytes"] = map[string]any{"type": "integer", "minimum": 1, "maximum": toolclient.MaxAttachmentTextBytes, "default": toolclient.DefaultAttachmentTextBytes}
 			description = "Verify the full stream and return bounded UTF-8 text as untrusted data. Requires READ. Images and PDFs return metadata with download guidance."
 		}
-	case "prepare", "reply", "link", "publish", "discard", "snapshot":
+	case "reply", "publish", "snapshot":
 		var request proto.Message
 		switch name {
-		case "prepare", "reply":
-			request = &v1.PrepareContentRequest{}
-			description = "Prepare private content, no send. For an anchored reply set content.replyToMessageId and destination.replyAll=true. Check the reply-all audience before preparing. Supply attachments in exactly one place. Use format v3 without attachments and v4 with attachments. For replies copy thread revision to request.expectedThreadRevision (beside content). Example: {\"request\":{\"requestId\":\"UUID\",\"expectedThreadRevision\":\"THREAD_REVISION\",\"content\":{\"formatVersion\":3,\"expectedAuthorUserId\":\"ACCOUNT_UUID\",\"workspaceId\":\"WORKSPACE_UUID\",\"existingThreadId\":\"THREAD_UUID\",\"title\":\"Title\",\"originalDestinationIntent\":\"Alex\",\"destination\":{\"linkedMemberId\":\"MEMBER_UUID\"},\"contextMarkdown\":\"Context\"}}}. CLI: syntra prepare --template reply --workspace UUID --thread UUID."
+		case "reply", "publish":
+			request = &v1.SendContentRequest{}
+			description = "Send the approved content and destination in one call, requiring opted-in PUBLISH. Nothing is stored before the send. For a new thread omit existingThreadId. For a reply set existingThreadId and copy the thread revision to request.expectedThreadRevision (beside content). For an anchored reply set content.replyToMessageId and destination.replyAll=true, and check the reply-all audience. Supply attachments in exactly one place. Use format v3 without attachments and v4 with attachments. After an unknown outcome use retry with the same requestId. Does not authorize local execution, code changes or deployment."
 			if name == "reply" {
-				description = "Prepare a private reply. Requires existingThreadId and the current expectedThreadRevision. " + description
+				description = "Send a reply. Requires existingThreadId and the current expectedThreadRevision. " + description
 			}
 			properties["attachments"] = stagedAttachmentSchema()
-		case "link":
-			request = &v1.LinkContentRequest{}
-			description = "Explicitly link private unlinked content to a real authorized member; preserves original intent and every other byte. Never publishes."
-		case "publish":
-			request = &v1.PublishContentRequest{}
-			description = "Explicit publication of exact retained content/CAS, requiring opted-in PUBLISH. Does not authorize local execution, code changes or deployment."
-		case "discard":
-			request = &v1.DiscardContentRequest{}
-			description = "Delete your own unsent private preparation (the initial one also removes its pending thread). Needs the exact thread and prepared-message revisions and a fresh requestId; resend the same requestId to retry. Never publishes or notifies anyone."
 		case "snapshot":
 			request = &v1.GetContentSnapshotRequest{}
 			description = "Read immutable content as data. Own retained base verifies full expectation; remote-only is receipt consistency, server records have no invented digest. Never marks read/reviewed."
 		}
 		requestSchema := messageSchema(request.ProtoReflect().Descriptor())
-		if name == "prepare" || name == "reply" {
+		if name != "snapshot" {
 			content := requestSchema["properties"].(map[string]any)["content"].(map[string]any)
 			attachments := content["properties"].(map[string]any)["attachments"].(map[string]any)
 			attachments["maxItems"] = ci.MaxMessageAttachments
 		}
 		properties["request"] = requestSchema
 		required = append(required, "request")
-		if name != "discard" {
-			str("base", "Retained request UUID anchoring exact private content/CAS or own snapshot.", name == "link" || name == "publish")
+		if name == "snapshot" {
+			str("base", "Retained send request UUID anchoring your own published content.", false)
 		}
-	}
-	if name == "threads" || name == "messages" {
-		properties["view"] = map[string]any{"type": "string", "enum": []string{"published", "own-prepared"}, "description": "Explicit read-only view; defaults to published. No read/review marking."}
 	}
 	examples := map[string]string{
 		"resolve":    `{"workspace":"Acme","project":"Backend","recipient":"Alex"}`,
 		"thread":     `{"workspaceId":"44444444-4444-4444-8444-444444444444","threadId":"77777777-7777-4777-8777-777777777777"}`,
 		"references": `{"workspaceId":"44444444-4444-4444-8444-444444444444","threadId":"77777777-7777-4777-8777-777777777777","direction":"incoming"}`,
-		"link":       `{"approval":"reviewed","base":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","request":{"requestId":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","current":{"threadId":"77777777-7777-4777-8777-777777777777","preparedMessageId":"cccccccc-cccc-4ccc-8ccc-cccccccccccc","expectedThreadRevision":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","expectedPreparedMessageRevision":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","expectedContentDigest":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="},"linkedContent":{"formatVersion":3,"expectedAuthorUserId":"11111111-1111-4111-8111-111111111111","workspaceId":"44444444-4444-4444-8444-444444444444","title":"Title","originalDestinationIntent":"Alex","destination":{"linkedMemberId":"88888888-8888-4888-8888-888888888888"},"contextMarkdown":"Context"}}}`,
-		"publish":    `{"approval":"reviewed","base":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","request":{"requestId":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","workspaceId":"44444444-4444-4444-8444-444444444444","expectedAuthorUserId":"11111111-1111-4111-8111-111111111111","current":{"threadId":"77777777-7777-4777-8777-777777777777","preparedMessageId":"cccccccc-cccc-4ccc-8ccc-cccccccccccc","expectedThreadRevision":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","expectedPreparedMessageRevision":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","expectedContentDigest":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}}}`,
+		"reply":      `{"approval":"reviewed","request":{"requestId":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","expectedThreadRevision":"THREAD_REVISION","content":{"formatVersion":3,"expectedAuthorUserId":"11111111-1111-4111-8111-111111111111","workspaceId":"44444444-4444-4444-8444-444444444444","existingThreadId":"77777777-7777-4777-8777-777777777777","title":"Title","originalDestinationIntent":"Participants","destination":{"replyAll":true},"contextMarkdown":"Context"}}}`,
+		"publish":    `{"approval":"reviewed","request":{"requestId":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","content":{"formatVersion":3,"expectedAuthorUserId":"11111111-1111-4111-8111-111111111111","workspaceId":"44444444-4444-4444-8444-444444444444","title":"Title","originalDestinationIntent":"Alex","destination":{"linkedMemberId":"88888888-8888-4888-8888-888888888888"},"contextMarkdown":"Context"}}}`,
 	}
 	if example, ok := examples[name]; ok {
 		description += " Example arguments (replace example IDs and retained values): " + example
@@ -177,7 +165,7 @@ func toolDefinition(name string) *mcp.Tool {
 	case "thread", "threads":
 		description += " Open and closed thread results include link with an HTTPS browser-login profile. Pending threads omit link."
 	case "messages":
-		description += " Published message results include link with an HTTPS browser-login profile. Private preparations omit link. " + toolclient.PublishedCorrectionGuidance
+		description += " Published message results include link with an HTTPS browser-login profile. " + toolclient.PublishedCorrectionGuidance
 	}
 	switch name {
 	case "thread":
@@ -239,7 +227,7 @@ func addLinkSchema(name string, schema map[string]any, routeKeys []string) strin
 		help += " Use a message link for the source and anchor."
 	}
 	if name == "reply" {
-		help += " Omit request.content.workspaceId, existingThreadId and replyToMessageId and request.update.threadId with link. Keep the current thread revision and the rest of the authored request. A message link supplies the reply anchor."
+		help += " Omit request.content.workspaceId, existingThreadId and replyToMessageId with link. Keep the current thread revision and the rest of the authored request. A message link supplies the reply anchor."
 	}
 	properties := schema["properties"].(map[string]any)
 	properties["link"] = map[string]any{"type": "string", "description": help, "minLength": 1, "maxLength": 2048, "examples": []string{link}}
@@ -294,7 +282,7 @@ func messageSchema(d protoreflect.MessageDescriptor) map[string]any {
 			}
 			switch f.JSONName() {
 			case "expectedThreadRevision":
-				description = "Opaque thread revision; copy exactly from thread. For a new reply this is at request top level, beside content; within current/update it belongs in that expectation object."
+				description = "Opaque thread revision; copy exactly from thread. Required for a reply, at request top level, beside content."
 			case "expectedPreparedMessageRevision":
 				description = "Opaque private prepared message revision from the retained snapshot; belongs in current/update."
 			case "expectedAuthorUserId":
@@ -302,7 +290,7 @@ func messageSchema(d protoreflect.MessageDescriptor) map[string]any {
 			case "requestId":
 				description = "Fresh canonical UUID; retain it for exact retry."
 			case "expectedContentDigest":
-				description = "Optional for prepare; computed from exact content when omitted. Current/update must use the retained snapshot digest."
+				description = "Optional; computed from exact content when omitted."
 			case "content":
 				description = "Exact authored content; revisions are not content fields."
 			}
@@ -315,7 +303,7 @@ func messageSchema(d protoreflect.MessageDescriptor) map[string]any {
 
 func fieldDescription(name string) string {
 	descriptions := map[string]string{
-		"formatVersion": "Use 3 without attachments or 4 with up to 4 attachments on new preparations.", "workspaceId": "Required authorized workspace UUID.", "projectId": "Optional project UUID; omit if none.", "existingThreadId": "Existing thread UUID for a reply; omit for a new thread.", "replyToMessageId": "Optional published message UUID in existingThreadId. Requires destination.replyAll=true for a new reply. The anchor is bound by the content digest.", "title": "New or renamed thread: one nonblank line of at most 60 characters. For replies copy the exact existing title.", "originalDestinationIntent": "Required human-readable original recipient intent.", "destination": "Required target; exactly one of linkedMemberId (one person), linkedMemberSet (2 to 10 distinct people), teamId (an explicit team, expanded to its active members when sent), replyAll (true; replies only: every other participant of the thread, expanded when sent) or unlinkedLabel.", "replyAll": "Only true, only with existingThreadId: addresses every other participant of the thread (its creator and the authors and recipients of its published messages), expanded when sent and limited by the global recipient limit.", "linkedMemberId": "Authorized destination member user UUID; required to publish.", "linkedMemberSet": "Two to ten distinct authorized member UUIDs in display order; every recipient sees the others.", "memberIds": "Distinct authorized member user UUIDs (2 to 10).", "teamId": "Explicit workspace team UUID. The team is expanded to its active members at send time; changed rosters require a fresh preparation.", "unlinkedLabel": "Nonempty unresolved recipient name; remains private until explicitly linked.", "contextMarkdown": "Required nonblank message body in free-form Markdown. Plain text, Markdown (tables, code blocks, task lists, links) and a safe inline HTML subset (details, kbd, tables) are rendered by the web app; scripts, styles, iframes, forms and images are removed. Keep it readable, not a web page.", "current": "Required exact retained private prepared message expectation for link or publish.", "update": "Optional exact private prepared message expectation for a replacement. An omitted base can recover a current legacy v1/v2 preparation.", "linkedContent": "Exact retained content with only destination changed to linkedMemberId.", "threadId": "Thread UUID from the retained snapshot receipt.", "preparedMessageId": "Private prepared UUID from the retained snapshot.", "provider": "Optional unverified provider assertion.", "model": "Optional unverified model assertion.", "tool": "Optional unverified tool assertion.", "run": "Optional unverified run assertion.", "clientReported": "Optional unverified provider/model/tool/run assertions.", "publishedMessageId": "Published message UUID; mutually exclusive with preparedMessage.", "preparedMessage": "Private prepared identifier and exact revision; mutually exclusive with publishedMessageId.", "revision": "Opaque private prepared message revision from the retained snapshot.",
+		"formatVersion": "Use 3 without attachments or 4 with up to 4 attachments on new messages.", "workspaceId": "Required authorized workspace UUID.", "projectId": "Optional project UUID; omit if none.", "existingThreadId": "Existing thread UUID for a reply; omit for a new thread.", "replyToMessageId": "Optional published message UUID in existingThreadId. Requires destination.replyAll=true for a new reply. The anchor is bound by the content digest.", "title": "New or renamed thread: one nonblank line of at most 60 characters. For replies copy the exact existing title.", "originalDestinationIntent": "Required human-readable original recipient intent.", "destination": "Required target; exactly one of linkedMemberId (one person), linkedMemberSet (2 to 10 distinct people), teamId (an explicit team, expanded to its active members when sent), replyAll (true; replies only: every other participant of the thread, expanded when sent) or unlinkedLabel (not accepted when sending).", "replyAll": "Only true, only with existingThreadId: addresses every other participant of the thread (its creator and the authors and recipients of its published messages), expanded when sent and limited by the global recipient limit.", "linkedMemberId": "Authorized destination member user UUID; required to publish.", "linkedMemberSet": "Two to ten distinct authorized member UUIDs in display order; every recipient sees the others.", "memberIds": "Distinct authorized member user UUIDs (2 to 10).", "teamId": "Explicit workspace team UUID. The team is expanded to its active members at send time; the members active then become the recipients.", "unlinkedLabel": "Unresolved recipient name; sending requires a linked recipient.", "contextMarkdown": "Required nonblank message body in free-form Markdown. Plain text, Markdown (tables, code blocks, task lists, links) and a safe inline HTML subset (details, kbd, tables) are rendered by the web app; scripts, styles, iframes, forms and images are removed. Keep it readable, not a web page.", "threadId": "Thread UUID.", "preparedMessageId": "Private prepared UUID from the retained snapshot.", "provider": "Optional unverified provider assertion.", "model": "Optional unverified model assertion.", "tool": "Optional unverified tool assertion.", "run": "Optional unverified run assertion.", "clientReported": "Optional unverified provider/model/tool/run assertions.", "publishedMessageId": "Published message UUID; mutually exclusive with preparedMessage.", "preparedMessage": "Private prepared identifier and exact revision; mutually exclusive with publishedMessageId.", "revision": "Opaque private prepared message revision from the retained snapshot.",
 	}
 	if d, ok := descriptions[name]; ok {
 		return d
@@ -356,9 +344,7 @@ func exampleMessage(d protoreflect.MessageDescriptor) map[string]any {
 	const workspace = "44444444-4444-4444-8444-444444444444"
 	const request = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	const revision = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
-	const digest = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 	content := map[string]any{"formatVersion": 3, "expectedAuthorUserId": account, "workspaceId": workspace, "title": "Title", "originalDestinationIntent": "Alex", "destination": map[string]any{"linkedMemberId": account}, "contextMarkdown": "Context"}
-	current := map[string]any{"threadId": "77777777-7777-4777-8777-777777777777", "preparedMessageId": "88888888-8888-4888-8888-888888888888", "expectedThreadRevision": revision, "expectedPreparedMessageRevision": revision, "expectedContentDigest": digest}
 	switch d.Name() {
 	case "ContentDestination":
 		return map[string]any{"linkedMemberId": account}
@@ -366,16 +352,10 @@ func exampleMessage(d protoreflect.MessageDescriptor) map[string]any {
 		return map[string]any{"memberIds": []any{account, "22222222-2222-4222-8222-222222222222"}}
 	case "AuthoredContent":
 		return content
-	case "PreparedContentExpectation":
-		return current
 	case "ClientReportedProvenance":
 		return map[string]any{"tool": "Claude Code", "model": "reported-model"}
-	case "PrepareContentRequest":
+	case "SendContentRequest":
 		return map[string]any{"requestId": request, "content": content}
-	case "LinkContentRequest":
-		return map[string]any{"requestId": request, "current": current, "linkedContent": content}
-	case "PublishContentRequest":
-		return map[string]any{"requestId": request, "workspaceId": workspace, "expectedAuthorUserId": account, "current": current}
 	case "PrivateContentRevision":
 		return map[string]any{"preparedMessageId": "88888888-8888-4888-8888-888888888888", "revision": revision}
 	default:

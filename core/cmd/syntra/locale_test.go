@@ -27,17 +27,6 @@ func TestHumanLocaleSelection(t *testing.T) {
 	}
 }
 
-func TestSpanishReplyKeepsExactCommand(t *testing.T) {
-	t.Setenv("SYNTRA_LOCALE", "es")
-	var out bytes.Buffer
-	if err := writePreparedReply(&out, "message", "request", []byte(`{"value":"x"}`), "/tmp/profile", "reviewed"); err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(out.String(), "Mensaje preparado") || !strings.Contains(out.String(), `syntra publish --file - --base 'request' --profile-dir '/tmp/profile' --approval 'reviewed'`) {
-		t.Fatal(out.String())
-	}
-}
-
 func TestHumanDiagnosticsDoNotChangeMachineErrors(t *testing.T) {
 	t.Setenv("SYNTRA_LOCALE", "es")
 	err := errors.New("login method must be browser or otp")

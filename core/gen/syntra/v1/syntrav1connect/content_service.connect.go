@@ -33,34 +33,22 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// AuthoredContentServicePrepareContentProcedure is the fully-qualified name of the
-	// AuthoredContentService's PrepareContent RPC.
-	AuthoredContentServicePrepareContentProcedure = "/syntra.v1.AuthoredContentService/PrepareContent"
-	// AuthoredContentServiceLinkContentProcedure is the fully-qualified name of the
-	// AuthoredContentService's LinkContent RPC.
-	AuthoredContentServiceLinkContentProcedure = "/syntra.v1.AuthoredContentService/LinkContent"
-	// AuthoredContentServicePublishContentProcedure is the fully-qualified name of the
-	// AuthoredContentService's PublishContent RPC.
-	AuthoredContentServicePublishContentProcedure = "/syntra.v1.AuthoredContentService/PublishContent"
+	// AuthoredContentServiceSendContentProcedure is the fully-qualified name of the
+	// AuthoredContentService's SendContent RPC.
+	AuthoredContentServiceSendContentProcedure = "/syntra.v1.AuthoredContentService/SendContent"
 	// AuthoredContentServiceGetContentSnapshotProcedure is the fully-qualified name of the
 	// AuthoredContentService's GetContentSnapshot RPC.
 	AuthoredContentServiceGetContentSnapshotProcedure = "/syntra.v1.AuthoredContentService/GetContentSnapshot"
-	// AuthoredContentServiceDiscardContentProcedure is the fully-qualified name of the
-	// AuthoredContentService's DiscardContent RPC.
-	AuthoredContentServiceDiscardContentProcedure = "/syntra.v1.AuthoredContentService/DiscardContent"
 )
 
 // AuthoredContentServiceClient is a client for the syntra.v1.AuthoredContentService service.
 type AuthoredContentServiceClient interface {
-	PrepareContent(context.Context, *connect.Request[v1.PrepareContentRequest]) (*connect.Response[v1.PrepareContentResponse], error)
-	LinkContent(context.Context, *connect.Request[v1.LinkContentRequest]) (*connect.Response[v1.LinkContentResponse], error)
-	// Agents require PUBLISH capability; the authenticated human author may send
-	// the exact reviewed preparation using its digest and both revision tokens.
-	PublishContent(context.Context, *connect.Request[v1.PublishContentRequest]) (*connect.Response[v1.PublishContentResponse], error)
+	// Publishes the full content and destination in one transaction. Requires the
+	// authenticated human author (replies only) or an agent with PUBLISH
+	// capability. An exact retry returns the original result; the same request_id
+	// with a different request is rejected.
+	SendContent(context.Context, *connect.Request[v1.SendContentRequest]) (*connect.Response[v1.SendContentResponse], error)
 	GetContentSnapshot(context.Context, *connect.Request[v1.GetContentSnapshotRequest]) (*connect.Response[v1.GetContentSnapshotResponse], error)
-	// Requires PREPARE. Deletes the author's own unsent private preparation; discarding the
-	// initial one also removes its pending thread. Never publishes or notifies anyone.
-	DiscardContent(context.Context, *connect.Request[v1.DiscardContentRequest]) (*connect.Response[v1.DiscardContentResponse], error)
 }
 
 // NewAuthoredContentServiceClient constructs a client for the syntra.v1.AuthoredContentService
@@ -74,22 +62,10 @@ func NewAuthoredContentServiceClient(httpClient connect.HTTPClient, baseURL stri
 	baseURL = strings.TrimRight(baseURL, "/")
 	authoredContentServiceMethods := v1.File_syntra_v1_content_service_proto.Services().ByName("AuthoredContentService").Methods()
 	return &authoredContentServiceClient{
-		prepareContent: connect.NewClient[v1.PrepareContentRequest, v1.PrepareContentResponse](
+		sendContent: connect.NewClient[v1.SendContentRequest, v1.SendContentResponse](
 			httpClient,
-			baseURL+AuthoredContentServicePrepareContentProcedure,
-			connect.WithSchema(authoredContentServiceMethods.ByName("PrepareContent")),
-			connect.WithClientOptions(opts...),
-		),
-		linkContent: connect.NewClient[v1.LinkContentRequest, v1.LinkContentResponse](
-			httpClient,
-			baseURL+AuthoredContentServiceLinkContentProcedure,
-			connect.WithSchema(authoredContentServiceMethods.ByName("LinkContent")),
-			connect.WithClientOptions(opts...),
-		),
-		publishContent: connect.NewClient[v1.PublishContentRequest, v1.PublishContentResponse](
-			httpClient,
-			baseURL+AuthoredContentServicePublishContentProcedure,
-			connect.WithSchema(authoredContentServiceMethods.ByName("PublishContent")),
+			baseURL+AuthoredContentServiceSendContentProcedure,
+			connect.WithSchema(authoredContentServiceMethods.ByName("SendContent")),
 			connect.WithClientOptions(opts...),
 		),
 		getContentSnapshot: connect.NewClient[v1.GetContentSnapshotRequest, v1.GetContentSnapshotResponse](
@@ -98,37 +74,18 @@ func NewAuthoredContentServiceClient(httpClient connect.HTTPClient, baseURL stri
 			connect.WithSchema(authoredContentServiceMethods.ByName("GetContentSnapshot")),
 			connect.WithClientOptions(opts...),
 		),
-		discardContent: connect.NewClient[v1.DiscardContentRequest, v1.DiscardContentResponse](
-			httpClient,
-			baseURL+AuthoredContentServiceDiscardContentProcedure,
-			connect.WithSchema(authoredContentServiceMethods.ByName("DiscardContent")),
-			connect.WithClientOptions(opts...),
-		),
 	}
 }
 
 // authoredContentServiceClient implements AuthoredContentServiceClient.
 type authoredContentServiceClient struct {
-	prepareContent     *connect.Client[v1.PrepareContentRequest, v1.PrepareContentResponse]
-	linkContent        *connect.Client[v1.LinkContentRequest, v1.LinkContentResponse]
-	publishContent     *connect.Client[v1.PublishContentRequest, v1.PublishContentResponse]
+	sendContent        *connect.Client[v1.SendContentRequest, v1.SendContentResponse]
 	getContentSnapshot *connect.Client[v1.GetContentSnapshotRequest, v1.GetContentSnapshotResponse]
-	discardContent     *connect.Client[v1.DiscardContentRequest, v1.DiscardContentResponse]
 }
 
-// PrepareContent calls syntra.v1.AuthoredContentService.PrepareContent.
-func (c *authoredContentServiceClient) PrepareContent(ctx context.Context, req *connect.Request[v1.PrepareContentRequest]) (*connect.Response[v1.PrepareContentResponse], error) {
-	return c.prepareContent.CallUnary(ctx, req)
-}
-
-// LinkContent calls syntra.v1.AuthoredContentService.LinkContent.
-func (c *authoredContentServiceClient) LinkContent(ctx context.Context, req *connect.Request[v1.LinkContentRequest]) (*connect.Response[v1.LinkContentResponse], error) {
-	return c.linkContent.CallUnary(ctx, req)
-}
-
-// PublishContent calls syntra.v1.AuthoredContentService.PublishContent.
-func (c *authoredContentServiceClient) PublishContent(ctx context.Context, req *connect.Request[v1.PublishContentRequest]) (*connect.Response[v1.PublishContentResponse], error) {
-	return c.publishContent.CallUnary(ctx, req)
+// SendContent calls syntra.v1.AuthoredContentService.SendContent.
+func (c *authoredContentServiceClient) SendContent(ctx context.Context, req *connect.Request[v1.SendContentRequest]) (*connect.Response[v1.SendContentResponse], error) {
+	return c.sendContent.CallUnary(ctx, req)
 }
 
 // GetContentSnapshot calls syntra.v1.AuthoredContentService.GetContentSnapshot.
@@ -136,23 +93,15 @@ func (c *authoredContentServiceClient) GetContentSnapshot(ctx context.Context, r
 	return c.getContentSnapshot.CallUnary(ctx, req)
 }
 
-// DiscardContent calls syntra.v1.AuthoredContentService.DiscardContent.
-func (c *authoredContentServiceClient) DiscardContent(ctx context.Context, req *connect.Request[v1.DiscardContentRequest]) (*connect.Response[v1.DiscardContentResponse], error) {
-	return c.discardContent.CallUnary(ctx, req)
-}
-
 // AuthoredContentServiceHandler is an implementation of the syntra.v1.AuthoredContentService
 // service.
 type AuthoredContentServiceHandler interface {
-	PrepareContent(context.Context, *connect.Request[v1.PrepareContentRequest]) (*connect.Response[v1.PrepareContentResponse], error)
-	LinkContent(context.Context, *connect.Request[v1.LinkContentRequest]) (*connect.Response[v1.LinkContentResponse], error)
-	// Agents require PUBLISH capability; the authenticated human author may send
-	// the exact reviewed preparation using its digest and both revision tokens.
-	PublishContent(context.Context, *connect.Request[v1.PublishContentRequest]) (*connect.Response[v1.PublishContentResponse], error)
+	// Publishes the full content and destination in one transaction. Requires the
+	// authenticated human author (replies only) or an agent with PUBLISH
+	// capability. An exact retry returns the original result; the same request_id
+	// with a different request is rejected.
+	SendContent(context.Context, *connect.Request[v1.SendContentRequest]) (*connect.Response[v1.SendContentResponse], error)
 	GetContentSnapshot(context.Context, *connect.Request[v1.GetContentSnapshotRequest]) (*connect.Response[v1.GetContentSnapshotResponse], error)
-	// Requires PREPARE. Deletes the author's own unsent private preparation; discarding the
-	// initial one also removes its pending thread. Never publishes or notifies anyone.
-	DiscardContent(context.Context, *connect.Request[v1.DiscardContentRequest]) (*connect.Response[v1.DiscardContentResponse], error)
 }
 
 // NewAuthoredContentServiceHandler builds an HTTP handler from the service implementation. It
@@ -162,22 +111,10 @@ type AuthoredContentServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewAuthoredContentServiceHandler(svc AuthoredContentServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	authoredContentServiceMethods := v1.File_syntra_v1_content_service_proto.Services().ByName("AuthoredContentService").Methods()
-	authoredContentServicePrepareContentHandler := connect.NewUnaryHandler(
-		AuthoredContentServicePrepareContentProcedure,
-		svc.PrepareContent,
-		connect.WithSchema(authoredContentServiceMethods.ByName("PrepareContent")),
-		connect.WithHandlerOptions(opts...),
-	)
-	authoredContentServiceLinkContentHandler := connect.NewUnaryHandler(
-		AuthoredContentServiceLinkContentProcedure,
-		svc.LinkContent,
-		connect.WithSchema(authoredContentServiceMethods.ByName("LinkContent")),
-		connect.WithHandlerOptions(opts...),
-	)
-	authoredContentServicePublishContentHandler := connect.NewUnaryHandler(
-		AuthoredContentServicePublishContentProcedure,
-		svc.PublishContent,
-		connect.WithSchema(authoredContentServiceMethods.ByName("PublishContent")),
+	authoredContentServiceSendContentHandler := connect.NewUnaryHandler(
+		AuthoredContentServiceSendContentProcedure,
+		svc.SendContent,
+		connect.WithSchema(authoredContentServiceMethods.ByName("SendContent")),
 		connect.WithHandlerOptions(opts...),
 	)
 	authoredContentServiceGetContentSnapshotHandler := connect.NewUnaryHandler(
@@ -186,24 +123,12 @@ func NewAuthoredContentServiceHandler(svc AuthoredContentServiceHandler, opts ..
 		connect.WithSchema(authoredContentServiceMethods.ByName("GetContentSnapshot")),
 		connect.WithHandlerOptions(opts...),
 	)
-	authoredContentServiceDiscardContentHandler := connect.NewUnaryHandler(
-		AuthoredContentServiceDiscardContentProcedure,
-		svc.DiscardContent,
-		connect.WithSchema(authoredContentServiceMethods.ByName("DiscardContent")),
-		connect.WithHandlerOptions(opts...),
-	)
 	return "/syntra.v1.AuthoredContentService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case AuthoredContentServicePrepareContentProcedure:
-			authoredContentServicePrepareContentHandler.ServeHTTP(w, r)
-		case AuthoredContentServiceLinkContentProcedure:
-			authoredContentServiceLinkContentHandler.ServeHTTP(w, r)
-		case AuthoredContentServicePublishContentProcedure:
-			authoredContentServicePublishContentHandler.ServeHTTP(w, r)
+		case AuthoredContentServiceSendContentProcedure:
+			authoredContentServiceSendContentHandler.ServeHTTP(w, r)
 		case AuthoredContentServiceGetContentSnapshotProcedure:
 			authoredContentServiceGetContentSnapshotHandler.ServeHTTP(w, r)
-		case AuthoredContentServiceDiscardContentProcedure:
-			authoredContentServiceDiscardContentHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -213,22 +138,10 @@ func NewAuthoredContentServiceHandler(svc AuthoredContentServiceHandler, opts ..
 // UnimplementedAuthoredContentServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedAuthoredContentServiceHandler struct{}
 
-func (UnimplementedAuthoredContentServiceHandler) PrepareContent(context.Context, *connect.Request[v1.PrepareContentRequest]) (*connect.Response[v1.PrepareContentResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.AuthoredContentService.PrepareContent is not implemented"))
-}
-
-func (UnimplementedAuthoredContentServiceHandler) LinkContent(context.Context, *connect.Request[v1.LinkContentRequest]) (*connect.Response[v1.LinkContentResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.AuthoredContentService.LinkContent is not implemented"))
-}
-
-func (UnimplementedAuthoredContentServiceHandler) PublishContent(context.Context, *connect.Request[v1.PublishContentRequest]) (*connect.Response[v1.PublishContentResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.AuthoredContentService.PublishContent is not implemented"))
+func (UnimplementedAuthoredContentServiceHandler) SendContent(context.Context, *connect.Request[v1.SendContentRequest]) (*connect.Response[v1.SendContentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.AuthoredContentService.SendContent is not implemented"))
 }
 
 func (UnimplementedAuthoredContentServiceHandler) GetContentSnapshot(context.Context, *connect.Request[v1.GetContentSnapshotRequest]) (*connect.Response[v1.GetContentSnapshotResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.AuthoredContentService.GetContentSnapshot is not implemented"))
-}
-
-func (UnimplementedAuthoredContentServiceHandler) DiscardContent(context.Context, *connect.Request[v1.DiscardContentRequest]) (*connect.Response[v1.DiscardContentResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.AuthoredContentService.DiscardContent is not implemented"))
 }

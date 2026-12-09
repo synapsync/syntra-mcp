@@ -167,16 +167,16 @@ func TestAttachmentBindingAndRetainedRetry(t *testing.T) {
 	if err := BindAttachments(q.Content, []AttachmentDescriptor{second, first}); err != nil {
 		t.Fatal(err)
 	}
-	s, err := app.Prepare(t.Context(), q, "")
+	s, err := app.Publish(t.Context(), q)
 	if err != nil || s.GetContent().GetFormatVersion() != ci.AttachmentFormat || !proto.Equal(s.GetContent(), q.Content) {
-		t.Fatalf("v4 prepare: %v", err)
+		t.Fatalf("v4 send: %v", err)
 	}
 	attachment := s.Content.Attachments[0]
 	if attachment.Id != second.ID || !bytes.Equal(attachment.Sha256, bytes.Repeat([]byte{0xbc}, 32)) {
 		t.Fatalf("ordered stored hash mismatch: %v", attachment)
 	}
 	f.mu.Lock()
-	captured := f.attempts[q.RequestId].(*v1.PrepareContentRequest)
+	captured := f.attempts[q.RequestId].(*v1.SendContentRequest)
 	f.mu.Unlock()
 	if !bytes.Equal(captured.ExpectedContentDigest, s.Receipt.ContentDigest) {
 		t.Fatal("digest not sent")

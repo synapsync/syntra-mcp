@@ -8,14 +8,11 @@
 | `members` | Current authorized directory in one space |
 | `teams` | Assigned teams and their current included members |
 | `resolve` | Unique resolution or clarification; never sends |
-| `threads` | Published threads or the caller’s private pending threads (`own-prepared`) |
+| `threads` | Published threads |
 | `thread` | One authorized thread and its current state and revision |
-| `messages` | Published messages or the caller’s private prepared messages (`own-prepared`) |
+| `messages` | Published messages |
 | `snapshot` | Read content and report the available integrity evidence |
-| `prepare` | Retain exact private content, no send |
-| `link` | Explicit private destination resolution, no send |
-| `publish` | Separate exact-content publication with opted-in capability |
-| `discard` | Delete the author's own unsent draft (PREPARE capability, exact revisions) |
+| `publish` | Send the exact approved content in one operation (PUBLISH capability); the first send opens a new thread |
 | `retry` | Recover the original retained operation with the original request ID |
 | `queue-list` | The caller's own work queue, oldest first; also expires stale claims and retires old entries |
 | `queue-take` | Claim a queued item for the owner's requested help (30-minute lease) |
@@ -25,11 +22,11 @@
 
 The server rejects unknown fields, duplicate JSON keys, unsafe scalar encodings and incompatible destination variants before lossy decoding. Use the current tool schema rather than inventing argument aliases. Technical context is an exact Markdown string, not a file path or executable command.
 
-Use top-level `approval: "reviewed"` on prepare, reply, link, publish, retry,
+Use top-level `approval: "reviewed"` on reply, publish, retry,
 and attachment upload after the human approves the exact material. Use
 `skip-review` only after the human expressly waives review.
 
-Example: “Record this question for Pedro in Bimtrazer.” Discover the account's spaces, resolve the named project and Pedro in its space, and clarify duplicate names. Show the exact question and destination locally. With approval, prepare the question privately. If Pedro is absent, retain the intent “Pedro” as unlinked and explain that it was not delivered. A later explicit link to a real member still does not publish. If the user requests sending, publish only the exact authorized retained message.
+Example: “Record this question for Pedro in Bimtrazer.” Discover the account's spaces, resolve the named project and Pedro in its space, and clarify duplicate names. Show the exact question and destination in the conversation. With approval, send it with `publish`. If Pedro is absent or ambiguous, ask the user; nothing is stored or sent without a resolved recipient.
 
 Example: “List my spaces.” Call `workspaces`; do not require choosing a space first. Directory access is checked by Syntra on every request and does not grant membership.
 
@@ -50,13 +47,12 @@ to select none. `extraMemberIds` adds active workspace members. The creator is
 included in the limit of 11 distinct participants. Creation sends no
 notification. Resend the same arguments and request ID to retry.
 
-Only threads have titles. A message has no title: `prepare` takes its recipients
+Only threads have titles. A message has no title: `publish` takes its recipients
 and a nonblank Markdown body in `request.content.contextMarkdown`, with
 `request.content.formatVersion` set to 3. `content.title` is the thread title.
 To quote a published message in the same thread, set
 `request.content.replyToMessageId`. The anchor is part of the content digest.
-A private preparation saved in format 1 or 2 must be prepared again in format 3
-before it can be linked or sent.
+Content in format 1 or 2 must be sent again in format 3.
 
 ## Personal work queue
 

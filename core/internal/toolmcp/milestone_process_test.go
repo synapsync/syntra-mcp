@@ -256,18 +256,18 @@ func TestMilestoneUnsupportedServerAndPermissionDiagnostics(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mcpPrep := toolResult(t, mcp.call(t, "prepare", map[string]any{"request": json.RawMessage(msgRaw), "approval": "skip-review"}), false)
-	if !bytes.Contains(mcpPrep, []byte(preparedID)) {
-		t.Fatalf("MCP prepare failed against server without milestone endpoint: %s", mcpPrep)
+	mcpSent := toolResult(t, mcp.call(t, "publish", map[string]any{"request": json.RawMessage(msgRaw), "approval": "skip-review"}), false)
+	if !bytes.Contains(mcpSent, []byte(messageID)) {
+		t.Fatalf("MCP publish failed against server without milestone endpoint: %s", mcpSent)
 	}
 	cliReq := newRequest()
 	cliRaw, err := protojson.Marshal(cliReq)
 	if err != nil {
 		t.Fatal(err)
 	}
-	cliPrep, err := milestoneCLI(t, f, cliRaw, "prepare", "--file", "-", "--approval", "skip-review")
-	if err != nil || !bytes.Contains(cliPrep, []byte(preparedID)) {
-		t.Fatalf("CLI prepare failed against server without milestone endpoint: %v %s", err, cliPrep)
+	cliSent, err := milestoneCLI(t, f, cliRaw, "publish", "--file", "-", "--approval", "skip-review")
+	if err != nil || !bytes.Contains(cliSent, []byte(messageID)) {
+		t.Fatalf("CLI publish failed against server without milestone endpoint: %v %s", err, cliSent)
 	}
 	denial := func(err error) {
 		f.api.mu.Lock()

@@ -151,9 +151,6 @@ func (a *App) ancestorMessages(ctx context.Context, w string, origin *v1.ThreadF
 				}
 				return nil, a.authoredRPCError(e)
 			}
-			if len(r.Msg.PreparedMessages) != 0 {
-				return nil, errAncestry
-			}
 			for _, m := range r.Msg.Messages {
 				if m == nil || m.WorkspaceId != w || m.ThreadId != origin.ThreadId || !validUUID(m.Id) || seen[m.Id] {
 					return nil, errAncestry

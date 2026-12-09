@@ -25,7 +25,7 @@ func TestRawArgumentGateBeforeLossyDecode(t *testing.T) {
 			t.Fatal("standard omitted empty arguments rejected")
 		}
 	}
-	if _, e := decodeArgs("prepare", []byte(`{"file":"/forbidden","request":{}}`)); e == nil {
+	if _, e := decodeArgs("publish", []byte(`{"file":"/forbidden","request":{}}`)); e == nil {
 		t.Fatal("tool accepted file input")
 	}
 }
