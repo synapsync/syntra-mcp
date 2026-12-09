@@ -20,7 +20,7 @@ import (
 
 func isContentCommand(c string) bool {
 	switch c {
-	case "workspaces", "projects", "teams", "members", "resolve", "prepare", "reply", "link", "publish", "publish-milestone", "discard", "retry", "snapshot", "threads", "thread", "messages", "ancestry", "references", "edit-message", "close-thread", "add-participant", "fork", "upload-attachment", "delete-attachment", "download-attachment":
+	case "workspaces", "projects", "teams", "members", "resolve", "reply", "publish", "publish-milestone", "retry", "snapshot", "threads", "thread", "messages", "ancestry", "references", "edit-message", "close-thread", "add-participant", "fork", "upload-attachment", "delete-attachment", "download-attachment":
 		return true
 	}
 	return toolclient.IsQueueCommand(c)
@@ -52,7 +52,6 @@ func runContent(parent context.Context, args []string) error {
 	revision := f.String("revision", "", "exact revision of the target thread or published message")
 	reason := f.String("reason", "", "close-thread: reason for closure")
 	link := f.String("link", "", "Syntra thread or message link")
-	view := f.String("view", "published", "messages: published or own-prepared")
 	format := f.String("format", "json", "threads or references: json (default) or text")
 	direction := f.String("direction", "incoming", "references: incoming (default) or outgoing")
 	limit := f.Int("limit", 0, "references: page size 1..100 (default 25)")
@@ -106,7 +105,6 @@ func runContent(parent context.Context, args []string) error {
 	case "projects", "members", "threads":
 		allowed["workspace"] = true
 		if args[0] == "threads" {
-			allowed["view"] = true
 			allowed["format"] = true
 		}
 	case "teams":
@@ -114,7 +112,6 @@ func runContent(parent context.Context, args []string) error {
 		allowed["project"] = true
 	case "thread", "messages", "ancestry", "references":
 		if args[0] == "messages" {
-			allowed["view"] = true
 		}
 		if args[0] == "references" {
 			for _, s := range []string{"direction", "limit", "cursor", "json", "format"} {
@@ -173,8 +170,8 @@ func runContent(parent context.Context, args []string) error {
 		for _, s := range []string{"workspace", "thread", "message", "context-file", "attachment-json"} {
 			allowed[s] = true
 		}
-	case "prepare":
-		for _, s := range []string{"file", "base", "template", "workspace", "project", "thread", "message", "attachment-json"} {
+	case "publish":
+		for _, s := range []string{"file", "template", "workspace", "project", "thread", "message", "attachment-json"} {
 			allowed[s] = true
 		}
 	default:
@@ -244,8 +241,8 @@ func runContent(parent context.Context, args []string) error {
 		return optionError(args[0], nil)
 	}
 	if messageSet && args[0] != "fork" {
-		if args[0] == "prepare" && *template != "reply" {
-			return errors.New("--message requires --template reply for prepare; in a request file use content.replyToMessageId")
+		if args[0] == "publish" && *template != "reply" {
+			return errors.New("--message requires --template reply for publish; in a request file use content.replyToMessageId")
 		}
 		if err := toolclient.ValidateReplyAnchor("--message", *thread, *messageID); err != nil {
 			return err
@@ -277,25 +274,19 @@ func runContent(parent context.Context, args []string) error {
 	defer cancel()
 	var target proto.Message
 	switch args[0] {
-	case "prepare":
+	case "publish":
 		if *template == "" {
-			target = &v1.PrepareContentRequest{}
-		} else if *file != "" || *base != "" || len(uploads) != 0 {
-			return errors.New("--template cannot be combined with --file, --base or --attachment-json")
+			target = &v1.SendContentRequest{}
+		} else if *file != "" || len(uploads) != 0 {
+			return errors.New("--template cannot be combined with --file or --attachment-json")
 		} else if err := toolclient.ValidateTemplateInput(*template, *workspace, *project, *thread); err != nil {
 			return err
 		}
-	case "link":
-		target = &v1.LinkContentRequest{}
-	case "publish":
-		target = &v1.PublishContentRequest{}
 	case "publish-milestone":
 		if err := toolclient.ValidateOperationApproval(args[0], *approval); err != nil {
 			return err
 		}
 		target = &v1.PublishMilestoneFromToolRequest{}
-	case "discard":
-		target = &v1.DiscardContentRequest{}
 	case "snapshot":
 		target = &v1.GetContentSnapshotRequest{}
 	}
@@ -314,7 +305,7 @@ func runContent(parent context.Context, args []string) error {
 		if q, ok := target.(*v1.PublishMilestoneFromToolRequest); ok {
 			q.OutboundApproval = *approval
 		}
-		if q, ok := target.(*v1.PrepareContentRequest); ok && len(uploads) > 0 {
+		if q, ok := target.(*v1.SendContentRequest); ok && len(uploads) > 0 {
 			if err = toolclient.BindAttachments(q.Content, uploads); err != nil {
 				return err
 			}
@@ -332,7 +323,7 @@ func runContent(parent context.Context, args []string) error {
 		if err != nil {
 			return err
 		}
-		replyOpts = replyOptions{Workspace: *workspace, ThreadID: *thread, MessageID: *messageID, ContextMarkdown: string(data), Uploads: uploads, Approval: *approval}
+		replyOpts = replyOptions{Workspace: *workspace, ThreadID: *thread, MessageID: *messageID, ContextMarkdown: string(data), Uploads: uploads}
 		return toolclient.ValidateReplyInput(*workspace, *thread, replyOpts.ContextMarkdown)
 	}
 	if args[0] == "reply" {
@@ -429,13 +420,9 @@ func runContent(parent context.Context, args []string) error {
 	}
 	if args[0] == "reply" {
 		replyOpts.Account = p.AccountID
-		replyOpts.ProfileDir = *dir
 		return reply(ctx, app, replyOpts)
 	}
-	if args[0] == "prepare" && *template != "" {
-		if *file != "" || *base != "" {
-			return errors.New("--template cannot be combined with --file or --base")
-		}
+	if args[0] == "publish" && *template != "" {
 		if *template == "reply" {
 			t, err := app.Thread(ctx, *workspace, *thread)
 			if err != nil {
@@ -483,11 +470,6 @@ func runContent(parent context.Context, args []string) error {
 		}
 	case "threads":
 		v := v1.ThreadVisibility_THREAD_VISIBILITY_PUBLISHED
-		if *view == "own-prepared" {
-			v = v1.ThreadVisibility_THREAD_VISIBILITY_OWN_PREPARED
-		} else if *view != "published" {
-			return errors.New("invalid explicit thread view")
-		}
 		rows, err := app.Threads(ctx, *workspace, v)
 		e = err
 		if e == nil && *format == "text" {
@@ -498,11 +480,6 @@ func runContent(parent context.Context, args []string) error {
 		}
 	case "messages":
 		v := v1.MessageView_MESSAGE_VIEW_PUBLISHED
-		if *view == "own-prepared" {
-			v = v1.MessageView_MESSAGE_VIEW_OWN_PREPARED
-		} else if *view != "published" {
-			return errors.New("invalid explicit message view")
-		}
 		message, e = app.Messages(ctx, *workspace, *thread, v)
 	case "ancestry":
 		result, e = app.Ancestry(ctx, *workspace, *thread)
@@ -561,16 +538,10 @@ func runContent(parent context.Context, args []string) error {
 	default:
 
 		switch q := target.(type) {
-		case *v1.PrepareContentRequest:
-			message, e = app.Prepare(ctx, q, *base)
-		case *v1.LinkContentRequest:
-			message, e = app.Link(ctx, q, *base)
-		case *v1.PublishContentRequest:
-			message, e = app.Publish(ctx, q, *base)
+		case *v1.SendContentRequest:
+			message, e = app.Publish(ctx, q)
 		case *v1.PublishMilestoneFromToolRequest:
 			result, e = app.PublishMilestone(ctx, q)
-		case *v1.DiscardContentRequest:
-			message, e = app.Discard(ctx, q)
 		case *v1.GetContentSnapshotRequest:
 			var s *toolclient.VerifiedSnapshot
 			s, e = app.Snapshot(ctx, q, *base)

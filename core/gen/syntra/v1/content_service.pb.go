@@ -21,115 +21,34 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// Required together when replacing/linking/publishing a private prepared message.
-// Digest refers to the prior exact content, not the new replacement.
-type PreparedContentExpectation struct {
-	state                           protoimpl.MessageState `protogen:"open.v1"`
-	ThreadId                        string                 `protobuf:"bytes,1,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
-	PreparedMessageId               string                 `protobuf:"bytes,2,opt,name=prepared_message_id,json=preparedMessageId,proto3" json:"prepared_message_id,omitempty"`
-	ExpectedThreadRevision          string                 `protobuf:"bytes,3,opt,name=expected_thread_revision,json=expectedThreadRevision,proto3" json:"expected_thread_revision,omitempty"`
-	ExpectedPreparedMessageRevision string                 `protobuf:"bytes,4,opt,name=expected_prepared_message_revision,json=expectedPreparedMessageRevision,proto3" json:"expected_prepared_message_revision,omitempty"`
-	ExpectedContentDigest           []byte                 `protobuf:"bytes,5,opt,name=expected_content_digest,json=expectedContentDigest,proto3" json:"expected_content_digest,omitempty"`
-	unknownFields                   protoimpl.UnknownFields
-	sizeCache                       protoimpl.SizeCache
-}
-
-func (x *PreparedContentExpectation) Reset() {
-	*x = PreparedContentExpectation{}
-	mi := &file_syntra_v1_content_service_proto_msgTypes[0]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *PreparedContentExpectation) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*PreparedContentExpectation) ProtoMessage() {}
-
-func (x *PreparedContentExpectation) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_content_service_proto_msgTypes[0]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use PreparedContentExpectation.ProtoReflect.Descriptor instead.
-func (*PreparedContentExpectation) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_content_service_proto_rawDescGZIP(), []int{0}
-}
-
-func (x *PreparedContentExpectation) GetThreadId() string {
-	if x != nil {
-		return x.ThreadId
-	}
-	return ""
-}
-
-func (x *PreparedContentExpectation) GetPreparedMessageId() string {
-	if x != nil {
-		return x.PreparedMessageId
-	}
-	return ""
-}
-
-func (x *PreparedContentExpectation) GetExpectedThreadRevision() string {
-	if x != nil {
-		return x.ExpectedThreadRevision
-	}
-	return ""
-}
-
-func (x *PreparedContentExpectation) GetExpectedPreparedMessageRevision() string {
-	if x != nil {
-		return x.ExpectedPreparedMessageRevision
-	}
-	return ""
-}
-
-func (x *PreparedContentExpectation) GetExpectedContentDigest() []byte {
-	if x != nil {
-		return x.ExpectedContentDigest
-	}
-	return nil
-}
-
-// Requires PREPARE. No publication, delivery or recipient-side receipt.
-// New initial: existing_thread_id and update absent, thread revision absent.
-// New reply: existing_thread_id and thread revision present, update absent.
-// Replacement: update present, thread revision absent (contained in update).
-type PrepareContentRequest struct {
-	state                  protoimpl.MessageState      `protogen:"open.v1"`
-	Content                *AuthoredContent            `protobuf:"bytes,1,opt,name=content,proto3" json:"content,omitempty"`
-	ExpectedContentDigest  []byte                      `protobuf:"bytes,2,opt,name=expected_content_digest,json=expectedContentDigest,proto3" json:"expected_content_digest,omitempty"`
-	RequestId              string                      `protobuf:"bytes,3,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	ExpectedThreadRevision *string                     `protobuf:"bytes,4,opt,name=expected_thread_revision,json=expectedThreadRevision,proto3,oneof" json:"expected_thread_revision,omitempty"`
-	Update                 *PreparedContentExpectation `protobuf:"bytes,5,opt,name=update,proto3" json:"update,omitempty"`
-	ClientReported         *ClientReportedProvenance   `protobuf:"bytes,6,opt,name=client_reported,json=clientReported,proto3" json:"client_reported,omitempty"`
+// New thread: content.existing_thread_id and expected_thread_revision absent.
+// Reply: both present. The destination must name deliverable recipients.
+type SendContentRequest struct {
+	state                  protoimpl.MessageState    `protogen:"open.v1"`
+	Content                *AuthoredContent          `protobuf:"bytes,1,opt,name=content,proto3" json:"content,omitempty"`
+	ExpectedContentDigest  []byte                    `protobuf:"bytes,2,opt,name=expected_content_digest,json=expectedContentDigest,proto3" json:"expected_content_digest,omitempty"`
+	RequestId              string                    `protobuf:"bytes,3,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	ExpectedThreadRevision *string                   `protobuf:"bytes,4,opt,name=expected_thread_revision,json=expectedThreadRevision,proto3,oneof" json:"expected_thread_revision,omitempty"`
+	ClientReported         *ClientReportedProvenance `protobuf:"bytes,5,opt,name=client_reported,json=clientReported,proto3" json:"client_reported,omitempty"`
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
 }
 
-func (x *PrepareContentRequest) Reset() {
-	*x = PrepareContentRequest{}
-	mi := &file_syntra_v1_content_service_proto_msgTypes[1]
+func (x *SendContentRequest) Reset() {
+	*x = SendContentRequest{}
+	mi := &file_syntra_v1_content_service_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *PrepareContentRequest) String() string {
+func (x *SendContentRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*PrepareContentRequest) ProtoMessage() {}
+func (*SendContentRequest) ProtoMessage() {}
 
-func (x *PrepareContentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_content_service_proto_msgTypes[1]
+func (x *SendContentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_syntra_v1_content_service_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -140,75 +59,68 @@ func (x *PrepareContentRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use PrepareContentRequest.ProtoReflect.Descriptor instead.
-func (*PrepareContentRequest) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_content_service_proto_rawDescGZIP(), []int{1}
+// Deprecated: Use SendContentRequest.ProtoReflect.Descriptor instead.
+func (*SendContentRequest) Descriptor() ([]byte, []int) {
+	return file_syntra_v1_content_service_proto_rawDescGZIP(), []int{0}
 }
 
-func (x *PrepareContentRequest) GetContent() *AuthoredContent {
+func (x *SendContentRequest) GetContent() *AuthoredContent {
 	if x != nil {
 		return x.Content
 	}
 	return nil
 }
 
-func (x *PrepareContentRequest) GetExpectedContentDigest() []byte {
+func (x *SendContentRequest) GetExpectedContentDigest() []byte {
 	if x != nil {
 		return x.ExpectedContentDigest
 	}
 	return nil
 }
 
-func (x *PrepareContentRequest) GetRequestId() string {
+func (x *SendContentRequest) GetRequestId() string {
 	if x != nil {
 		return x.RequestId
 	}
 	return ""
 }
 
-func (x *PrepareContentRequest) GetExpectedThreadRevision() string {
+func (x *SendContentRequest) GetExpectedThreadRevision() string {
 	if x != nil && x.ExpectedThreadRevision != nil {
 		return *x.ExpectedThreadRevision
 	}
 	return ""
 }
 
-func (x *PrepareContentRequest) GetUpdate() *PreparedContentExpectation {
-	if x != nil {
-		return x.Update
-	}
-	return nil
-}
-
-func (x *PrepareContentRequest) GetClientReported() *ClientReportedProvenance {
+func (x *SendContentRequest) GetClientReported() *ClientReportedProvenance {
 	if x != nil {
 		return x.ClientReported
 	}
 	return nil
 }
 
-type PrepareContentResponse struct {
+type SendContentResponse struct {
 	state         protoimpl.MessageState   `protogen:"open.v1"`
 	Snapshot      *AuthoredContentSnapshot `protobuf:"bytes,1,opt,name=snapshot,proto3" json:"snapshot,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *PrepareContentResponse) Reset() {
-	*x = PrepareContentResponse{}
-	mi := &file_syntra_v1_content_service_proto_msgTypes[2]
+func (x *SendContentResponse) Reset() {
+	*x = SendContentResponse{}
+	mi := &file_syntra_v1_content_service_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *PrepareContentResponse) String() string {
+func (x *SendContentResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*PrepareContentResponse) ProtoMessage() {}
+func (*SendContentResponse) ProtoMessage() {}
 
-func (x *PrepareContentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_content_service_proto_msgTypes[2]
+func (x *SendContentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_syntra_v1_content_service_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -219,282 +131,33 @@ func (x *PrepareContentResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use PrepareContentResponse.ProtoReflect.Descriptor instead.
-func (*PrepareContentResponse) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_content_service_proto_rawDescGZIP(), []int{2}
+// Deprecated: Use SendContentResponse.ProtoReflect.Descriptor instead.
+func (*SendContentResponse) Descriptor() ([]byte, []int) {
+	return file_syntra_v1_content_service_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *PrepareContentResponse) GetSnapshot() *AuthoredContentSnapshot {
+func (x *SendContentResponse) GetSnapshot() *AuthoredContentSnapshot {
 	if x != nil {
 		return x.Snapshot
 	}
 	return nil
 }
 
-// Requires PREPARE. Only unlinked -> linked; preserves every other envelope
-// field including original intent. Never sends. Both old and new digests bind.
-type LinkContentRequest struct {
-	state                 protoimpl.MessageState      `protogen:"open.v1"`
-	Current               *PreparedContentExpectation `protobuf:"bytes,1,opt,name=current,proto3" json:"current,omitempty"`
-	LinkedContent         *AuthoredContent            `protobuf:"bytes,2,opt,name=linked_content,json=linkedContent,proto3" json:"linked_content,omitempty"`
-	ExpectedContentDigest []byte                      `protobuf:"bytes,3,opt,name=expected_content_digest,json=expectedContentDigest,proto3" json:"expected_content_digest,omitempty"`
-	RequestId             string                      `protobuf:"bytes,4,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	ClientReported        *ClientReportedProvenance   `protobuf:"bytes,5,opt,name=client_reported,json=clientReported,proto3" json:"client_reported,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
-}
-
-func (x *LinkContentRequest) Reset() {
-	*x = LinkContentRequest{}
-	mi := &file_syntra_v1_content_service_proto_msgTypes[3]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *LinkContentRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*LinkContentRequest) ProtoMessage() {}
-
-func (x *LinkContentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_content_service_proto_msgTypes[3]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use LinkContentRequest.ProtoReflect.Descriptor instead.
-func (*LinkContentRequest) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_content_service_proto_rawDescGZIP(), []int{3}
-}
-
-func (x *LinkContentRequest) GetCurrent() *PreparedContentExpectation {
-	if x != nil {
-		return x.Current
-	}
-	return nil
-}
-
-func (x *LinkContentRequest) GetLinkedContent() *AuthoredContent {
-	if x != nil {
-		return x.LinkedContent
-	}
-	return nil
-}
-
-func (x *LinkContentRequest) GetExpectedContentDigest() []byte {
-	if x != nil {
-		return x.ExpectedContentDigest
-	}
-	return nil
-}
-
-func (x *LinkContentRequest) GetRequestId() string {
-	if x != nil {
-		return x.RequestId
-	}
-	return ""
-}
-
-func (x *LinkContentRequest) GetClientReported() *ClientReportedProvenance {
-	if x != nil {
-		return x.ClientReported
-	}
-	return nil
-}
-
-type LinkContentResponse struct {
-	state         protoimpl.MessageState   `protogen:"open.v1"`
-	Snapshot      *AuthoredContentSnapshot `protobuf:"bytes,1,opt,name=snapshot,proto3" json:"snapshot,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *LinkContentResponse) Reset() {
-	*x = LinkContentResponse{}
-	mi := &file_syntra_v1_content_service_proto_msgTypes[4]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *LinkContentResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*LinkContentResponse) ProtoMessage() {}
-
-func (x *LinkContentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_content_service_proto_msgTypes[4]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use LinkContentResponse.ProtoReflect.Descriptor instead.
-func (*LinkContentResponse) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_content_service_proto_rawDescGZIP(), []int{4}
-}
-
-func (x *LinkContentResponse) GetSnapshot() *AuthoredContentSnapshot {
-	if x != nil {
-		return x.Snapshot
-	}
-	return nil
-}
-
-// Requires the authenticated human author or an agent with PUBLISH capability,
-// a linked active member, current authorization and both CAS tokens. Closed
-// threads reject publication. No implicit approval field.
-type PublishContentRequest struct {
-	state                protoimpl.MessageState      `protogen:"open.v1"`
-	WorkspaceId          string                      `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
-	ExpectedAuthorUserId string                      `protobuf:"bytes,2,opt,name=expected_author_user_id,json=expectedAuthorUserId,proto3" json:"expected_author_user_id,omitempty"`
-	Current              *PreparedContentExpectation `protobuf:"bytes,3,opt,name=current,proto3" json:"current,omitempty"`
-	RequestId            string                      `protobuf:"bytes,4,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	ClientReported       *ClientReportedProvenance   `protobuf:"bytes,5,opt,name=client_reported,json=clientReported,proto3" json:"client_reported,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
-}
-
-func (x *PublishContentRequest) Reset() {
-	*x = PublishContentRequest{}
-	mi := &file_syntra_v1_content_service_proto_msgTypes[5]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *PublishContentRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*PublishContentRequest) ProtoMessage() {}
-
-func (x *PublishContentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_content_service_proto_msgTypes[5]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use PublishContentRequest.ProtoReflect.Descriptor instead.
-func (*PublishContentRequest) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_content_service_proto_rawDescGZIP(), []int{5}
-}
-
-func (x *PublishContentRequest) GetWorkspaceId() string {
-	if x != nil {
-		return x.WorkspaceId
-	}
-	return ""
-}
-
-func (x *PublishContentRequest) GetExpectedAuthorUserId() string {
-	if x != nil {
-		return x.ExpectedAuthorUserId
-	}
-	return ""
-}
-
-func (x *PublishContentRequest) GetCurrent() *PreparedContentExpectation {
-	if x != nil {
-		return x.Current
-	}
-	return nil
-}
-
-func (x *PublishContentRequest) GetRequestId() string {
-	if x != nil {
-		return x.RequestId
-	}
-	return ""
-}
-
-func (x *PublishContentRequest) GetClientReported() *ClientReportedProvenance {
-	if x != nil {
-		return x.ClientReported
-	}
-	return nil
-}
-
-type PublishContentResponse struct {
-	state         protoimpl.MessageState   `protogen:"open.v1"`
-	Snapshot      *AuthoredContentSnapshot `protobuf:"bytes,1,opt,name=snapshot,proto3" json:"snapshot,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *PublishContentResponse) Reset() {
-	*x = PublishContentResponse{}
-	mi := &file_syntra_v1_content_service_proto_msgTypes[6]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *PublishContentResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*PublishContentResponse) ProtoMessage() {}
-
-func (x *PublishContentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_content_service_proto_msgTypes[6]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use PublishContentResponse.ProtoReflect.Descriptor instead.
-func (*PublishContentResponse) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_content_service_proto_rawDescGZIP(), []int{6}
-}
-
-func (x *PublishContentResponse) GetSnapshot() *AuthoredContentSnapshot {
-	if x != nil {
-		return x.Snapshot
-	}
-	return nil
-}
-
-// Immutable result of one accepted mutation; its receipt never changes on retry.
+// Immutable result of one accepted send; its receipt never changes on retry.
 // IDs/revisions are outside the exact original authored envelope.
 type AuthoredContentSnapshot struct {
-	state          protoimpl.MessageState    `protogen:"open.v1"`
-	Content        *AuthoredContent          `protobuf:"bytes,1,opt,name=content,proto3" json:"content,omitempty"`
-	Receipt        *ContentProvenanceReceipt `protobuf:"bytes,2,opt,name=receipt,proto3" json:"receipt,omitempty"`
-	ThreadRevision string                    `protobuf:"bytes,3,opt,name=thread_revision,json=threadRevision,proto3" json:"thread_revision,omitempty"`
-	// Types that are valid to be assigned to Record:
-	//
-	//	*AuthoredContentSnapshot_PreparedMessage
-	//	*AuthoredContentSnapshot_PublishedMessageId
-	Record        isAuthoredContentSnapshot_Record `protobuf_oneof:"record"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state              protoimpl.MessageState    `protogen:"open.v1"`
+	Content            *AuthoredContent          `protobuf:"bytes,1,opt,name=content,proto3" json:"content,omitempty"`
+	Receipt            *ContentProvenanceReceipt `protobuf:"bytes,2,opt,name=receipt,proto3" json:"receipt,omitempty"`
+	ThreadRevision     string                    `protobuf:"bytes,3,opt,name=thread_revision,json=threadRevision,proto3" json:"thread_revision,omitempty"`
+	PublishedMessageId string                    `protobuf:"bytes,5,opt,name=published_message_id,json=publishedMessageId,proto3" json:"published_message_id,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *AuthoredContentSnapshot) Reset() {
 	*x = AuthoredContentSnapshot{}
-	mi := &file_syntra_v1_content_service_proto_msgTypes[7]
+	mi := &file_syntra_v1_content_service_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -506,7 +169,7 @@ func (x *AuthoredContentSnapshot) String() string {
 func (*AuthoredContentSnapshot) ProtoMessage() {}
 
 func (x *AuthoredContentSnapshot) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_content_service_proto_msgTypes[7]
+	mi := &file_syntra_v1_content_service_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -519,7 +182,7 @@ func (x *AuthoredContentSnapshot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AuthoredContentSnapshot.ProtoReflect.Descriptor instead.
 func (*AuthoredContentSnapshot) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_content_service_proto_rawDescGZIP(), []int{7}
+	return file_syntra_v1_content_service_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *AuthoredContentSnapshot) GetContent() *AuthoredContent {
@@ -543,117 +206,27 @@ func (x *AuthoredContentSnapshot) GetThreadRevision() string {
 	return ""
 }
 
-func (x *AuthoredContentSnapshot) GetRecord() isAuthoredContentSnapshot_Record {
-	if x != nil {
-		return x.Record
-	}
-	return nil
-}
-
-func (x *AuthoredContentSnapshot) GetPreparedMessage() *PrivateContentRevision {
-	if x != nil {
-		if x, ok := x.Record.(*AuthoredContentSnapshot_PreparedMessage); ok {
-			return x.PreparedMessage
-		}
-	}
-	return nil
-}
-
 func (x *AuthoredContentSnapshot) GetPublishedMessageId() string {
 	if x != nil {
-		if x, ok := x.Record.(*AuthoredContentSnapshot_PublishedMessageId); ok {
-			return x.PublishedMessageId
-		}
+		return x.PublishedMessageId
 	}
 	return ""
 }
 
-type isAuthoredContentSnapshot_Record interface {
-	isAuthoredContentSnapshot_Record()
-}
-
-type AuthoredContentSnapshot_PreparedMessage struct {
-	PreparedMessage *PrivateContentRevision `protobuf:"bytes,4,opt,name=prepared_message,json=preparedMessage,proto3,oneof"`
-}
-
-type AuthoredContentSnapshot_PublishedMessageId struct {
-	PublishedMessageId string `protobuf:"bytes,5,opt,name=published_message_id,json=publishedMessageId,proto3,oneof"`
-}
-
-func (*AuthoredContentSnapshot_PreparedMessage) isAuthoredContentSnapshot_Record() {}
-
-func (*AuthoredContentSnapshot_PublishedMessageId) isAuthoredContentSnapshot_Record() {}
-
-type PrivateContentRevision struct {
-	state             protoimpl.MessageState `protogen:"open.v1"`
-	PreparedMessageId string                 `protobuf:"bytes,1,opt,name=prepared_message_id,json=preparedMessageId,proto3" json:"prepared_message_id,omitempty"`
-	Revision          string                 `protobuf:"bytes,2,opt,name=revision,proto3" json:"revision,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
-}
-
-func (x *PrivateContentRevision) Reset() {
-	*x = PrivateContentRevision{}
-	mi := &file_syntra_v1_content_service_proto_msgTypes[8]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *PrivateContentRevision) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*PrivateContentRevision) ProtoMessage() {}
-
-func (x *PrivateContentRevision) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_content_service_proto_msgTypes[8]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use PrivateContentRevision.ProtoReflect.Descriptor instead.
-func (*PrivateContentRevision) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_content_service_proto_rawDescGZIP(), []int{8}
-}
-
-func (x *PrivateContentRevision) GetPreparedMessageId() string {
-	if x != nil {
-		return x.PreparedMessageId
-	}
-	return ""
-}
-
-func (x *PrivateContentRevision) GetRevision() string {
-	if x != nil {
-		return x.Revision
-	}
-	return ""
-}
-
-// READ. Private snapshots are owner-only and require exact retained revision;
-// published IDs address immutable content. Missing/foreign resources are hidden.
+// READ. Published ids address immutable content; missing or foreign resources
+// are hidden.
 type GetContentSnapshotRequest struct {
-	state       protoimpl.MessageState `protogen:"open.v1"`
-	WorkspaceId string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
-	ThreadId    string                 `protobuf:"bytes,2,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
-	// Types that are valid to be assigned to Record:
-	//
-	//	*GetContentSnapshotRequest_PreparedMessage
-	//	*GetContentSnapshotRequest_PublishedMessageId
-	Record        isGetContentSnapshotRequest_Record `protobuf_oneof:"record"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId        string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	ThreadId           string                 `protobuf:"bytes,2,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
+	PublishedMessageId string                 `protobuf:"bytes,4,opt,name=published_message_id,json=publishedMessageId,proto3" json:"published_message_id,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *GetContentSnapshotRequest) Reset() {
 	*x = GetContentSnapshotRequest{}
-	mi := &file_syntra_v1_content_service_proto_msgTypes[9]
+	mi := &file_syntra_v1_content_service_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -665,7 +238,7 @@ func (x *GetContentSnapshotRequest) String() string {
 func (*GetContentSnapshotRequest) ProtoMessage() {}
 
 func (x *GetContentSnapshotRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_content_service_proto_msgTypes[9]
+	mi := &file_syntra_v1_content_service_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -678,7 +251,7 @@ func (x *GetContentSnapshotRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetContentSnapshotRequest.ProtoReflect.Descriptor instead.
 func (*GetContentSnapshotRequest) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_content_service_proto_rawDescGZIP(), []int{9}
+	return file_syntra_v1_content_service_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *GetContentSnapshotRequest) GetWorkspaceId() string {
@@ -695,67 +268,27 @@ func (x *GetContentSnapshotRequest) GetThreadId() string {
 	return ""
 }
 
-func (x *GetContentSnapshotRequest) GetRecord() isGetContentSnapshotRequest_Record {
-	if x != nil {
-		return x.Record
-	}
-	return nil
-}
-
-func (x *GetContentSnapshotRequest) GetPreparedMessage() *PrivateContentRevision {
-	if x != nil {
-		if x, ok := x.Record.(*GetContentSnapshotRequest_PreparedMessage); ok {
-			return x.PreparedMessage
-		}
-	}
-	return nil
-}
-
 func (x *GetContentSnapshotRequest) GetPublishedMessageId() string {
 	if x != nil {
-		if x, ok := x.Record.(*GetContentSnapshotRequest_PublishedMessageId); ok {
-			return x.PublishedMessageId
-		}
+		return x.PublishedMessageId
 	}
 	return ""
 }
 
-type isGetContentSnapshotRequest_Record interface {
-	isGetContentSnapshotRequest_Record()
-}
-
-type GetContentSnapshotRequest_PreparedMessage struct {
-	PreparedMessage *PrivateContentRevision `protobuf:"bytes,3,opt,name=prepared_message,json=preparedMessage,proto3,oneof"`
-}
-
-type GetContentSnapshotRequest_PublishedMessageId struct {
-	PublishedMessageId string `protobuf:"bytes,4,opt,name=published_message_id,json=publishedMessageId,proto3,oneof"`
-}
-
-func (*GetContentSnapshotRequest_PreparedMessage) isGetContentSnapshotRequest_Record() {}
-
-func (*GetContentSnapshotRequest_PublishedMessageId) isGetContentSnapshotRequest_Record() {}
-
 // Current authorized message record, with optional retained authored evidence.
-// current_prepared_message is the current persisted version; authored may identify
-// an exact historical revision requested by the caller. No digest is invented
-// for messages that have no retained authored envelope.
+// No digest is invented for messages that have no retained authored envelope.
 type GetContentSnapshotResponse struct {
-	state    protoimpl.MessageState   `protogen:"open.v1"`
-	Authored *AuthoredContentSnapshot `protobuf:"bytes,1,opt,name=authored,proto3" json:"authored,omitempty"`
-	Thread   *Thread                  `protobuf:"bytes,2,opt,name=thread,proto3" json:"thread,omitempty"`
-	// Types that are valid to be assigned to Record:
-	//
-	//	*GetContentSnapshotResponse_CurrentPreparedMessage
-	//	*GetContentSnapshotResponse_PublishedMessage
-	Record        isGetContentSnapshotResponse_Record `protobuf_oneof:"record"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state            protoimpl.MessageState   `protogen:"open.v1"`
+	Authored         *AuthoredContentSnapshot `protobuf:"bytes,1,opt,name=authored,proto3" json:"authored,omitempty"`
+	Thread           *Thread                  `protobuf:"bytes,2,opt,name=thread,proto3" json:"thread,omitempty"`
+	PublishedMessage *PublishedMessage        `protobuf:"bytes,4,opt,name=published_message,json=publishedMessage,proto3" json:"published_message,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *GetContentSnapshotResponse) Reset() {
 	*x = GetContentSnapshotResponse{}
-	mi := &file_syntra_v1_content_service_proto_msgTypes[10]
+	mi := &file_syntra_v1_content_service_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -767,7 +300,7 @@ func (x *GetContentSnapshotResponse) String() string {
 func (*GetContentSnapshotResponse) ProtoMessage() {}
 
 func (x *GetContentSnapshotResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_content_service_proto_msgTypes[10]
+	mi := &file_syntra_v1_content_service_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -780,7 +313,7 @@ func (x *GetContentSnapshotResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetContentSnapshotResponse.ProtoReflect.Descriptor instead.
 func (*GetContentSnapshotResponse) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_content_service_proto_rawDescGZIP(), []int{10}
+	return file_syntra_v1_content_service_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *GetContentSnapshotResponse) GetAuthored() *AuthoredContentSnapshot {
@@ -797,264 +330,44 @@ func (x *GetContentSnapshotResponse) GetThread() *Thread {
 	return nil
 }
 
-func (x *GetContentSnapshotResponse) GetRecord() isGetContentSnapshotResponse_Record {
-	if x != nil {
-		return x.Record
-	}
-	return nil
-}
-
-func (x *GetContentSnapshotResponse) GetCurrentPreparedMessage() *PreparedMessage {
-	if x != nil {
-		if x, ok := x.Record.(*GetContentSnapshotResponse_CurrentPreparedMessage); ok {
-			return x.CurrentPreparedMessage
-		}
-	}
-	return nil
-}
-
 func (x *GetContentSnapshotResponse) GetPublishedMessage() *PublishedMessage {
 	if x != nil {
-		if x, ok := x.Record.(*GetContentSnapshotResponse_PublishedMessage); ok {
-			return x.PublishedMessage
-		}
+		return x.PublishedMessage
 	}
 	return nil
-}
-
-type isGetContentSnapshotResponse_Record interface {
-	isGetContentSnapshotResponse_Record()
-}
-
-type GetContentSnapshotResponse_CurrentPreparedMessage struct {
-	CurrentPreparedMessage *PreparedMessage `protobuf:"bytes,3,opt,name=current_prepared_message,json=currentPreparedMessage,proto3,oneof"`
-}
-
-type GetContentSnapshotResponse_PublishedMessage struct {
-	PublishedMessage *PublishedMessage `protobuf:"bytes,4,opt,name=published_message,json=publishedMessage,proto3,oneof"`
-}
-
-func (*GetContentSnapshotResponse_CurrentPreparedMessage) isGetContentSnapshotResponse_Record() {}
-
-func (*GetContentSnapshotResponse_PublishedMessage) isGetContentSnapshotResponse_Record() {}
-
-// Both exact revisions bind (stale values fail Aborted without deleting). The request id
-// makes an exact retry return the original outcome.
-type DiscardContentRequest struct {
-	state                           protoimpl.MessageState `protogen:"open.v1"`
-	WorkspaceId                     string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
-	ThreadId                        string                 `protobuf:"bytes,2,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
-	PreparedMessageId               string                 `protobuf:"bytes,3,opt,name=prepared_message_id,json=preparedMessageId,proto3" json:"prepared_message_id,omitempty"`
-	ExpectedThreadRevision          string                 `protobuf:"bytes,4,opt,name=expected_thread_revision,json=expectedThreadRevision,proto3" json:"expected_thread_revision,omitempty"`
-	ExpectedPreparedMessageRevision string                 `protobuf:"bytes,5,opt,name=expected_prepared_message_revision,json=expectedPreparedMessageRevision,proto3" json:"expected_prepared_message_revision,omitempty"`
-	RequestId                       string                 `protobuf:"bytes,6,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	unknownFields                   protoimpl.UnknownFields
-	sizeCache                       protoimpl.SizeCache
-}
-
-func (x *DiscardContentRequest) Reset() {
-	*x = DiscardContentRequest{}
-	mi := &file_syntra_v1_content_service_proto_msgTypes[11]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *DiscardContentRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*DiscardContentRequest) ProtoMessage() {}
-
-func (x *DiscardContentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_content_service_proto_msgTypes[11]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use DiscardContentRequest.ProtoReflect.Descriptor instead.
-func (*DiscardContentRequest) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_content_service_proto_rawDescGZIP(), []int{11}
-}
-
-func (x *DiscardContentRequest) GetWorkspaceId() string {
-	if x != nil {
-		return x.WorkspaceId
-	}
-	return ""
-}
-
-func (x *DiscardContentRequest) GetThreadId() string {
-	if x != nil {
-		return x.ThreadId
-	}
-	return ""
-}
-
-func (x *DiscardContentRequest) GetPreparedMessageId() string {
-	if x != nil {
-		return x.PreparedMessageId
-	}
-	return ""
-}
-
-func (x *DiscardContentRequest) GetExpectedThreadRevision() string {
-	if x != nil {
-		return x.ExpectedThreadRevision
-	}
-	return ""
-}
-
-func (x *DiscardContentRequest) GetExpectedPreparedMessageRevision() string {
-	if x != nil {
-		return x.ExpectedPreparedMessageRevision
-	}
-	return ""
-}
-
-func (x *DiscardContentRequest) GetRequestId() string {
-	if x != nil {
-		return x.RequestId
-	}
-	return ""
-}
-
-type DiscardContentResponse struct {
-	state             protoimpl.MessageState `protogen:"open.v1"`
-	PreparedMessageId string                 `protobuf:"bytes,1,opt,name=prepared_message_id,json=preparedMessageId,proto3" json:"prepared_message_id,omitempty"`
-	ThreadDiscarded   bool                   `protobuf:"varint,2,opt,name=thread_discarded,json=threadDiscarded,proto3" json:"thread_discarded,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
-}
-
-func (x *DiscardContentResponse) Reset() {
-	*x = DiscardContentResponse{}
-	mi := &file_syntra_v1_content_service_proto_msgTypes[12]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *DiscardContentResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*DiscardContentResponse) ProtoMessage() {}
-
-func (x *DiscardContentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_content_service_proto_msgTypes[12]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use DiscardContentResponse.ProtoReflect.Descriptor instead.
-func (*DiscardContentResponse) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_content_service_proto_rawDescGZIP(), []int{12}
-}
-
-func (x *DiscardContentResponse) GetPreparedMessageId() string {
-	if x != nil {
-		return x.PreparedMessageId
-	}
-	return ""
-}
-
-func (x *DiscardContentResponse) GetThreadDiscarded() bool {
-	if x != nil {
-		return x.ThreadDiscarded
-	}
-	return false
 }
 
 var File_syntra_v1_content_service_proto protoreflect.FileDescriptor
 
 const file_syntra_v1_content_service_proto_rawDesc = "" +
 	"\n" +
-	"\x1fsyntra/v1/content_service.proto\x12\tsyntra.v1\x1a syntra/v1/authored_content.proto\x1a\x1dsyntra/v1/collaboration.proto\"\xa8\x02\n" +
-	"\x1aPreparedContentExpectation\x12\x1b\n" +
-	"\tthread_id\x18\x01 \x01(\tR\bthreadId\x12.\n" +
-	"\x13prepared_message_id\x18\x02 \x01(\tR\x11preparedMessageId\x128\n" +
-	"\x18expected_thread_revision\x18\x03 \x01(\tR\x16expectedThreadRevision\x12K\n" +
-	"\"expected_prepared_message_revision\x18\x04 \x01(\tR\x1fexpectedPreparedMessageRevision\x126\n" +
-	"\x17expected_content_digest\x18\x05 \x01(\fR\x15expectedContentDigest\"\x8d\x03\n" +
-	"\x15PrepareContentRequest\x124\n" +
+	"\x1fsyntra/v1/content_service.proto\x12\tsyntra.v1\x1a syntra/v1/authored_content.proto\x1a\x1dsyntra/v1/collaboration.proto\"\xcb\x02\n" +
+	"\x12SendContentRequest\x124\n" +
 	"\acontent\x18\x01 \x01(\v2\x1a.syntra.v1.AuthoredContentR\acontent\x126\n" +
 	"\x17expected_content_digest\x18\x02 \x01(\fR\x15expectedContentDigest\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x03 \x01(\tR\trequestId\x12=\n" +
-	"\x18expected_thread_revision\x18\x04 \x01(\tH\x00R\x16expectedThreadRevision\x88\x01\x01\x12=\n" +
-	"\x06update\x18\x05 \x01(\v2%.syntra.v1.PreparedContentExpectationR\x06update\x12L\n" +
-	"\x0fclient_reported\x18\x06 \x01(\v2#.syntra.v1.ClientReportedProvenanceR\x0eclientReportedB\x1b\n" +
-	"\x19_expected_thread_revision\"X\n" +
-	"\x16PrepareContentResponse\x12>\n" +
-	"\bsnapshot\x18\x01 \x01(\v2\".syntra.v1.AuthoredContentSnapshotR\bsnapshot\"\xbd\x02\n" +
-	"\x12LinkContentRequest\x12?\n" +
-	"\acurrent\x18\x01 \x01(\v2%.syntra.v1.PreparedContentExpectationR\acurrent\x12A\n" +
-	"\x0elinked_content\x18\x02 \x01(\v2\x1a.syntra.v1.AuthoredContentR\rlinkedContent\x126\n" +
-	"\x17expected_content_digest\x18\x03 \x01(\fR\x15expectedContentDigest\x12\x1d\n" +
-	"\n" +
-	"request_id\x18\x04 \x01(\tR\trequestId\x12L\n" +
-	"\x0fclient_reported\x18\x05 \x01(\v2#.syntra.v1.ClientReportedProvenanceR\x0eclientReported\"U\n" +
-	"\x13LinkContentResponse\x12>\n" +
-	"\bsnapshot\x18\x01 \x01(\v2\".syntra.v1.AuthoredContentSnapshotR\bsnapshot\"\x9f\x02\n" +
-	"\x15PublishContentRequest\x12!\n" +
-	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x125\n" +
-	"\x17expected_author_user_id\x18\x02 \x01(\tR\x14expectedAuthorUserId\x12?\n" +
-	"\acurrent\x18\x03 \x01(\v2%.syntra.v1.PreparedContentExpectationR\acurrent\x12\x1d\n" +
-	"\n" +
-	"request_id\x18\x04 \x01(\tR\trequestId\x12L\n" +
-	"\x0fclient_reported\x18\x05 \x01(\v2#.syntra.v1.ClientReportedProvenanceR\x0eclientReported\"X\n" +
-	"\x16PublishContentResponse\x12>\n" +
-	"\bsnapshot\x18\x01 \x01(\v2\".syntra.v1.AuthoredContentSnapshotR\bsnapshot\"\xc5\x02\n" +
+	"\x18expected_thread_revision\x18\x04 \x01(\tH\x00R\x16expectedThreadRevision\x88\x01\x01\x12L\n" +
+	"\x0fclient_reported\x18\x05 \x01(\v2#.syntra.v1.ClientReportedProvenanceR\x0eclientReportedB\x1b\n" +
+	"\x19_expected_thread_revision\"U\n" +
+	"\x13SendContentResponse\x12>\n" +
+	"\bsnapshot\x18\x01 \x01(\v2\".syntra.v1.AuthoredContentSnapshotR\bsnapshot\"\xef\x01\n" +
 	"\x17AuthoredContentSnapshot\x124\n" +
 	"\acontent\x18\x01 \x01(\v2\x1a.syntra.v1.AuthoredContentR\acontent\x12=\n" +
 	"\areceipt\x18\x02 \x01(\v2#.syntra.v1.ContentProvenanceReceiptR\areceipt\x12'\n" +
-	"\x0fthread_revision\x18\x03 \x01(\tR\x0ethreadRevision\x12N\n" +
-	"\x10prepared_message\x18\x04 \x01(\v2!.syntra.v1.PrivateContentRevisionH\x00R\x0fpreparedMessage\x122\n" +
-	"\x14published_message_id\x18\x05 \x01(\tH\x00R\x12publishedMessageIdB\b\n" +
-	"\x06record\"d\n" +
-	"\x16PrivateContentRevision\x12.\n" +
-	"\x13prepared_message_id\x18\x01 \x01(\tR\x11preparedMessageId\x12\x1a\n" +
-	"\brevision\x18\x02 \x01(\tR\brevision\"\xe9\x01\n" +
+	"\x0fthread_revision\x18\x03 \x01(\tR\x0ethreadRevision\x120\n" +
+	"\x14published_message_id\x18\x05 \x01(\tR\x12publishedMessageIdJ\x04\b\x04\x10\x05\"\x93\x01\n" +
 	"\x19GetContentSnapshotRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1b\n" +
-	"\tthread_id\x18\x02 \x01(\tR\bthreadId\x12N\n" +
-	"\x10prepared_message\x18\x03 \x01(\v2!.syntra.v1.PrivateContentRevisionH\x00R\x0fpreparedMessage\x122\n" +
-	"\x14published_message_id\x18\x04 \x01(\tH\x00R\x12publishedMessageIdB\b\n" +
-	"\x06record\"\xb5\x02\n" +
+	"\tthread_id\x18\x02 \x01(\tR\bthreadId\x120\n" +
+	"\x14published_message_id\x18\x04 \x01(\tR\x12publishedMessageIdJ\x04\b\x03\x10\x04\"\xd7\x01\n" +
 	"\x1aGetContentSnapshotResponse\x12>\n" +
 	"\bauthored\x18\x01 \x01(\v2\".syntra.v1.AuthoredContentSnapshotR\bauthored\x12)\n" +
-	"\x06thread\x18\x02 \x01(\v2\x11.syntra.v1.ThreadR\x06thread\x12V\n" +
-	"\x18current_prepared_message\x18\x03 \x01(\v2\x1a.syntra.v1.PreparedMessageH\x00R\x16currentPreparedMessage\x12J\n" +
-	"\x11published_message\x18\x04 \x01(\v2\x1b.syntra.v1.PublishedMessageH\x00R\x10publishedMessageB\b\n" +
-	"\x06record\"\xad\x02\n" +
-	"\x15DiscardContentRequest\x12!\n" +
-	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1b\n" +
-	"\tthread_id\x18\x02 \x01(\tR\bthreadId\x12.\n" +
-	"\x13prepared_message_id\x18\x03 \x01(\tR\x11preparedMessageId\x128\n" +
-	"\x18expected_thread_revision\x18\x04 \x01(\tR\x16expectedThreadRevision\x12K\n" +
-	"\"expected_prepared_message_revision\x18\x05 \x01(\tR\x1fexpectedPreparedMessageRevision\x12\x1d\n" +
-	"\n" +
-	"request_id\x18\x06 \x01(\tR\trequestId\"s\n" +
-	"\x16DiscardContentResponse\x12.\n" +
-	"\x13prepared_message_id\x18\x01 \x01(\tR\x11preparedMessageId\x12)\n" +
-	"\x10thread_discarded\x18\x02 \x01(\bR\x0fthreadDiscarded2\xce\x03\n" +
-	"\x16AuthoredContentService\x12U\n" +
-	"\x0ePrepareContent\x12 .syntra.v1.PrepareContentRequest\x1a!.syntra.v1.PrepareContentResponse\x12L\n" +
-	"\vLinkContent\x12\x1d.syntra.v1.LinkContentRequest\x1a\x1e.syntra.v1.LinkContentResponse\x12U\n" +
-	"\x0ePublishContent\x12 .syntra.v1.PublishContentRequest\x1a!.syntra.v1.PublishContentResponse\x12a\n" +
-	"\x12GetContentSnapshot\x12$.syntra.v1.GetContentSnapshotRequest\x1a%.syntra.v1.GetContentSnapshotResponse\x12U\n" +
-	"\x0eDiscardContent\x12 .syntra.v1.DiscardContentRequest\x1a!.syntra.v1.DiscardContentResponseB)Z'syntra.local/mcp/gen/syntra/v1;syntrav1b\x06proto3"
+	"\x06thread\x18\x02 \x01(\v2\x11.syntra.v1.ThreadR\x06thread\x12H\n" +
+	"\x11published_message\x18\x04 \x01(\v2\x1b.syntra.v1.PublishedMessageR\x10publishedMessageJ\x04\b\x03\x10\x042\xc9\x01\n" +
+	"\x16AuthoredContentService\x12L\n" +
+	"\vSendContent\x12\x1d.syntra.v1.SendContentRequest\x1a\x1e.syntra.v1.SendContentResponse\x12a\n" +
+	"\x12GetContentSnapshot\x12$.syntra.v1.GetContentSnapshotRequest\x1a%.syntra.v1.GetContentSnapshotResponseB)Z'syntra.local/mcp/gen/syntra/v1;syntrav1b\x06proto3"
 
 var (
 	file_syntra_v1_content_service_proto_rawDescOnce sync.Once
@@ -1068,63 +381,37 @@ func file_syntra_v1_content_service_proto_rawDescGZIP() []byte {
 	return file_syntra_v1_content_service_proto_rawDescData
 }
 
-var file_syntra_v1_content_service_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_syntra_v1_content_service_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
 var file_syntra_v1_content_service_proto_goTypes = []any{
-	(*PreparedContentExpectation)(nil), // 0: syntra.v1.PreparedContentExpectation
-	(*PrepareContentRequest)(nil),      // 1: syntra.v1.PrepareContentRequest
-	(*PrepareContentResponse)(nil),     // 2: syntra.v1.PrepareContentResponse
-	(*LinkContentRequest)(nil),         // 3: syntra.v1.LinkContentRequest
-	(*LinkContentResponse)(nil),        // 4: syntra.v1.LinkContentResponse
-	(*PublishContentRequest)(nil),      // 5: syntra.v1.PublishContentRequest
-	(*PublishContentResponse)(nil),     // 6: syntra.v1.PublishContentResponse
-	(*AuthoredContentSnapshot)(nil),    // 7: syntra.v1.AuthoredContentSnapshot
-	(*PrivateContentRevision)(nil),     // 8: syntra.v1.PrivateContentRevision
-	(*GetContentSnapshotRequest)(nil),  // 9: syntra.v1.GetContentSnapshotRequest
-	(*GetContentSnapshotResponse)(nil), // 10: syntra.v1.GetContentSnapshotResponse
-	(*DiscardContentRequest)(nil),      // 11: syntra.v1.DiscardContentRequest
-	(*DiscardContentResponse)(nil),     // 12: syntra.v1.DiscardContentResponse
-	(*AuthoredContent)(nil),            // 13: syntra.v1.AuthoredContent
-	(*ClientReportedProvenance)(nil),   // 14: syntra.v1.ClientReportedProvenance
-	(*ContentProvenanceReceipt)(nil),   // 15: syntra.v1.ContentProvenanceReceipt
-	(*Thread)(nil),                     // 16: syntra.v1.Thread
-	(*PreparedMessage)(nil),            // 17: syntra.v1.PreparedMessage
-	(*PublishedMessage)(nil),           // 18: syntra.v1.PublishedMessage
+	(*SendContentRequest)(nil),         // 0: syntra.v1.SendContentRequest
+	(*SendContentResponse)(nil),        // 1: syntra.v1.SendContentResponse
+	(*AuthoredContentSnapshot)(nil),    // 2: syntra.v1.AuthoredContentSnapshot
+	(*GetContentSnapshotRequest)(nil),  // 3: syntra.v1.GetContentSnapshotRequest
+	(*GetContentSnapshotResponse)(nil), // 4: syntra.v1.GetContentSnapshotResponse
+	(*AuthoredContent)(nil),            // 5: syntra.v1.AuthoredContent
+	(*ClientReportedProvenance)(nil),   // 6: syntra.v1.ClientReportedProvenance
+	(*ContentProvenanceReceipt)(nil),   // 7: syntra.v1.ContentProvenanceReceipt
+	(*Thread)(nil),                     // 8: syntra.v1.Thread
+	(*PublishedMessage)(nil),           // 9: syntra.v1.PublishedMessage
 }
 var file_syntra_v1_content_service_proto_depIdxs = []int32{
-	13, // 0: syntra.v1.PrepareContentRequest.content:type_name -> syntra.v1.AuthoredContent
-	0,  // 1: syntra.v1.PrepareContentRequest.update:type_name -> syntra.v1.PreparedContentExpectation
-	14, // 2: syntra.v1.PrepareContentRequest.client_reported:type_name -> syntra.v1.ClientReportedProvenance
-	7,  // 3: syntra.v1.PrepareContentResponse.snapshot:type_name -> syntra.v1.AuthoredContentSnapshot
-	0,  // 4: syntra.v1.LinkContentRequest.current:type_name -> syntra.v1.PreparedContentExpectation
-	13, // 5: syntra.v1.LinkContentRequest.linked_content:type_name -> syntra.v1.AuthoredContent
-	14, // 6: syntra.v1.LinkContentRequest.client_reported:type_name -> syntra.v1.ClientReportedProvenance
-	7,  // 7: syntra.v1.LinkContentResponse.snapshot:type_name -> syntra.v1.AuthoredContentSnapshot
-	0,  // 8: syntra.v1.PublishContentRequest.current:type_name -> syntra.v1.PreparedContentExpectation
-	14, // 9: syntra.v1.PublishContentRequest.client_reported:type_name -> syntra.v1.ClientReportedProvenance
-	7,  // 10: syntra.v1.PublishContentResponse.snapshot:type_name -> syntra.v1.AuthoredContentSnapshot
-	13, // 11: syntra.v1.AuthoredContentSnapshot.content:type_name -> syntra.v1.AuthoredContent
-	15, // 12: syntra.v1.AuthoredContentSnapshot.receipt:type_name -> syntra.v1.ContentProvenanceReceipt
-	8,  // 13: syntra.v1.AuthoredContentSnapshot.prepared_message:type_name -> syntra.v1.PrivateContentRevision
-	8,  // 14: syntra.v1.GetContentSnapshotRequest.prepared_message:type_name -> syntra.v1.PrivateContentRevision
-	7,  // 15: syntra.v1.GetContentSnapshotResponse.authored:type_name -> syntra.v1.AuthoredContentSnapshot
-	16, // 16: syntra.v1.GetContentSnapshotResponse.thread:type_name -> syntra.v1.Thread
-	17, // 17: syntra.v1.GetContentSnapshotResponse.current_prepared_message:type_name -> syntra.v1.PreparedMessage
-	18, // 18: syntra.v1.GetContentSnapshotResponse.published_message:type_name -> syntra.v1.PublishedMessage
-	1,  // 19: syntra.v1.AuthoredContentService.PrepareContent:input_type -> syntra.v1.PrepareContentRequest
-	3,  // 20: syntra.v1.AuthoredContentService.LinkContent:input_type -> syntra.v1.LinkContentRequest
-	5,  // 21: syntra.v1.AuthoredContentService.PublishContent:input_type -> syntra.v1.PublishContentRequest
-	9,  // 22: syntra.v1.AuthoredContentService.GetContentSnapshot:input_type -> syntra.v1.GetContentSnapshotRequest
-	11, // 23: syntra.v1.AuthoredContentService.DiscardContent:input_type -> syntra.v1.DiscardContentRequest
-	2,  // 24: syntra.v1.AuthoredContentService.PrepareContent:output_type -> syntra.v1.PrepareContentResponse
-	4,  // 25: syntra.v1.AuthoredContentService.LinkContent:output_type -> syntra.v1.LinkContentResponse
-	6,  // 26: syntra.v1.AuthoredContentService.PublishContent:output_type -> syntra.v1.PublishContentResponse
-	10, // 27: syntra.v1.AuthoredContentService.GetContentSnapshot:output_type -> syntra.v1.GetContentSnapshotResponse
-	12, // 28: syntra.v1.AuthoredContentService.DiscardContent:output_type -> syntra.v1.DiscardContentResponse
-	24, // [24:29] is the sub-list for method output_type
-	19, // [19:24] is the sub-list for method input_type
-	19, // [19:19] is the sub-list for extension type_name
-	19, // [19:19] is the sub-list for extension extendee
-	0,  // [0:19] is the sub-list for field type_name
+	5,  // 0: syntra.v1.SendContentRequest.content:type_name -> syntra.v1.AuthoredContent
+	6,  // 1: syntra.v1.SendContentRequest.client_reported:type_name -> syntra.v1.ClientReportedProvenance
+	2,  // 2: syntra.v1.SendContentResponse.snapshot:type_name -> syntra.v1.AuthoredContentSnapshot
+	5,  // 3: syntra.v1.AuthoredContentSnapshot.content:type_name -> syntra.v1.AuthoredContent
+	7,  // 4: syntra.v1.AuthoredContentSnapshot.receipt:type_name -> syntra.v1.ContentProvenanceReceipt
+	2,  // 5: syntra.v1.GetContentSnapshotResponse.authored:type_name -> syntra.v1.AuthoredContentSnapshot
+	8,  // 6: syntra.v1.GetContentSnapshotResponse.thread:type_name -> syntra.v1.Thread
+	9,  // 7: syntra.v1.GetContentSnapshotResponse.published_message:type_name -> syntra.v1.PublishedMessage
+	0,  // 8: syntra.v1.AuthoredContentService.SendContent:input_type -> syntra.v1.SendContentRequest
+	3,  // 9: syntra.v1.AuthoredContentService.GetContentSnapshot:input_type -> syntra.v1.GetContentSnapshotRequest
+	1,  // 10: syntra.v1.AuthoredContentService.SendContent:output_type -> syntra.v1.SendContentResponse
+	4,  // 11: syntra.v1.AuthoredContentService.GetContentSnapshot:output_type -> syntra.v1.GetContentSnapshotResponse
+	10, // [10:12] is the sub-list for method output_type
+	8,  // [8:10] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_syntra_v1_content_service_proto_init() }
@@ -1134,26 +421,14 @@ func file_syntra_v1_content_service_proto_init() {
 	}
 	file_syntra_v1_authored_content_proto_init()
 	file_syntra_v1_collaboration_proto_init()
-	file_syntra_v1_content_service_proto_msgTypes[1].OneofWrappers = []any{}
-	file_syntra_v1_content_service_proto_msgTypes[7].OneofWrappers = []any{
-		(*AuthoredContentSnapshot_PreparedMessage)(nil),
-		(*AuthoredContentSnapshot_PublishedMessageId)(nil),
-	}
-	file_syntra_v1_content_service_proto_msgTypes[9].OneofWrappers = []any{
-		(*GetContentSnapshotRequest_PreparedMessage)(nil),
-		(*GetContentSnapshotRequest_PublishedMessageId)(nil),
-	}
-	file_syntra_v1_content_service_proto_msgTypes[10].OneofWrappers = []any{
-		(*GetContentSnapshotResponse_CurrentPreparedMessage)(nil),
-		(*GetContentSnapshotResponse_PublishedMessage)(nil),
-	}
+	file_syntra_v1_content_service_proto_msgTypes[0].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_syntra_v1_content_service_proto_rawDesc), len(file_syntra_v1_content_service_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   13,
+			NumMessages:   5,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

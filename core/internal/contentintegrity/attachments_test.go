@@ -2,7 +2,6 @@ package contentintegrity
 
 import (
 	"bytes"
-	"encoding/base64"
 	"fmt"
 	"strings"
 	"testing"
@@ -59,21 +58,12 @@ func TestAttachmentFormatsAndStrictWire(t *testing.T) {
 	if _, err := FromProto(next); err == nil {
 		t.Fatal("v4 accepted zero attachments")
 	}
-	for _, pair := range [][2]*v1.AuthoredContent{{v3, v4}, {v4, v3}} {
-		if err := ValidateReplacement(pair[0], pair[1]); err != nil {
-			t.Fatal(err)
-		}
-		if err := ValidateDraftReplacement(pair[0], pair[1]); err != nil {
-			t.Fatal(err)
-		}
-	}
-
-	r := &v1.PrepareContentRequest{Content: v4, RequestId: v4.Attachments[0].Id, ExpectedContentDigest: testContentDigest(t, v4)}
+	r := &v1.SendContentRequest{Content: v4, RequestId: v4.Attachments[0].Id, ExpectedContentDigest: testContentDigest(t, v4)}
 	data, err := protojson.Marshal(r)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := DecodeStrictJSON(data, &v1.PrepareContentRequest{}); err != nil {
+	if err := DecodeStrictJSON(data, &v1.SendContentRequest{}); err != nil {
 		t.Fatal(err)
 	}
 	for _, patch := range []string{
@@ -83,33 +73,34 @@ func TestAttachmentFormatsAndStrictWire(t *testing.T) {
 		`"file_name":"café.txt"`,
 	} {
 		bad := bytes.Replace(data, []byte(`"filename":"café.txt"`), []byte(patch), 1)
-		if bytes.Equal(bad, data) || DecodeStrictJSON(bad, &v1.PrepareContentRequest{}) == nil {
+		if bytes.Equal(bad, data) || DecodeStrictJSON(bad, &v1.SendContentRequest{}) == nil {
 			t.Fatalf("invalid descriptor accepted: %s", patch)
 		}
 	}
 	v4.Attachments[0].ProtoReflect().SetUnknown([]byte{0x30, 1})
-	if ValidatePrepare(r, v4.ExpectedAuthorUserId) == nil {
+	if ValidateSend(r, v4.ExpectedAuthorUserId) == nil {
 		t.Fatal("unknown binary descriptor field accepted")
 	}
 }
 
-func TestV4LinkPreservesDescriptors(t *testing.T) {
-	prior := testV4()
-	linked := proto.CloneOf(prior)
-	linked.Destination = &v1.ContentDestination{Target: &v1.ContentDestination_LinkedMemberId{LinkedMemberId: prior.ExpectedAuthorUserId}}
-	rev := base64.RawURLEncoding.EncodeToString(make([]byte, 32))
-	request := &v1.LinkContentRequest{
-		LinkedContent: linked, ExpectedContentDigest: testContentDigest(t, linked), RequestId: prior.Attachments[0].Id,
-		Current: &v1.PreparedContentExpectation{ThreadId: prior.WorkspaceId, PreparedMessageId: prior.Attachments[0].Id,
-			ExpectedContentDigest: testContentDigest(t, prior), ExpectedThreadRevision: rev, ExpectedPreparedMessageRevision: rev},
-	}
-	if err := ValidateLink(request, prior, prior.ExpectedAuthorUserId); err != nil {
+func TestV4SendBindsDescriptors(t *testing.T) {
+	content := testV4()
+	r := &v1.SendContentRequest{Content: content, ExpectedContentDigest: testContentDigest(t, content), RequestId: content.Attachments[0].Id}
+	if err := ValidateSend(r, content.ExpectedAuthorUserId); err != nil {
 		t.Fatal(err)
 	}
-	linked.Attachments[0].Filename = "changed.txt"
-	request.ExpectedContentDigest = testContentDigest(t, linked)
-	if err := ValidateLink(request, prior, prior.ExpectedAuthorUserId); err == nil {
-		t.Fatal("link accepted a changed attachment despite the new valid digest")
+	// A valid digest of different descriptors is a different send; the old digest no longer binds it.
+	changed := proto.CloneOf(r)
+	changed.Content.Attachments[0].Filename = "changed.txt"
+	if err := ValidateSend(changed, content.ExpectedAuthorUserId); err == nil {
+		t.Fatal("send accepted a changed attachment under the old digest")
+	}
+	changed.ExpectedContentDigest = testContentDigest(t, changed.Content)
+	if err := ValidateSend(changed, content.ExpectedAuthorUserId); err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Equal(changed.ExpectedContentDigest, r.ExpectedContentDigest) {
+		t.Fatal("attachment change did not change the digest")
 	}
 }
 
@@ -143,9 +134,7 @@ func TestV4WorstCaseSnapshotSize(t *testing.T) {
 				Tool: proto.String(strings.Repeat("x", 256)), Run: proto.String(strings.Repeat("x", 256)),
 			},
 		},
-		Record: &v1.AuthoredContentSnapshot_PreparedMessage{PreparedMessage: &v1.PrivateContentRevision{
-			PreparedMessageId: content.WorkspaceId, Revision: strings.Repeat("A", 43),
-		}},
+		PublishedMessageId: content.WorkspaceId,
 	}
 	raw, err := proto.Marshal(snapshot)
 	if err != nil || len(raw) > 160000 {

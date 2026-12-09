@@ -17,7 +17,7 @@ option go_package = "syntra.local/mcp/gen/syntra/v1;syntrav1";
 // thread state and revisions. Reusing the key with a different payload or
 // connection fails Aborted. Stale comparison tokens also fail Aborted.
 // Fresh writes require an open published thread. Visible closed threads are
-// read-only. Missing, inaccessible and pending threads fail NotFound.
+// read-only. Missing and inaccessible threads fail NotFound.
 // Unauthorized operations on a visible thread fail PermissionDenied. A valid
 // request with an ineligible target or state fails FailedPrecondition.
 service MilestoneService {

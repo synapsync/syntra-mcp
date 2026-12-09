@@ -217,7 +217,7 @@ func TestLinkInputSchema(t *testing.T) {
 							t.Fatal("incorrect fork routing")
 						}
 					case "reply":
-						q := a.request.(*v1.PrepareContentRequest).Content
+						q := a.request.(*v1.SendContentRequest).Content
 						if q.WorkspaceId != workspaceID || q.GetExistingThreadId() != threadID || q.GetReplyToMessageId() != messageID {
 							t.Fatal("missing reply anchor")
 						}
@@ -236,7 +236,7 @@ func TestLinkProcessParityAndCatalog(t *testing.T) {
 	f := fixture(t)
 	p := spawn(t, f)
 	p.init(t)
-	const registered = "identity workspaces projects teams members resolve threads thread messages ancestry references snapshot prepare link publish publish-milestone discard retry add-participant fork reply upload_attachment delete_staged_attachment download_attachment read_attachment_text queue-list queue-take queue-heartbeat queue-release queue-complete"
+	const registered = "identity workspaces projects teams members resolve threads thread messages ancestry references snapshot publish publish-milestone retry add-participant fork reply upload_attachment delete_staged_attachment download_attachment read_attachment_text queue-list queue-take queue-heartbeat queue-release queue-complete"
 	if !slices.Equal(toolNames, strings.Fields(registered)) {
 		t.Fatal("tool registration order changed")
 	}
@@ -313,23 +313,6 @@ func TestLinkProcessParityAndCatalog(t *testing.T) {
 			}
 		}
 	}
-	ownPrepared := toolResult(t, p.call(t, "messages", map[string]any{"link": threadLink, "view": "own-prepared"}), false)
-	cliPrepared, err := cli("messages", "--link", threadLink, "--view", "own-prepared")
-	if err != nil {
-		t.Fatalf("CLI own-prepared read failed: %v", err)
-	}
-	for _, raw := range [][]byte{ownPrepared, cliPrepared} {
-		var data struct {
-			PreparedMessages []map[string]json.RawMessage
-		}
-		if err := json.Unmarshal(raw, &data); err != nil || len(data.PreparedMessages) != 1 {
-			t.Fatalf("expected one private preparation: %v", err)
-		}
-		if _, exists := data.PreparedMessages[0]["link"]; exists {
-			t.Fatal("private preparation included a link")
-		}
-	}
-
 	ancestryLink := linkOrigin + "/#thread/" + workspaceID + "/" + forkReadID
 	ancestryIDs := toolResult(t, p.call(t, "ancestry", map[string]any{"workspaceId": workspaceID, "threadId": forkReadID}), false)
 	ancestryLinked := toolResult(t, p.call(t, "ancestry", map[string]any{"link": ancestryLink}), false)
@@ -345,7 +328,6 @@ func TestLinkProcessParityAndCatalog(t *testing.T) {
 	}{
 		{"published", "messages", messageLink, messageID, "", true},
 		{"missing", "messages", threadLink + "/m/" + missingMessageID, missingMessageID, "", false},
-		{"private preparation", "messages", threadLink + "/m/" + preparedID, preparedID, "own-prepared", false},
 		{"thread metadata", "thread", messageLink, messageID, "", false},
 		{"inherited", "ancestry", ancestryLink + "/m/" + messageID, messageID, "", true},
 		{"empty ancestry", "ancestry", messageLink, messageID, "", false},
@@ -380,7 +362,6 @@ func TestLinkProcessParityAndCatalog(t *testing.T) {
 					messageRow
 					Message messageRow
 				}
-				PreparedMessages []messageRow
 			}
 			if err := json.Unmarshal(structured, &out); err != nil || out.LinkedMessageID != tc.target || out.LinkedMessageFound == nil || *out.LinkedMessageFound != tc.found {
 				t.Fatalf("incorrect linked message metadata: %s (%v)", structured, err)
@@ -396,11 +377,6 @@ func TestLinkProcessParityAndCatalog(t *testing.T) {
 					if !*row.Linked || row.ID != tc.target || (tc.command == "messages" && row.Link != tc.link) {
 						t.Fatalf("wrong message marked: %s", structured)
 					}
-				}
-			}
-			for _, row := range out.PreparedMessages {
-				if row.Linked != nil {
-					t.Fatal("private preparation was marked")
 				}
 			}
 			if (tc.found && marked != 1) || (!tc.found && marked != 0) {
@@ -441,15 +417,15 @@ func TestLinkProcessParityAndCatalog(t *testing.T) {
 	}
 	f.api.mu.Lock()
 	forks := slices.Clone(f.api.forks)
-	attempts := make([]*v1.PrepareContentRequest, 0, len(f.api.attempts))
+	attempts := make([]*v1.SendContentRequest, 0, len(f.api.attempts))
 	for _, attempt := range f.api.attempts {
-		if request, ok := attempt.(*v1.PrepareContentRequest); ok {
+		if request, ok := attempt.(*v1.SendContentRequest); ok {
 			attempts = append(attempts, request)
 		}
 	}
 	f.api.mu.Unlock()
 	if len(forks) != 2 || len(attempts) != 2 {
-		t.Fatal("expected both clients to call fork and prepare")
+		t.Fatal("expected both clients to call fork and send")
 	}
 	for _, fork := range forks {
 		if fork.WorkspaceId != workspaceID || fork.SourceThreadId != threadID || fork.AnchorMessageId != messageID {
@@ -459,7 +435,7 @@ func TestLinkProcessParityAndCatalog(t *testing.T) {
 	for _, request := range attempts {
 		q := request.Content
 		if q.WorkspaceId != workspaceID || q.GetExistingThreadId() != threadID || q.GetReplyToMessageId() != messageID {
-			t.Fatal("prepare RPC received incorrect routing IDs")
+			t.Fatal("send RPC received incorrect routing IDs")
 		}
 	}
 

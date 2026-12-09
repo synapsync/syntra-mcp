@@ -85,7 +85,7 @@ func run(parent context.Context, args []string) error {
 	reauthorize := flags.Bool("reauthorize", false, "deliberately replace a compatible active connection through browser consent")
 	label := flags.String("label", "Syntra local tools", "connection label (login)")
 	lifetime := flags.Int("lifetime-seconds", 2592000, "absolute lifetime 300..7776000 (login)")
-	prepare := flags.Bool("prepare", false, "enable preparation (login)")
+	prepare := flags.Bool("prepare", false, "enable attachment uploads (login)")
 	publish := flags.Bool("publish", false, "enable publication, requires --prepare (login)")
 	workQueue := flags.Bool("work-queue", false, "request access to the account's personal work queue (login)")
 	publishMilestone := flags.Bool("publish-milestone", false, "request milestone publication with explicit browser consent (login)")

@@ -18,6 +18,11 @@ import (
 	"syntra.local/mcp/internal/contentintegrity/actionable"
 )
 
+const sendMethod = "send"
+
+// ErrLegacyAttempt rejects a retained two-step mutation from an earlier release.
+var ErrLegacyAttempt = errors.New("this retained request was made by an earlier syntra release and cannot be retried; check the thread with syntra messages before sending again with a fresh requestId")
+
 type attempt struct {
 	Origin     string          `json:"origin"`
 	Account    string          `json:"account"`
@@ -44,7 +49,7 @@ type SnapshotOutput struct {
 func MarshalPublicResult(m proto.Message) ([]byte, error) {
 	if snapshot, ok := m.(*v1.AuthoredContentSnapshot); ok && snapshot.GetContent() != nil && snapshot.Content.Summary != "" {
 		display := proto.Clone(snapshot).(*v1.AuthoredContentSnapshot)
-		if display.GetPreparedMessage() != nil && strings.TrimSpace(display.Content.ContextMarkdown) == "" {
+		if strings.TrimSpace(display.Content.ContextMarkdown) == "" {
 			display.Content.ContextMarkdown = display.Content.Summary
 		}
 		display.Content.Summary = ""
@@ -69,8 +74,6 @@ func (s *VerifiedSnapshot) Output() (*SnapshotOutput, error) {
 	var recipients []*v1.MessageRecipient
 	if s.Record != nil {
 		if m := s.Record.GetPublishedMessage(); m != nil {
-			recipients = m.Recipients
-		} else if m := s.Record.GetCurrentPreparedMessage(); m != nil {
 			recipients = m.Recipients
 		}
 	}
@@ -107,12 +110,11 @@ func (a *App) loadAttempt(id string) (*attempt, proto.Message, *v1.AuthoredConte
 	}
 	var req proto.Message
 	switch t.Method {
-	case "prepare":
-		req = &v1.PrepareContentRequest{}
-	case "link":
-		req = &v1.LinkContentRequest{}
-	case "publish":
-		req = &v1.PublishContentRequest{}
+	case sendMethod:
+		req = &v1.SendContentRequest{}
+	case "prepare", "link", "publish":
+		// Written by a release that stored preparations; it is never resent.
+		return nil, nil, nil, ErrLegacyAttempt
 	default:
 		return nil, nil, nil, ErrProfile
 	}
@@ -122,7 +124,7 @@ func (a *App) loadAttempt(id string) (*attempt, proto.Message, *v1.AuthoredConte
 	// Expected is gated through the same frozen singular-message raw decoder.
 	wrapper := append([]byte(`{"content":`), t.Expected...)
 	wrapper = append(wrapper, '}')
-	var p v1.PrepareContentRequest
+	var p v1.SendContentRequest
 	if ci.DecodeStrictJSON(wrapper, &p) != nil {
 		return nil, nil, nil, ErrProfile
 	}
@@ -153,39 +155,35 @@ func (a *App) base(id string) (*v1.AuthoredContentSnapshot, error) {
 	return a.retainedResult(id)
 }
 
-// Prepare permits new private content; replacement requires an exact retained
-// base. No name lookup, invitations, publication or lifecycle action is implicit.
-func (a *App) Prepare(ctx context.Context, in *v1.PrepareContentRequest, baseID string) (*v1.AuthoredContentSnapshot, error) {
-	return a.prepare(ctx, in, baseID, nil)
+// Publish sends the approved content and destination in one call. The exact
+// request is retained first so an uncertain outcome can be retried.
+func (a *App) Publish(ctx context.Context, in *v1.SendContentRequest) (*v1.AuthoredContentSnapshot, error) {
+	return a.send(ctx, in, nil)
 }
 
-// PrepareReply reuses the thread just read to construct the CLI reply request.
-func (a *App) PrepareReply(ctx context.Context, in *v1.PrepareContentRequest, thread *v1.Thread) (*v1.AuthoredContentSnapshot, error) {
-	return a.prepare(ctx, in, "", thread)
+// SendReply reuses the thread just read to construct the CLI reply request.
+func (a *App) SendReply(ctx context.Context, in *v1.SendContentRequest, thread *v1.Thread) (*v1.AuthoredContentSnapshot, error) {
+	return a.send(ctx, in, thread)
 }
 
-func (a *App) prepare(ctx context.Context, in *v1.PrepareContentRequest, baseID string, thread *v1.Thread) (*v1.AuthoredContentSnapshot, error) {
-	if err := checkPreparePlaceholders(in); err != nil {
+func (a *App) send(ctx context.Context, in *v1.SendContentRequest, thread *v1.Thread) (*v1.AuthoredContentSnapshot, error) {
+	if err := checkSendPlaceholders(in); err != nil {
 		return nil, err
 	}
 	if in == nil || !validUUID(in.RequestId) {
 		return nil, fmt.Errorf("%w: requestId must be a fresh canonical lowercase UUID at the top level", ci.ErrWire)
 	}
-	r := proto.Clone(in).(*v1.PrepareContentRequest)
+	r := proto.Clone(in).(*v1.SendContentRequest)
 	if len(r.GetContent().GetAttachments()) > ci.MaxMessageAttachments {
 		return nil, clientField("attachments", "at most 4 files per message")
 	}
-	if r.GetContent() != nil && r.Update == nil && r.Content.ExistingThreadId == nil && !ci.ValidThreadTitle(r.Content.Title) {
+	if r.GetContent() != nil && r.Content.ExistingThreadId == nil && !ci.ValidThreadTitle(r.Content.Title) {
 		return nil, clientField("content.title", "must be one nonblank line of at most 60 characters")
 	}
 	if e := clientContent("content", r.Content, a.profile.AccountID); e != nil {
 		return nil, e
 	}
-	if r.Update != nil {
-		if e := clientExpectation("update", r.Update); e != nil {
-			return nil, e
-		}
-	} else if r.Content.ExistingThreadId != nil {
+	if r.Content.ExistingThreadId != nil {
 		if e := clientRevision("expectedThreadRevision", r.GetExpectedThreadRevision()); e != nil {
 			return nil, e
 		}
@@ -193,176 +191,28 @@ func (a *App) prepare(ctx context.Context, in *v1.PrepareContentRequest, baseID 
 	if e := fillDigest(r.Content, &r.ExpectedContentDigest); e != nil {
 		return nil, e
 	}
-	if e := ci.ValidatePrepare(r, a.profile.AccountID); e != nil {
-		if strings.Contains(e.Error(), "expectedThreadRevision") {
-			return nil, fmt.Errorf("%w: expectedThreadRevision must be the opaque revision printed by syntra thread; copy it exactly at the top level beside content", ci.ErrWire)
-		}
+	if e := ci.ValidateSend(r, a.profile.AccountID); e != nil {
 		return nil, e
 	}
-	if r.Update == nil && r.Content.ReplyToMessageId != nil && !r.Content.Destination.GetReplyAll() {
+	if !ci.IsCurrentFormat(r.Content.FormatVersion) {
+		return nil, actionable.New(actionable.LegacyContentFormat)
+	}
+	if !ci.LinkedDestination(r.Content.Destination) {
+		return nil, actionable.New(actionable.RecipientNotLinked)
+	}
+	if (r.Content.ReplyToMessageId != nil || r.Content.ReplyToMilestoneId != nil) && !r.Content.Destination.GetReplyAll() {
 		return nil, actionable.New(actionable.ReplyAllRequired)
 	}
-	if r.Update != nil {
-		var e error
-		var base *v1.AuthoredContentSnapshot
-		if baseID == "" {
-			base, e = a.legacyPrepareBase(ctx, r, true)
-		} else {
-			base, e = a.base(baseID)
-		}
-		if e != nil {
-			return nil, e
-		}
-		if e = a.validateReplacement(r, base); e != nil {
-			return nil, e
-		}
-	} else if baseID != "" {
-		return nil, ci.ErrWire
-	}
-	if r.Content.ExistingThreadId != nil && slices.Contains(a.profile.Config.Capabilities, methodCap("prepare")) {
+	if r.Content.ExistingThreadId != nil && slices.Contains(a.profile.Config.Capabilities, v1.ToolCapability_TOOL_CAPABILITY_PUBLISH) {
 		if err := a.preflightReply(ctx, r, thread); err != nil {
 			return nil, err
 		}
 	}
-	return a.executeNew(ctx, "prepare", r, r.Content, r.RequestId, baseID)
+	return a.executeNew(ctx, r, r.Content, r.RequestId)
 }
 
-// Recover only the caller's current legacy private preparation. Store the
-// verified original separately from the replacement so retries can revalidate
-// the exact transformation even after the private object changes revision.
-func (a *App) legacyPrepareBase(ctx context.Context, r *v1.PrepareContentRequest, fetch bool) (*v1.AuthoredContentSnapshot, error) {
-	raw, err := a.store.retained("legacy-base", r.RequestId)
-	if err == nil {
-		var base v1.AuthoredContentSnapshot
-		if protojson.Unmarshal(raw, &base) != nil || snapshotShape(&base) != nil ||
-			base.GetContent().GetFormatVersion() >= ci.CurrentFormat || base.GetPreparedMessage() == nil {
-			return nil, ci.ErrIntegrity
-		}
-		return &base, nil
-	}
-	if !fetch || !errors.Is(err, os.ErrNotExist) {
-		return nil, err
-	}
-	update := r.Update
-	verified, err := a.Snapshot(ctx, &v1.GetContentSnapshotRequest{
-		WorkspaceId: r.Content.WorkspaceId,
-		ThreadId:    update.ThreadId,
-		Record: &v1.GetContentSnapshotRequest_PreparedMessage{PreparedMessage: &v1.PrivateContentRevision{
-			PreparedMessageId: update.PreparedMessageId,
-			Revision:          update.ExpectedPreparedMessageRevision,
-		}},
-	}, "")
-	if err != nil {
-		return nil, err
-	}
-	base := verified.Snapshot
-	if base == nil || base.GetContent().GetFormatVersion() >= ci.CurrentFormat {
-		return nil, clientField("base", "is required for a preparation already in the current format")
-	}
-	if verified.Record.GetThread().GetRevision() != update.ExpectedThreadRevision ||
-		verified.Record.GetCurrentPreparedMessage().GetRevision() != update.ExpectedPreparedMessageRevision {
-		return nil, actionable.New(actionable.StalePreparedMessageRevision)
-	}
-	if err = a.validateReplacement(r, base); err != nil {
-		return nil, err
-	}
-	raw, err = jsonProto(base)
-	if err != nil {
-		return nil, err
-	}
-	if err = a.store.retain("legacy-base", r.RequestId, raw); err != nil {
-		return nil, err
-	}
-	return base, nil
-}
-
-func (a *App) validateReplacement(r *v1.PrepareContentRequest, base *v1.AuthoredContentSnapshot) error {
-	if r.GetContent() == nil || r.GetUpdate() == nil {
-		return ci.ErrWire
-	}
-	expected, err := expectation(base)
-	if err != nil {
-		return ci.ErrIntegrity
-	}
-	if base.Content.FormatVersion < ci.CurrentFormat && ci.IsCurrentFormat(r.Content.FormatVersion) {
-		// The signed preparation's historical thread token can predate other
-		// replies. The service checks the caller's current token transactionally.
-		expected.ExpectedThreadRevision = r.Update.ExpectedThreadRevision
-	}
-	if !proto.Equal(expected, r.Update) {
-		return ci.ErrIntegrity
-	}
-	if base.Content.ExistingThreadId == nil && base.Content.Title != r.Content.Title && !ci.ValidThreadTitle(r.Content.Title) {
-		return clientField("content.title", "must be one nonblank line of at most 60 characters")
-	}
-	if err = ci.ValidatePrepareUpdate(r, base.Content, a.profile.AccountID); err != nil {
-		return preparedValidationError(err)
-	}
-	return nil
-}
-
-func (a *App) Link(ctx context.Context, in *v1.LinkContentRequest, baseID string) (*v1.AuthoredContentSnapshot, error) {
-	if in == nil || !validUUID(in.RequestId) {
-		return nil, clientField("requestId", "must be a fresh canonical lowercase UUID at the top level")
-	}
-	r := proto.Clone(in).(*v1.LinkContentRequest)
-	if e := clientExpectation("current", r.Current); e != nil {
-		return nil, e
-	}
-	if e := clientContent("linkedContent", r.LinkedContent, a.profile.AccountID); e != nil {
-		return nil, e
-	}
-	s, e := a.base(baseID)
-	if e != nil {
-		return nil, e
-	}
-	if e = fillDigest(r.LinkedContent, &r.ExpectedContentDigest); e != nil {
-		return nil, e
-	}
-	x, e := expectation(s)
-	if e != nil || !proto.Equal(x, r.Current) {
-		return nil, ci.ErrIntegrity
-	}
-	if e = ci.ValidateLink(r, s.Content, a.profile.AccountID); e != nil {
-		return nil, preparedValidationError(e)
-	}
-	return a.executeNew(ctx, "link", r, r.LinkedContent, r.RequestId, baseID)
-}
-func (a *App) Publish(ctx context.Context, in *v1.PublishContentRequest, baseID string) (*v1.AuthoredContentSnapshot, error) {
-	if in == nil || !validUUID(in.RequestId) {
-		return nil, clientField("requestId", "must be a fresh canonical lowercase UUID at the top level")
-	}
-	r := proto.Clone(in).(*v1.PublishContentRequest)
-	if e := clientID("workspaceId", r.WorkspaceId); e != nil {
-		return nil, e
-	}
-	if e := clientID("expectedAuthorUserId", r.ExpectedAuthorUserId); e != nil {
-		return nil, e
-	}
-	if r.ExpectedAuthorUserId != a.profile.AccountID {
-		return nil, fmt.Errorf("%w: expectedAuthorUserId must equal syntra identity", ci.ErrIntegrity)
-	}
-	if e := clientExpectation("current", r.Current); e != nil {
-		return nil, e
-	}
-	s, e := a.base(baseID)
-	if e != nil {
-		return nil, e
-	}
-	x, e := expectation(s)
-	if e != nil || !proto.Equal(x, r.Current) || ci.ValidatePublishBinding(r, s.Content, a.profile.AccountID) != nil {
-		return nil, ci.ErrIntegrity
-	}
-	if !ci.IsCurrentFormat(s.Content.FormatVersion) {
-		return nil, actionable.New(actionable.LegacyContentFormat)
-	}
-	if !ci.LinkedDestination(s.Content.Destination) {
-		return nil, actionable.New(actionable.RecipientNotLinked)
-	}
-	return a.executeNew(ctx, "publish", r, s.Content, r.RequestId, baseID)
-}
-func (a *App) executeNew(ctx context.Context, method string, req proto.Message, c *v1.AuthoredContent, id, baseID string) (*v1.AuthoredContentSnapshot, error) {
-	if e := a.authorize(ctx, methodCap(method)); e != nil {
+func (a *App) executeNew(ctx context.Context, req proto.Message, c *v1.AuthoredContent, id string) (*v1.AuthoredContentSnapshot, error) {
+	if e := a.authorize(ctx, v1.ToolCapability_TOOL_CAPABILITY_PUBLISH); e != nil {
 		return nil, e
 	}
 	q, e := jsonProto(req)
@@ -373,7 +223,7 @@ func (a *App) executeNew(ctx context.Context, method string, req proto.Message, 
 	if e != nil {
 		return nil, e
 	}
-	t := attempt{a.client.origin, a.profile.AccountID, a.profile.ConnectionID, method, id, q, expected, baseID}
+	t := attempt{a.client.origin, a.profile.AccountID, a.profile.ConnectionID, sendMethod, id, q, expected, ""}
 	raw, e := json.Marshal(t)
 	if e != nil {
 		return nil, e
@@ -397,12 +247,6 @@ func (a *App) executeNew(ctx context.Context, method string, req proto.Message, 
 	}
 	return result, nil
 }
-func methodCap(method string) v1.ToolCapability {
-	if method == "publish" {
-		return v1.ToolCapability_TOOL_CAPABILITY_PUBLISH
-	}
-	return v1.ToolCapability_TOOL_CAPABILITY_PREPARE
-}
 
 // Retry always sends the original request, even after an observed result, to
 // recheck current authorization/closed state before disclosing retained content.
@@ -414,49 +258,12 @@ func (a *App) Retry(ctx context.Context, id string) (*v1.AuthoredContentSnapshot
 	if e != nil {
 		return nil, e
 	}
-	if e = a.authorize(ctx, methodCap(t.Method)); e != nil {
+	if e = a.authorize(ctx, v1.ToolCapability_TOOL_CAPABILITY_PUBLISH); e != nil {
 		return nil, e
 	}
-	// Re-validate retained base and transformations before any mutation.
-	if t.BaseID != "" {
-		prior, e := a.base(t.BaseID)
-		if e != nil {
-			return nil, e
-		}
-		x, e := expectation(prior)
-		if e != nil {
-			return nil, e
-		}
-		switch r := req.(type) {
-		case *v1.PrepareContentRequest:
-			if err := a.validateReplacement(r, prior); err != nil {
-				return nil, err
-			}
-		case *v1.LinkContentRequest:
-			if !proto.Equal(x, r.Current) || ci.ValidateLink(r, prior.Content, a.profile.AccountID) != nil {
-				return nil, ci.ErrIntegrity
-			}
-		case *v1.PublishContentRequest:
-			if !proto.Equal(x, r.Current) || !proto.Equal(c, prior.Content) || ci.ValidatePublish(r, c, a.profile.AccountID) != nil {
-				return nil, ci.ErrIntegrity
-			}
-		}
-	} else if t.Method != "prepare" {
+	r, ok := req.(*v1.SendContentRequest)
+	if !ok || t.BaseID != "" || ci.ValidateSend(r, a.profile.AccountID) != nil || !proto.Equal(r.Content, c) {
 		return nil, ci.ErrIntegrity
-	}
-	if r, ok := req.(*v1.PrepareContentRequest); ok {
-		if ci.ValidatePrepare(r, a.profile.AccountID) != nil || !proto.Equal(r.Content, c) {
-			return nil, ci.ErrIntegrity
-		}
-		if t.BaseID == "" && r.Update != nil {
-			prior, err := a.legacyPrepareBase(ctx, r, false)
-			if err != nil {
-				return nil, err
-			}
-			if err := a.validateReplacement(r, prior); err != nil {
-				return nil, err
-			}
-		}
 	}
 	var old *v1.AuthoredContentSnapshot
 	raw, e := a.store.retained("result", id)
@@ -468,27 +275,11 @@ func (a *App) Retry(ctx context.Context, id string) (*v1.AuthoredContentSnapshot
 	} else if !errors.Is(e, os.ErrNotExist) {
 		return nil, e
 	}
-	var s *v1.AuthoredContentSnapshot
-	switch r := req.(type) {
-	case *v1.PrepareContentRequest:
-		res, e := a.content().PrepareContent(ctx, bearer(connect.NewRequest(r), a.profile.Secret))
-		if e != nil {
-			return nil, a.authoredRPCError(e)
-		}
-		s = res.Msg.Snapshot
-	case *v1.LinkContentRequest:
-		res, e := a.content().LinkContent(ctx, bearer(connect.NewRequest(r), a.profile.Secret))
-		if e != nil {
-			return nil, a.authoredRPCError(e)
-		}
-		s = res.Msg.Snapshot
-	case *v1.PublishContentRequest:
-		res, e := a.content().PublishContent(ctx, bearer(connect.NewRequest(r), a.profile.Secret))
-		if e != nil {
-			return nil, a.authoredRPCError(e)
-		}
-		s = res.Msg.Snapshot
+	res, e := a.content().SendContent(ctx, bearer(connect.NewRequest(r), a.profile.Secret))
+	if e != nil {
+		return nil, a.authoredRPCError(e)
 	}
+	s := res.Msg.Snapshot
 	if a.checkResult(t, req, c, s) != nil || old != nil && !proto.Equal(old, s) {
 		return nil, ci.ErrIntegrity
 	}
@@ -525,19 +316,9 @@ func (a *App) Snapshot(ctx context.Context, r *v1.GetContentSnapshotRequest, anc
 	if record.Thread == nil || record.Thread.Id != r.ThreadId || record.Thread.WorkspaceId != r.WorkspaceId {
 		return nil, ci.ErrIntegrity
 	}
-	if d := r.GetPreparedMessage(); d != nil {
-		current := record.GetCurrentPreparedMessage()
-		if current == nil || current.Id != d.PreparedMessageId || current.WorkspaceId != r.WorkspaceId || current.ThreadId != r.ThreadId || current.AuthorUserId != a.profile.AccountID {
-			return nil, ci.ErrIntegrity
-		}
-		if record.Authored == nil && current.Revision != d.Revision {
-			return nil, ci.ErrIntegrity
-		}
-	} else {
-		current := record.GetPublishedMessage()
-		if current == nil || current.Id != r.GetPublishedMessageId() || current.WorkspaceId != r.WorkspaceId || current.ThreadId != r.ThreadId {
-			return nil, ci.ErrIntegrity
-		}
+	current := record.GetPublishedMessage()
+	if current == nil || current.Id != r.GetPublishedMessageId() || current.WorkspaceId != r.WorkspaceId || current.ThreadId != r.ThreadId {
+		return nil, ci.ErrIntegrity
 	}
 	if record.Authored == nil {
 		if local != nil {
@@ -549,11 +330,7 @@ func (a *App) Snapshot(ctx context.Context, r *v1.GetContentSnapshotRequest, anc
 	if snapshotShape(s) != nil || s.Content.WorkspaceId != r.WorkspaceId || s.Receipt.ThreadId != r.ThreadId {
 		return nil, ci.ErrIntegrity
 	}
-	if d := r.GetPreparedMessage(); d != nil {
-		if !proto.Equal(d, s.GetPreparedMessage()) || s.Content.ExpectedAuthorUserId != a.profile.AccountID {
-			return nil, ci.ErrIntegrity
-		}
-	} else if s.GetPublishedMessageId() != r.GetPublishedMessageId() {
+	if s.GetPublishedMessageId() != r.GetPublishedMessageId() {
 		return nil, ci.ErrIntegrity
 	}
 	mode := "receipt-consistency-only"
@@ -579,32 +356,4 @@ func safeAuthoredRPCError(err error) error {
 		return public
 	}
 	return SafeRPCError(err)
-}
-
-func preparedValidationError(err error) error {
-	var reason *actionable.Error
-	if errors.As(err, &reason) {
-		return reason
-	}
-	return ci.ErrIntegrity
-}
-
-// Discard deletes the owner's own unsent private preparation (the initial one also removes its
-// pending thread). Both exact revisions bind and the requestId makes an exact retry return the
-// original outcome, so nothing needs retaining locally. It never publishes.
-func (a *App) Discard(ctx context.Context, in *v1.DiscardContentRequest) (*v1.DiscardContentResponse, error) {
-	if in == nil {
-		return nil, clientField("request", "is required")
-	}
-	if e := ValidateLocalContentRequest(in, ""); e != nil {
-		return nil, e
-	}
-	if e := a.authorize(ctx, v1.ToolCapability_TOOL_CAPABILITY_PREPARE); e != nil {
-		return nil, e
-	}
-	res, e := a.content().DiscardContent(ctx, bearer(connect.NewRequest(proto.Clone(in).(*v1.DiscardContentRequest)), a.profile.Secret))
-	if e != nil {
-		return nil, a.authoredRPCError(e)
-	}
-	return res.Msg, nil
 }

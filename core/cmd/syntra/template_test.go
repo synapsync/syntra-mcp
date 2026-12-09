@@ -42,7 +42,7 @@ func TestReplyTemplate(t *testing.T) {
 	if raw["expectedThreadRevision"] != revision {
 		t.Fatal("revision not top level")
 	}
-	var q v1.PrepareContentRequest
+	var q v1.SendContentRequest
 	if err = toolclient.ReadContentInput(strings.NewReader(string(data)), &q); err == nil {
 		t.Fatal("placeholders accepted")
 	}

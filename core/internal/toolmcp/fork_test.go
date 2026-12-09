@@ -84,7 +84,7 @@ func TestForkRejectionsCLIAndMCP(t *testing.T) {
 	p := spawn(t, f)
 	p.init(t)
 	for _, reason := range []actionable.Reason{
-		actionable.ForkParticipantLimit, actionable.RequestIDConflict, actionable.ForkSourcePending,
+		actionable.ForkParticipantLimit, actionable.RequestIDConflict,
 		actionable.AnchorUnavailable, actionable.ForkSourceMemberInactive, actionable.ForkWorkspaceUnavailable,
 	} {
 		t.Run(string(reason), func(t *testing.T) {
@@ -154,14 +154,14 @@ func TestAnchoredReplyRejectionsCLIAndMCP(t *testing.T) {
 			r.Content.Destination = &v1.ContentDestination{Target: &v1.ContentDestination_ReplyAll{ReplyAll: true}}
 			r.ExpectedThreadRevision = str(revision(1))
 			want := public.Error() + " (retained request " + r.RequestId + ")"
-			if got := string(toolResult(t, p.call(t, "prepare", rpcArgs(t, r, "")), true)); got != want {
-				t.Fatalf("MCP prepare = %q, want %q", got, want)
+			if got := string(toolResult(t, p.call(t, "publish", rpcArgs(t, r, "")), true)); got != want {
+				t.Fatalf("MCP publish = %q, want %q", got, want)
 			}
 			cmd := exec.Command(f.binary, "reply", "--approval", "reviewed", "--profile-dir", f.dir, "--workspace", workspaceID, "--thread", threadID,
 				"--message", messageID, "--context-file", "-")
 			cmd.Env = testsupport.FixtureCLIEnv()
 			cmd.Stdin = strings.NewReader("Reply context")
-			if out, err := cmd.CombinedOutput(); err == nil || !bytes.HasPrefix(out, []byte(public.Error()+" (retained request ")) {
+			if out, err := cmd.CombinedOutput(); err == nil || !bytes.Contains(out, []byte("\n"+public.Error()+" (retained request ")) {
 				t.Fatalf("CLI reply = %q, %v, want %q", out, err, public)
 			}
 		})

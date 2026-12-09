@@ -108,17 +108,15 @@ func TestAddLinkedMessage(t *testing.T) {
 	}
 }
 
-func TestLinkOutputPreservesPublishedMarkdownAndPreparedFields(t *testing.T) {
+func TestLinkOutputPreservesPublishedMarkdown(t *testing.T) {
 	const ws = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	const thread = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 	const message = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
-	const draft = "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
 	const body = "<details>café & 東京 🦊</details>\n< > & e\u0301"
 	profile := Profile{Version: 2, BrowserOrigin: "https://syntra.example"}
 	response := &v1.ListMessagesResponse{
-		Messages:         []*v1.PublishedMessage{{Id: message, ThreadId: thread, WorkspaceId: ws, ContextMarkdown: body}},
-		PreparedMessages: []*v1.PreparedMessage{{Id: draft, ThreadId: thread, WorkspaceId: ws, ContextMarkdown: "Private <draft> & text"}},
-		NextPageToken:    "fixture-cursor",
+		Messages:      []*v1.PublishedMessage{{Id: message, ThreadId: thread, WorkspaceId: ws, ContextMarkdown: body}},
+		NextPageToken: "fixture-cursor",
 	}
 	public, err := MarshalPublicResult(response)
 	if err != nil {
@@ -137,8 +135,8 @@ func TestLinkOutputPreservesPublishedMarkdownAndPreparedFields(t *testing.T) {
 		t.Fatal("expected the original literal HTML and Unicode in both encodings")
 	}
 	var original, enriched struct {
-		Messages, PreparedMessages []map[string]any
-		NextPageToken              string
+		Messages      []map[string]any
+		NextPageToken string
 	}
 	if err := json.Unmarshal(public, &original); err != nil {
 		t.Fatal(err)
@@ -146,7 +144,7 @@ func TestLinkOutputPreservesPublishedMarkdownAndPreparedFields(t *testing.T) {
 	if err := json.Unmarshal(out, &enriched); err != nil {
 		t.Fatal(err)
 	}
-	if len(enriched.Messages) != 1 || len(enriched.PreparedMessages) != 1 {
+	if len(enriched.Messages) != 1 {
 		t.Fatal("message lists changed shape")
 	}
 	published := enriched.Messages[0]
@@ -166,17 +164,16 @@ func TestLinkOutputPreservesPublishedMarkdownAndPreparedFields(t *testing.T) {
 	}
 	out, notice, err = AddResultLinks(profile, response, raw)
 	if err != nil || notice != "" || !bytes.Equal(out, raw) {
-		t.Fatalf("own-prepared JSON was changed: %v", err)
+		t.Fatalf("JSON was changed: %v", err)
 	}
 }
 
-func TestLinkOutputOmitsPendingThreads(t *testing.T) {
+func TestLinkOutputIncludesOpenAndClosedThreads(t *testing.T) {
 	profile := Profile{Version: 2, BrowserOrigin: "https://syntra.example"}
 	const ws = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	const id = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 	want := profile.BrowserOrigin + "/#thread/" + ws + "/" + id
 	for _, state := range []v1.ThreadState{
-		v1.ThreadState_THREAD_STATE_PENDING,
 		v1.ThreadState_THREAD_STATE_OPEN,
 		v1.ThreadState_THREAD_STATE_CLOSED,
 	} {
@@ -191,11 +188,7 @@ func TestLinkOutputOmitsPendingThreads(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if state == v1.ThreadState_THREAD_STATE_PENDING {
-					if bytes.Contains(out, []byte(`"link"`)) {
-						t.Fatal("pending thread included a link")
-					}
-				} else if !bytes.Contains(out, []byte(`"link":"`+want+`"`)) {
+				if !bytes.Contains(out, []byte(`"link":"`+want+`"`)) {
 					t.Fatal("open or closed thread omitted its expected link")
 				}
 			}

@@ -119,7 +119,7 @@ func hasExplicitLinkRoute(name string, args map[string]json.RawMessage) bool {
 	if name != "reply" {
 		return false
 	}
-	var request, content, update map[string]json.RawMessage
+	var request, content map[string]json.RawMessage
 	_ = json.Unmarshal(args["request"], &request)
 	_ = json.Unmarshal(request["content"], &content)
 	for _, key := range replyLinkContentKeys {
@@ -127,9 +127,7 @@ func hasExplicitLinkRoute(name string, args map[string]json.RawMessage) bool {
 			return true
 		}
 	}
-	_ = json.Unmarshal(request["update"], &update)
-	_, has := update["threadId"]
-	return has
+	return false
 }
 
 func (a *arguments) resolveLink(ctx context.Context, name string, client *toolclient.Client, profile toolclient.Profile) error {
@@ -150,13 +148,10 @@ func (a *arguments) resolveLink(ctx context.Context, name string, client *toolcl
 		}
 		a.fork.WorkspaceId, a.fork.SourceThreadId, a.fork.AnchorMessageId = ids.WorkspaceID, ids.ThreadID, ids.MessageID
 	case "reply":
-		q := a.request.(*v1.PrepareContentRequest)
+		q := a.request.(*v1.SendContentRequest)
 		q.Content.WorkspaceId, q.Content.ExistingThreadId = ids.WorkspaceID, &ids.ThreadID
 		if ids.MessageID != "" {
 			q.Content.ReplyToMessageId = &ids.MessageID
-		}
-		if q.Update != nil {
-			q.Update.ThreadId = ids.ThreadID
 		}
 	default:
 		a.workspace, a.thread = ids.WorkspaceID, ids.ThreadID

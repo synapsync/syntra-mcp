@@ -14,13 +14,13 @@ import (
 const owner = "11111111-1111-4111-8111-111111111111"
 const workspace = "22222222-2222-4222-8222-222222222222"
 const thread = "33333333-3333-4333-8333-333333333333"
-const prepared = "44444444-4444-4444-8444-444444444444"
+const anchor = "44444444-4444-4444-8444-444444444444"
 const request = "55555555-5555-4555-8555-555555555555"
 const member = "66666666-6666-4666-8666-666666666666"
 
 func revision() string { return base64.RawURLEncoding.EncodeToString(bytes.Repeat([]byte{1}, 32)) }
 func wireContent() *v1.AuthoredContent {
-	return &v1.AuthoredContent{FormatVersion: 1, ExpectedAuthorUserId: owner, WorkspaceId: workspace, Title: "  Subject\r\n", OriginalDestinationIntent: "Pedró", Destination: &v1.ContentDestination{Target: &v1.ContentDestination_UnlinkedLabel{UnlinkedLabel: "Pedró"}}, Summary: " plain text\t", ContextMarkdown: ""}
+	return &v1.AuthoredContent{FormatVersion: CurrentFormat, ExpectedAuthorUserId: owner, WorkspaceId: workspace, Title: "  Subject\r\n", OriginalDestinationIntent: "Pedró", Destination: &v1.ContentDestination{Target: &v1.ContentDestination_LinkedMemberId{LinkedMemberId: member}}, ContextMarkdown: " plain text\t"}
 }
 func contentDigest(t *testing.T, c *v1.AuthoredContent) []byte {
 	t.Helper()
@@ -34,111 +34,87 @@ func contentDigest(t *testing.T, c *v1.AuthoredContent) []byte {
 	}
 	return d[:]
 }
-func prepare(t *testing.T) *v1.PrepareContentRequest {
+func send(t *testing.T) *v1.SendContentRequest {
 	c := wireContent()
-	return &v1.PrepareContentRequest{Content: c, ExpectedContentDigest: contentDigest(t, c), RequestId: request}
+	return &v1.SendContentRequest{Content: c, ExpectedContentDigest: contentDigest(t, c), RequestId: request}
 }
-func current(t *testing.T, c *v1.AuthoredContent) *v1.PreparedContentExpectation {
-	return &v1.PreparedContentExpectation{ThreadId: thread, PreparedMessageId: prepared, ExpectedThreadRevision: revision(), ExpectedPreparedMessageRevision: revision(), ExpectedContentDigest: contentDigest(t, c)}
-}
-func TestPrepareIntegrityAndModes(t *testing.T) {
-	r := prepare(t)
-	if e := ValidatePrepare(r, owner); e != nil {
+func TestSendIntegrityAndModes(t *testing.T) {
+	r := send(t)
+	if e := ValidateSend(r, owner); e != nil {
 		t.Fatal(e)
 	}
-	for name, change := range map[string]func(*v1.PrepareContentRequest){
-		"missing digest": func(r *v1.PrepareContentRequest) { r.ExpectedContentDigest = nil }, "tampered bytes": func(r *v1.PrepareContentRequest) { r.Content.Summary += " " }, "missing author": func(r *v1.PrepareContentRequest) { r.Content.ExpectedAuthorUserId = "" }, "bad revision": func(r *v1.PrepareContentRequest) { r.ExpectedThreadRevision = proto.String("bad") }, "unknown": func(r *v1.PrepareContentRequest) { r.ProtoReflect().SetUnknown([]byte{0x98, 6, 1}) }, "empty provenance": func(r *v1.PrepareContentRequest) {
+	for name, change := range map[string]func(*v1.SendContentRequest){
+		"missing digest": func(r *v1.SendContentRequest) { r.ExpectedContentDigest = nil }, "tampered bytes": func(r *v1.SendContentRequest) { r.Content.ContextMarkdown += " " }, "missing author": func(r *v1.SendContentRequest) { r.Content.ExpectedAuthorUserId = "" }, "bad revision": func(r *v1.SendContentRequest) { r.ExpectedThreadRevision = proto.String("bad") }, "revision on new thread": func(r *v1.SendContentRequest) { r.ExpectedThreadRevision = proto.String(revision()) }, "bad request id": func(r *v1.SendContentRequest) { r.RequestId = "x" }, "unknown": func(r *v1.SendContentRequest) { r.ProtoReflect().SetUnknown([]byte{0x98, 6, 1}) }, "empty provenance": func(r *v1.SendContentRequest) {
 			r.ClientReported = &v1.ClientReportedProvenance{Model: proto.String("")}
+		}, "blank body": func(r *v1.SendContentRequest) {
+			r.Content.ContextMarkdown = " \t\n"
+			r.ExpectedContentDigest = contentDigest2(r.Content)
+		}, "message title": func(r *v1.SendContentRequest) {
+			r.Content.Summary = "a message title"
+			r.ExpectedContentDigest = contentDigest2(r.Content)
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			c := proto.Clone(r).(*v1.PrepareContentRequest)
+			c := proto.Clone(r).(*v1.SendContentRequest)
 			change(c)
-			if ValidatePrepare(c, owner) == nil {
+			if ValidateSend(c, owner) == nil {
 				t.Fatal("invalid request accepted")
 			}
 		})
 	}
-	if ValidatePrepare(r, member) == nil {
+	if ValidateSend(r, member) == nil {
 		t.Fatal("wrong owner accepted")
 	}
-	reply := prepare(t)
+	reply := send(t)
 	reply.Content.ExistingThreadId = proto.String(thread)
 	reply.ExpectedContentDigest = contentDigest(t, reply.Content)
-	if ValidatePrepare(reply, owner) == nil {
-		t.Fatal("reply without CAS")
+	if ValidateSend(reply, owner) == nil {
+		t.Fatal("reply without the expected thread revision")
 	}
 	reply.ExpectedThreadRevision = proto.String(revision())
-	if e := ValidatePrepare(reply, owner); e != nil {
+	if e := ValidateSend(reply, owner); e != nil {
 		t.Fatal(e)
-	}
-	update := prepare(t)
-	update.Update = current(t, update.Content)
-	if e := ValidatePrepare(update, owner); e != nil {
-		t.Fatal(e)
-	}
-	update.ExpectedThreadRevision = proto.String(revision())
-	if ValidatePrepare(update, owner) == nil {
-		t.Fatal("ambiguous update mode")
 	}
 }
-func TestLinkOnlyChangesDestinationAndNeverPublish(t *testing.T) {
-	prior := wireContent()
-	linked := proto.Clone(prior).(*v1.AuthoredContent)
-	linked.Destination.Target = &v1.ContentDestination_LinkedMemberId{LinkedMemberId: member}
-	r := &v1.LinkContentRequest{Current: current(t, prior), LinkedContent: linked, ExpectedContentDigest: contentDigest(t, linked), RequestId: request}
-	if e := ValidateLink(r, prior, owner); e != nil {
-		t.Fatal(e)
+
+// contentDigest2 is the digest without a testing.T, used while a case mutates its content; an
+// invalid content yields a nil digest, which the validator rejects too.
+func contentDigest2(c *v1.AuthoredContent) []byte {
+	local, e := FromProto(c)
+	if e != nil {
+		return nil
 	}
-	for _, field := range []string{"intent", "summary", "title", "workspace", "digest", "old digest"} {
-		t.Run(field, func(t *testing.T) {
-			bad := proto.Clone(r).(*v1.LinkContentRequest)
-			switch field {
-			case "intent":
-				bad.LinkedContent.OriginalDestinationIntent = "Carlos"
-			case "summary":
-				bad.LinkedContent.Summary += "x"
-			case "title":
-				bad.LinkedContent.Title += "x"
-			case "workspace":
-				bad.LinkedContent.WorkspaceId = member
-			case "digest":
-				bad.ExpectedContentDigest[0] ^= 1
-			case "old digest":
-				bad.Current.ExpectedContentDigest[0] ^= 1
-			}
-			if field != "digest" && field != "old digest" {
-				bad.ExpectedContentDigest = contentDigest(t, bad.LinkedContent)
-			}
-			if ValidateLink(bad, prior, owner) == nil {
-				t.Fatal("invalid link accepted")
-			}
-		})
+	d, e := Digest(local)
+	if e != nil {
+		return nil
 	}
-	if ValidateReplacement(prior, linked) == nil {
-		t.Fatal("Prepare silently linked")
+	return d[:]
+}
+
+func TestDestinationIsDeliverableOnlyWhenLinked(t *testing.T) {
+	c := wireContent()
+	if !LinkedDestination(c.Destination) {
+		t.Fatal("a linked member is deliverable")
 	}
-	edit := proto.Clone(prior).(*v1.AuthoredContent)
-	edit.ContextMarkdown = "exact\r\n```\n\tcode\n```"
-	if e := ValidateReplacement(prior, edit); e != nil {
-		t.Fatal(e)
+	c.Destination = &v1.ContentDestination{Target: &v1.ContentDestination_UnlinkedLabel{UnlinkedLabel: "Pedró"}}
+	if LinkedDestination(c.Destination) {
+		t.Fatal("an unlinked label must not be deliverable")
 	}
-	pub := &v1.PublishContentRequest{WorkspaceId: workspace, ExpectedAuthorUserId: owner, Current: current(t, prior), RequestId: request}
-	if ValidatePublish(pub, prior, owner) == nil {
-		t.Fatal("unlinked published")
+	// The destination is part of the digest: changing it requires a fresh exact request.
+	linked := wireContent()
+	if bytes.Equal(contentDigest(t, c), contentDigest(t, linked)) {
+		t.Fatal("destination is not bound by the digest")
 	}
-	pub.Current = current(t, linked)
-	if e := ValidatePublish(pub, linked, owner); e != nil {
-		t.Fatal(e)
-	}
-	pub.Current.ExpectedContentDigest[0] ^= 1
-	if ValidatePublish(pub, linked, owner) == nil {
-		t.Fatal("publish digest ignored")
+	r := send(t)
+	r.Content.Destination = c.Destination
+	if ValidateSend(r, owner) == nil {
+		t.Fatal("destination swapped under an old digest")
 	}
 }
 func TestDomainBytePolicy(t *testing.T) {
 	c := wireContent()
-	c.Summary = " \t\r\n"
+	// Legacy v1 content keeps its summary byte-exact.
+	c.FormatVersion, c.Summary = 1, " \t\r\n"
 	c.ContextMarkdown = "\x01\x7f"
 	if _, e := FromProto(c); e != nil {
 		t.Fatal("non-NUL controls/whitespace must remain exact", e)
@@ -146,6 +122,11 @@ func TestDomainBytePolicy(t *testing.T) {
 	c.Summary = "NUL\x00"
 	if _, e := FromProto(c); e == nil {
 		t.Fatal("PostgreSQL NUL accepted")
+	}
+	c = wireContent()
+	c.ContextMarkdown = "NUL\x00"
+	if _, e := FromProto(c); e == nil {
+		t.Fatal("PostgreSQL NUL accepted in a current body")
 	}
 	c = wireContent()
 	c.Destination.ProtoReflect().SetUnknown([]byte{0x98, 6, 1})
@@ -167,42 +148,27 @@ func TestProvenanceBytePolicy(t *testing.T) {
 			case "run":
 				p.Run = &text
 			}
-			r := prepare(t)
+			r := send(t)
 			r.ClientReported = p
-			if ValidatePrepare(r, owner) == nil {
+			if ValidateSend(r, owner) == nil {
 				t.Fatal("invalid reported context accepted", field)
 			}
 		}
 	}
 	accepted := " \t\r\n\x01é"
-	r := prepare(t)
+	r := send(t)
 	r.ClientReported = &v1.ClientReportedProvenance{Model: &accepted}
-	if e := ValidatePrepare(r, owner); e != nil {
+	if e := ValidateSend(r, owner); e != nil {
 		t.Fatal(e)
 	}
 }
-func TestPrepareUpdateVerifiesPriorDigest(t *testing.T) {
-	prior := wireContent()
-	r := prepare(t)
-	r.Update = current(t, prior)
-	r.Content.Summary = "next"
-	r.ExpectedContentDigest = contentDigest(t, r.Content)
-	if e := ValidatePrepareUpdate(r, prior, owner); e != nil {
-		t.Fatal(e)
-	}
-	r.Update.ExpectedContentDigest[0] ^= 1
-	if ValidatePrepareUpdate(r, prior, owner) == nil {
-		t.Fatal("prior digest bypassed")
-	}
-}
-
 func TestStrictJSONPresenceGate(t *testing.T) {
-	r := prepare(t)
+	r := send(t)
 	raw, e := protojson.Marshal(r)
 	if e != nil {
 		t.Fatal(e)
 	}
-	target := &v1.PrepareContentRequest{}
+	target := &v1.SendContentRequest{}
 	if e = DecodeStrictJSON(raw, target); e != nil {
 		t.Fatal(e)
 	}
@@ -211,7 +177,7 @@ func TestStrictJSONPresenceGate(t *testing.T) {
 	}
 	// Decoder normally treats null as absent, so every variant is tested raw.
 	for _, inactive := range []string{`""`, `null`, `"Carlos"`} {
-		bad := strings.Replace(string(raw), `"unlinkedLabel":"Pedró"`, `"unlinkedLabel":"Pedró","linkedMemberId":`+inactive, 1)
+		bad := strings.Replace(string(raw), `"linkedMemberId":"`+member+`"`, `"linkedMemberId":"`+member+`","unlinkedLabel":`+inactive, 1)
 		if bad == string(raw) {
 			t.Fatal("fixture replacement missed")
 		}
@@ -219,7 +185,7 @@ func TestStrictJSONPresenceGate(t *testing.T) {
 			t.Fatalf("inactive variant accepted: %s", inactive)
 		}
 	}
-	for _, bad := range []string{`{"content":null}`, `{"content":{},"content":{}}`, `{"expected_content_digest":"AA=="}`, `{"unexpected":1}`, `{"content":{"summary":"\ud800"}}`, `{"content":{"summary":"\udc00"}}`, `{"content":{"summary":"\ud800x"}}`, `{"content":{"projectId":null}}`, `{"content":{"destination":{"unlinkedLabel":"Pedro","unlinkedLabel":"Pedro"}}}`} {
+	for _, bad := range []string{`{"content":null}`, `{"content":{},"content":{}}`, `{"expectedContentDigest":"AA==","expectedContentDigest":"AA=="}`, `{"unexpected":1}`, `{"content":{"summary":"\ud800"}}`, `{"content":{"summary":"\udc00"}}`, `{"content":{"summary":"\ud800x"}}`, `{"content":{"existingThreadId":null}}`, `{"content":{"projectId":null}}`, `{"content":{"destination":{"unlinkedLabel":"Pedro","unlinkedLabel":"Pedro"}}}`} {
 		before := proto.Clone(target)
 		if DecodeStrictJSON([]byte(bad), target) == nil {
 			t.Fatalf("bad JSON accepted: %s", bad)
@@ -236,80 +202,68 @@ func TestStrictJSONPresenceGate(t *testing.T) {
 	}
 }
 func TestStrictJSONRequiresSemanticGate(t *testing.T) {
-	r := &v1.PrepareContentRequest{}
+	r := &v1.SendContentRequest{}
 	if e := DecodeStrictJSON([]byte(`{}`), r); e != nil {
 		t.Fatal(e)
 	}
-	if ValidatePrepare(r, owner) == nil {
+	if ValidateSend(r, owner) == nil {
 		t.Fatal("missing tool integrity accepted")
 	}
 }
 func TestSnapshotSelector(t *testing.T) {
-	r := &v1.GetContentSnapshotRequest{WorkspaceId: workspace, ThreadId: thread, Record: &v1.GetContentSnapshotRequest_PreparedMessage{PreparedMessage: &v1.PrivateContentRevision{PreparedMessageId: prepared, Revision: revision()}}}
+	r := &v1.GetContentSnapshotRequest{WorkspaceId: workspace, ThreadId: thread, PublishedMessageId: member}
 	if e := ValidateSnapshotRequest(r); e != nil {
 		t.Fatal(e)
 	}
-	r.GetPreparedMessage().Revision = ""
-	if ValidateSnapshotRequest(r) == nil {
-		t.Fatal("missing exact private revision")
+	for name, change := range map[string]func(*v1.GetContentSnapshotRequest){
+		"missing message":   func(r *v1.GetContentSnapshotRequest) { r.PublishedMessageId = "" },
+		"malformed message": func(r *v1.GetContentSnapshotRequest) { r.PublishedMessageId = "x" },
+		"missing thread":    func(r *v1.GetContentSnapshotRequest) { r.ThreadId = "" },
+		"missing workspace": func(r *v1.GetContentSnapshotRequest) { r.WorkspaceId = "" },
+	} {
+		c := proto.Clone(r).(*v1.GetContentSnapshotRequest)
+		change(c)
+		if ValidateSnapshotRequest(c) == nil {
+			t.Fatalf("%s accepted", name)
+		}
 	}
-	r.Record = &v1.GetContentSnapshotRequest_PublishedMessageId{PublishedMessageId: member}
-	if e := ValidateSnapshotRequest(r); e != nil {
-		t.Fatal(e)
-	}
-	if DecodeStrictJSON([]byte(`{"preparedMessage":{},"publishedMessageId":null}`), r) == nil {
-		t.Fatal("ambiguous selector accepted")
+	// The removed private-draft selector is rejected on the wire, not silently ignored.
+	if DecodeStrictJSON([]byte(`{"workspaceId":"`+workspace+`","threadId":"`+thread+`","preparedMessage":{}}`), &v1.GetContentSnapshotRequest{}) == nil {
+		t.Fatal("removed preparedMessage selector accepted")
 	}
 }
 
-func TestCurrentReplacementOfLegacyPrepared(t *testing.T) {
-	owner := "11111111-1111-4111-8111-111111111111"
-	thread := "33333333-3333-4333-8333-333333333333"
-	anchor := "44444444-4444-4444-8444-444444444444"
-	for _, version := range []uint32{1, 2} {
-		prior := &v1.AuthoredContent{
-			FormatVersion: version, ExpectedAuthorUserId: owner,
-			WorkspaceId: "22222222-2222-4222-8222-222222222222",
-			Title:       "Thread title", OriginalDestinationIntent: "reply all",
-			ExistingThreadId: &thread, Summary: "Recover this title-only draft",
-			Destination: &v1.ContentDestination{Target: &v1.ContentDestination_ReplyAll{ReplyAll: true}},
-		}
-		if version == 2 {
-			prior.ReplyToMessageId = &anchor
-		}
-		next := proto.Clone(prior).(*v1.AuthoredContent)
-		next.FormatVersion, next.ContextMarkdown, next.Summary = CurrentFormat, prior.Summary, ""
-		if err := ValidateReplacement(prior, next); err != nil {
-			t.Fatalf("v%d replacement: %v", version, err)
-		}
-		if err := ValidateDraftReplacement(prior, next); err != nil {
-			t.Fatalf("v%d pending replacement: %v", version, err)
-		}
-		next.FormatVersion, next.Attachments = AttachmentFormat, []*v1.AttachmentDescriptor{testDescriptor()}
-		if err := ValidateReplacement(prior, next); err != nil {
-			t.Fatalf("v%d -> v4 reply replacement: %v", version, err)
-		}
-		if err := ValidateDraftReplacement(prior, next); err != nil {
-			t.Fatalf("v%d -> v4 draft replacement: %v", version, err)
-		}
-		next.FormatVersion, next.Attachments = CurrentFormat, nil
-		if prior.Summary == "" || prior.FormatVersion != version || prior.ContextMarkdown != "" {
-			t.Fatal("replacement rewrote its legacy preimage")
-		}
-		next.ContextMarkdown = " \t\u0085"
-		if _, err := FromProto(next); err == nil {
-			t.Fatal("v3 accepted a blank body")
-		}
-		next.ContextMarkdown = "Recovered body"
-		next.Summary = "Removed message title"
-		if _, err := FromProto(next); err == nil {
-			t.Fatal("v3 accepted a message title")
-		}
-		next.Summary = ""
-		next.ReplyToMessageId = nil
-		if version == 2 && ValidateReplacement(prior, next) == nil {
-			t.Fatal("v3 replacement removed the quote anchor")
-		}
+func TestCurrentFormatRules(t *testing.T) {
+	next := &v1.AuthoredContent{
+		FormatVersion: CurrentFormat, ExpectedAuthorUserId: owner, WorkspaceId: workspace,
+		Title: "Thread title", OriginalDestinationIntent: "reply all", ExistingThreadId: proto.String(thread),
+		Destination:     &v1.ContentDestination{Target: &v1.ContentDestination_ReplyAll{ReplyAll: true}},
+		ContextMarkdown: "Recovered body", ReplyToMessageId: proto.String(anchor),
+	}
+	if _, err := FromProto(next); err != nil {
+		t.Fatal(err)
+	}
+	blank := proto.CloneOf(next)
+	blank.ContextMarkdown = " \t\u0085"
+	if _, err := FromProto(blank); err == nil {
+		t.Fatal("v3 accepted a blank body")
+	}
+	titled := proto.CloneOf(next)
+	titled.Summary = "Removed message title"
+	if _, err := FromProto(titled); err == nil {
+		t.Fatal("v3 accepted a message title")
+	}
+	// Replies address the thread: reply-all needs an existing thread.
+	orphan := proto.CloneOf(next)
+	orphan.ExistingThreadId = nil
+	if _, err := FromProto(orphan); err == nil {
+		t.Fatal("reply-all without a thread accepted")
+	}
+	// The quote anchor is bound by the digest.
+	plain := proto.CloneOf(next)
+	plain.ReplyToMessageId = nil
+	if bytes.Equal(contentDigest(t, next), contentDigest(t, plain)) {
+		t.Fatal("quote anchor is not bound by the digest")
 	}
 }
 
@@ -333,15 +287,18 @@ func TestMilestoneReplyFormatV5(t *testing.T) {
 	if bytes.Equal(d0, d1) {
 		t.Fatal("v5 attachment change did not change digest")
 	}
-	if err := ValidateReplacement(base, withAttach); err != nil {
-		t.Fatalf("v5 replacement with attachment failed: %v", err)
+	if _, err := FromProto(withAttach); err != nil {
+		t.Fatalf("v5 with attachment failed: %v", err)
 	}
 	for name, mutate := range map[string]func(*v1.AuthoredContent){
 		"missing milestone anchor": func(c *v1.AuthoredContent) { c.ReplyToMilestoneId = nil },
-		"both anchors":             func(c *v1.AuthoredContent) { c.ReplyToMessageId = proto.String(prepared) },
+		"both anchors":             func(c *v1.AuthoredContent) { c.ReplyToMessageId = proto.String(anchor) },
 		"missing thread":           func(c *v1.AuthoredContent) { c.ExistingThreadId = nil },
 		"v3 with milestone anchor": func(c *v1.AuthoredContent) { c.FormatVersion = CurrentFormat },
-		"v4 with milestone anchor": func(c *v1.AuthoredContent) { c.FormatVersion = AttachmentFormat; c.Attachments = []*v1.AttachmentDescriptor{testDescriptor()} },
+		"v4 with milestone anchor": func(c *v1.AuthoredContent) {
+			c.FormatVersion = AttachmentFormat
+			c.Attachments = []*v1.AttachmentDescriptor{testDescriptor()}
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			bad := proto.Clone(base).(*v1.AuthoredContent)

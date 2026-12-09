@@ -13,7 +13,7 @@ import (
 const (
 	CurrentFormat         = 3 // Current attachment-free format.
 	AttachmentFormat      = 4
-	MilestoneReplyFormat  = 5 // Reply anchored to a published milestone (with 0..MaxAttachments attachments).
+	MilestoneReplyFormat  = 5  // Reply anchored to a published milestone (with 0..MaxAttachments attachments).
 	MaxAttachments        = 10 // Wire maximum for existing v4/v5 snapshots.
 	MaxMessageAttachments = 4
 	MaxThreadTitle        = 60

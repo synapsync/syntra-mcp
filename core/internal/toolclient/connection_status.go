@@ -61,7 +61,7 @@ func (e *ConnectionUnavailable) TerminalText(language TerminalLanguage) string {
 	if e.renew {
 		return language.Text("Syntra connection is expired or unavailable. Run: syntra relogin", "La conexión de Syntra venció o no está disponible. Ejecuta: syntra relogin") + profileFlag(e.dir) + language.Text(" (approve in the browser).", " (aprueba en el navegador).")
 	}
-	return language.Text("No Syntra connection. Run: syntra login", "No hay conexión de Syntra. Ejecuta: syntra login") + profileFlag(e.dir) + language.Text(" (choose permissions in the browser; use --prepare for prepared_messages, or --prepare --publish to send).", " (elige los permisos en el navegador; usa --prepare para prepared_messages o --prepare --publish para enviar).")
+	return language.Text("No Syntra connection. Run: syntra login", "No hay conexión de Syntra. Ejecuta: syntra login") + profileFlag(e.dir) + language.Text(" (choose permissions in the browser; use --prepare --publish to send).", " (elige los permisos en el navegador; usa --prepare --publish para enviar).")
 }
 
 // IsConnectionDiagnostic reports whether err contains shared human guidance.

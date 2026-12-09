@@ -198,172 +198,23 @@ func provenance(p *v1.ClientReportedProvenance) bool {
 	}
 	return true
 }
-func expectation(c *v1.PreparedContentExpectation) bool {
-	return c != nil && noUnknown(c) && validID(c.ThreadId) && validID(c.PreparedMessageId) && validRevision(c.ExpectedThreadRevision) && validRevision(c.ExpectedPreparedMessageRevision) && len(c.ExpectedContentDigest) == 32
-}
 
-// ValidatePrepare is pure input/integrity validation, not authorization or CAS.
-// T2.3 must call it before mutation and compare persisted context/replacement.
-func ValidatePrepare(r *v1.PrepareContentRequest, owner string) error {
+// ValidateSend is pure input/integrity validation, not authorization or CAS.
+func ValidateSend(r *v1.SendContentRequest, owner string) error {
 	if r == nil || !noUnknown(r) || !validID(r.RequestId) || !provenance(r.ClientReported) {
 		return ErrWire
 	}
 	if e := verifyContent(r.Content, r.ExpectedContentDigest, owner); e != nil {
 		return e
 	}
-	if r.Update != nil {
-		if !expectation(r.Update) || r.ExpectedThreadRevision != nil {
+	if r.Content.ExistingThreadId == nil {
+		if r.ExpectedThreadRevision != nil {
 			return ErrWire
 		}
-		if r.Content.ExistingThreadId != nil && *r.Content.ExistingThreadId != r.Update.ThreadId {
-			return ErrWire
-		}
-	} else if r.Content.ExistingThreadId != nil {
-		if r.ExpectedThreadRevision == nil || !validRevision(*r.ExpectedThreadRevision) {
-			return invalidField("expectedThreadRevision")
-		}
-	} else if r.ExpectedThreadRevision != nil {
-		return ErrWire
+		return nil
 	}
-	return nil
-}
-
-// ValidatePrepareUpdate verifies both digests against the retained private preimage.
-// Actual revision comparison, ownership and initial thread-ID binding stay in T2.3.
-func ValidatePrepareUpdate(r *v1.PrepareContentRequest, prior *v1.AuthoredContent, owner string) error {
-	// An initial draft (no existing thread) was never sent, so it may be re-titled and re-routed.
-	return validatePrepareUpdate(r, prior, owner, prior != nil && prior.ExistingThreadId == nil)
-}
-
-func validatePrepareUpdate(r *v1.PrepareContentRequest, prior *v1.AuthoredContent, owner string, draft bool) error {
-	if e := ValidatePrepare(r, owner); e != nil {
-		return e
-	}
-	if r.Update == nil {
-		return ErrWire
-	}
-	if e := verifyContent(prior, r.Update.ExpectedContentDigest, owner); e != nil {
-		return e
-	}
-	if draft {
-		return ValidateDraftReplacement(prior, r.Content)
-	}
-	return ValidateReplacement(prior, r.Content)
-}
-
-// ValidateDraftReplacement lets an unsent initial draft change everything an author chose
-// (title, destination and its intent, Markdown) while keeping the author, workspace and thread binding.
-func ValidateDraftReplacement(prior, next *v1.AuthoredContent) error {
-	if _, e := FromProto(prior); e != nil {
-		return e
-	}
-	if _, e := FromProto(next); e != nil {
-		return e
-	}
-	copy := proto.Clone(prior).(*v1.AuthoredContent)
-	copy.Title = next.Title
-	copy.OriginalDestinationIntent = next.OriginalDestinationIntent
-	copy.Destination = next.Destination
-	upgradeLegacyReplacement(copy, next)
-	copy.ContextMarkdown = next.ContextMarkdown
-	if !proto.Equal(copy, next) {
-		return fmt.Errorf("%w: %w", ErrWire, actionable.New(actionable.PreparedRoutingChange))
-	}
-	return nil
-}
-
-// ValidateReplacement restricts reply Prepare updates to Markdown and attachments.
-// Changing routing, subject, intent or recipient is not an incidental prepared edit.
-func ValidateReplacement(prior, next *v1.AuthoredContent) error {
-	if _, e := FromProto(prior); e != nil {
-		return e
-	}
-	if _, e := FromProto(next); e != nil {
-		return e
-	}
-	copy := proto.Clone(prior).(*v1.AuthoredContent)
-	upgradeLegacyReplacement(copy, next)
-	copy.ContextMarkdown = next.ContextMarkdown
-	if !proto.Equal(copy, next) {
-		return fmt.Errorf("%w: %w", ErrWire, actionable.New(actionable.PreparedRoutingChange))
-	}
-	return nil
-}
-
-// A legacy preparation can be replaced with the current format. Its original
-// digest is verified separately and its stored preimage remains untouched.
-func upgradeLegacyReplacement(copy, next *v1.AuthoredContent) {
-	if IsCurrentFormat(next.FormatVersion) {
-		copy.FormatVersion = next.FormatVersion
-		copy.Attachments = next.Attachments
-		copy.Summary = ""
-	} else if next.FormatVersion < CurrentFormat {
-		copy.Summary = next.Summary
-	}
-}
-
-// ValidateLink requires the retained preimage; only destination may change.
-// Membership, private ownership, thread state and actual revisions are T2.3.
-func ValidateLink(r *v1.LinkContentRequest, prior *v1.AuthoredContent, owner string) error {
-	if r == nil || !noUnknown(r) || !expectation(r.Current) || !validID(r.RequestId) || !provenance(r.ClientReported) {
-		return ErrWire
-	}
-	if e := verifyContent(prior, r.Current.ExpectedContentDigest, owner); e != nil {
-		return e
-	}
-	if e := verifyContent(r.LinkedContent, r.ExpectedContentDigest, owner); e != nil {
-		return e
-	}
-	if prior.ExistingThreadId != nil && *prior.ExistingThreadId != r.Current.ThreadId {
-		return ErrWire
-	}
-	if _, ok := prior.Destination.Target.(*v1.ContentDestination_UnlinkedLabel); !ok {
-		return fmt.Errorf("%w: %w", ErrWire, actionable.New(actionable.PreparedAlreadyLinked))
-	}
-	if !LinkedDestination(r.LinkedContent.Destination) {
-		return ErrWire
-	}
-	copy := proto.Clone(prior).(*v1.AuthoredContent)
-	if !IsCurrentFormat(prior.FormatVersion) && IsCurrentFormat(r.LinkedContent.FormatVersion) {
-		return actionable.New(actionable.LegacyContentFormat)
-	}
-	copy.Destination = proto.Clone(r.LinkedContent.Destination).(*v1.ContentDestination)
-	if !proto.Equal(copy, r.LinkedContent) {
-		return fmt.Errorf("%w: %w", ErrWire, actionable.New(actionable.LinkContentChange))
-	}
-	return nil
-}
-func ValidatePublishRequest(r *v1.PublishContentRequest, owner string) error {
-	if r == nil || !noUnknown(r) || !expectation(r.Current) || !validID(r.WorkspaceId) || !validID(r.ExpectedAuthorUserId) || !validID(r.RequestId) || !provenance(r.ClientReported) {
-		return ErrWire
-	}
-	if r.ExpectedAuthorUserId != owner {
-		return ErrIntegrity
-	}
-	return nil
-}
-
-// ValidatePublishBinding verifies the exact preimage without checking delivery
-// readiness. The service can report a missing link after locking the own prepared.
-func ValidatePublishBinding(r *v1.PublishContentRequest, prior *v1.AuthoredContent, owner string) error {
-	if e := ValidatePublishRequest(r, owner); e != nil {
-		return e
-	}
-	if e := verifyContent(prior, r.Current.ExpectedContentDigest, owner); e != nil {
-		return e
-	}
-	if prior.WorkspaceId != r.WorkspaceId || (prior.ExistingThreadId != nil && *prior.ExistingThreadId != r.Current.ThreadId) {
-		return ErrWire
-	}
-	return nil
-}
-
-func ValidatePublish(r *v1.PublishContentRequest, prior *v1.AuthoredContent, owner string) error {
-	if e := ValidatePublishBinding(r, prior, owner); e != nil {
-		return e
-	}
-	if !LinkedDestination(prior.Destination) {
-		return ErrWire
+	if r.ExpectedThreadRevision == nil || !validRevision(*r.ExpectedThreadRevision) {
+		return invalidField("expectedThreadRevision")
 	}
 	return nil
 }
@@ -378,19 +229,7 @@ func LinkedDestination(d *v1.ContentDestination) bool {
 	return false
 }
 func ValidateSnapshotRequest(r *v1.GetContentSnapshotRequest) error {
-	if r == nil || !noUnknown(r) || !validID(r.WorkspaceId) || !validID(r.ThreadId) {
-		return ErrWire
-	}
-	switch s := r.Record.(type) {
-	case *v1.GetContentSnapshotRequest_PreparedMessage:
-		if s == nil || s.PreparedMessage == nil || !validID(s.PreparedMessage.PreparedMessageId) || !validRevision(s.PreparedMessage.Revision) {
-			return ErrWire
-		}
-	case *v1.GetContentSnapshotRequest_PublishedMessageId:
-		if s == nil || !validID(s.PublishedMessageId) {
-			return ErrWire
-		}
-	default:
+	if r == nil || !noUnknown(r) || !validID(r.WorkspaceId) || !validID(r.ThreadId) || !validID(r.PublishedMessageId) {
 		return ErrWire
 	}
 	return nil

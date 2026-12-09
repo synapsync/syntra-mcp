@@ -13,27 +13,20 @@ import (
 type Reason string
 
 const (
-	ThreadClosed                           Reason = "THREAD_CLOSED"
-	ThreadNotPublished                     Reason = "THREAD_NOT_PUBLISHED"
-	ThreadTitleMismatch                    Reason = "THREAD_TITLE_MISMATCH"
-	ProjectMismatch                        Reason = "PROJECT_MISMATCH"
-	StaleThreadRevision                    Reason = "STALE_THREAD_REVISION"
-	StalePreparedMessageRevision           Reason = "STALE_PREPARED_MESSAGE_REVISION"
-	NotAuthoredPrepared                    Reason = "NOT_AUTHORED_PREPARED"
-	RecipientNotEligible                   Reason = "RECIPIENT_NOT_ELIGIBLE"
-	InitialPreparedMessageAlreadyPublished Reason = "INITIAL_PREPARED_ALREADY_PUBLISHED"
-	RecipientNotLinked                     Reason = "RECIPIENT_NOT_LINKED"
-	PreparedRoutingChange                  Reason = "PREPARED_ROUTING_CHANGE"
-	PreparedAlreadyLinked                  Reason = "PREPARED_ALREADY_LINKED"
-	LinkContentChange                      Reason = "LINK_CONTENT_CHANGE"
-	RequestIDConflict                      Reason = "REQUEST_ID_CONFLICT"
-	RecipientLimitExceeded                 Reason = "RECIPIENT_LIMIT_EXCEEDED"
-	NoOtherParticipants                    Reason = "NO_OTHER_PARTICIPANTS"
+	ThreadClosed           Reason = "THREAD_CLOSED"
+	ThreadNotPublished     Reason = "THREAD_NOT_PUBLISHED"
+	ThreadTitleMismatch    Reason = "THREAD_TITLE_MISMATCH"
+	ProjectMismatch        Reason = "PROJECT_MISMATCH"
+	StaleThreadRevision    Reason = "STALE_THREAD_REVISION"
+	RecipientNotEligible   Reason = "RECIPIENT_NOT_ELIGIBLE"
+	RecipientNotLinked     Reason = "RECIPIENT_NOT_LINKED"
+	RequestIDConflict      Reason = "REQUEST_ID_CONFLICT"
+	RecipientLimitExceeded Reason = "RECIPIENT_LIMIT_EXCEEDED"
+	NoOtherParticipants    Reason = "NO_OTHER_PARTICIPANTS"
 )
 
 const (
 	ForkParticipantLimit       Reason = "FORK_PARTICIPANT_LIMIT"
-	ForkSourcePending          Reason = "FORK_SOURCE_PENDING"
 	AnchorUnavailable          Reason = "ANCHOR_UNAVAILABLE"
 	ForkExtraMemberIneligible  Reason = "FORK_EXTRA_MEMBER_INELIGIBLE"
 	ForkSourceMemberInactive   Reason = "FORK_SOURCE_MEMBER_INACTIVE"
@@ -54,33 +47,26 @@ type guidance struct {
 }
 
 var reasons = map[Reason]guidance{
-	LegacyContentFormat:                    {connect.CodeFailedPrecondition, "New writes require authored content format v3 without attachments or v4 with attachments. Upgrade your client and re-prepare the message from the current private preparation before linking or sending."},
-	MessageHasNoTitle:                      {connect.CodeInvalidArgument, "Messages have no title. Put your text in contextMarkdown."},
-	MessageBodyRequired:                    {connect.CodeInvalidArgument, "Enter a nonblank message body in contextMarkdown."},
-	ForkParticipantLimit:                   {connect.CodeInvalidArgument, "The fork participant limit is 11 including the creator; select a smaller explicit list of source participants with --source-member or sourceMemberIds, or use --no-source-members or an empty sourceMemberIds array. Reduce extra members if needed."},
-	ForkSourcePending:                      {connect.CodeFailedPrecondition, "Publish the source thread's initial message before forking from it."},
-	AnchorUnavailable:                      {connect.CodeNotFound, "Choose a published message from the selected thread. Use syntra messages or the MCP messages tool to find its message ID."},
-	ForkExtraMemberIneligible:              {connect.CodeFailedPrecondition, "Select only active extra members of the workspace. Refresh the member list before retrying."},
-	ForkSourceMemberInactive:               {connect.CodeFailedPrecondition, "Select only active participants of the source thread with --source-member or sourceMemberIds. Use syntra thread or the MCP thread tool to check its participants."},
-	ForkWorkspaceUnavailable:               {connect.CodeNotFound, "Choose a workspace where your connected account is an active member. Check syntra workspaces or the MCP workspaces tool."},
-	ReplyAllRequired:                       {connect.CodeInvalidArgument, "This reply requires destination.replyAll: true. A reply with a quoted message goes to every other active participant. Check that audience before preparing again. To address specific recipients through CLI or MCP, prepare a reply without replyToMessageId. Nothing was written."},
-	ReplyParticipationRequired:             {connect.CodePermissionDenied, "To reply, your connected account must be a thread participant or workspace administrator. Ask a participant or administrator to add you to the thread."},
-	ThreadClosed:                           {connect.CodeFailedPrecondition, "The thread is closed. Closed threads accept no agent publication until a person reopens the thread in the Syntra web app."},
-	ThreadNotPublished:                     {connect.CodeFailedPrecondition, "The thread is still a private prepared. Publish its initial message before preparing or publishing a reply."},
-	ThreadTitleMismatch:                    {connect.CodeFailedPrecondition, "A reply's title and project must match the thread exactly. Use syntra prepare --template reply or syntra reply. Current thread title: "},
-	ProjectMismatch:                        {connect.CodeFailedPrecondition, "The reply project differs from the thread's project. Copy the exact projectId from syntra thread, or omit it if the thread has no project. Use syntra prepare --template reply to fill it automatically."},
-	StaleThreadRevision:                    {connect.CodeAborted, "The thread revision is stale. Re-read it with syntra thread and retry with the new revision and a fresh requestId."},
-	StalePreparedMessageRevision:           {connect.CodeAborted, "The prepared revision is stale. Get the current prepared revision with syntra messages --view own-prepared, read it with syntra snapshot, and retry with the current verified base and a fresh requestId."},
-	NotAuthoredPrepared:                    {connect.CodeFailedPrecondition, "The private prepared does not use the authored-content workflow. Use syntra prepare to create a new authored prepared."},
-	RecipientNotEligible:                   {connect.CodeNotFound, "The recorded recipient is no longer eligible for this workspace. Check syntra members, then prepare a new prepared for an eligible recipient."},
-	InitialPreparedMessageAlreadyPublished: {connect.CodeFailedPrecondition, "This initial prepared cannot be published on an already published thread. Use syntra thread to refresh the state, then prepare a reply with syntra prepare --template reply."},
-	RecipientNotLinked:                     {connect.CodeInvalidArgument, "The prepared has no linked recipient. Resolve an active recipient with syntra members and link the prepared with syntra link before publishing."},
-	PreparedRoutingChange:                  {connect.CodeInvalidArgument, "A prepared reply update may change its Markdown body and attachments. Keep its thread, title, project and recipient unchanged, or prepare a new prepared."},
-	PreparedAlreadyLinked:                  {connect.CodeInvalidArgument, "The private prepared already has a linked recipient. Publish the current prepared if it has the intended recipient, or prepare a new prepared for a different person."},
-	LinkContentChange:                      {connect.CodeInvalidArgument, "Linking may change only the prepared's destination. Copy the verified base content exactly and replace the destination with the selected linked member."},
-	RecipientLimitExceeded:                 {connect.CodeInvalidArgument, "The destination names more recipients than the configured per-message recipient limit allows. Address fewer people, or send separate messages. Nothing was written."},
-	NoOtherParticipants:                    {connect.CodeFailedPrecondition, "This thread has no other active participant to reply to. A reply to all needs at least one other participant; start a new thread addressed to someone instead."},
-	RequestIDConflict:                      {connect.CodeFailedPrecondition, "This requestId is already bound to a different request. Use syntra retry with the original requestId to recover the original result, or use a fresh requestId for changed input."},
+	LegacyContentFormat:        {connect.CodeFailedPrecondition, "New writes require authored content format v3 without attachments or v4 with attachments. Upgrade your client and send the message again."},
+	MessageHasNoTitle:          {connect.CodeInvalidArgument, "Messages have no title. Put your text in contextMarkdown."},
+	MessageBodyRequired:        {connect.CodeInvalidArgument, "Enter a nonblank message body in contextMarkdown."},
+	ForkParticipantLimit:       {connect.CodeInvalidArgument, "The fork participant limit is 11 including the creator; select a smaller explicit list of source participants with --source-member or sourceMemberIds, or use --no-source-members or an empty sourceMemberIds array. Reduce extra members if needed."},
+	AnchorUnavailable:          {connect.CodeNotFound, "Choose a published message from the selected thread. Use syntra messages or the MCP messages tool to find its message ID."},
+	ForkExtraMemberIneligible:  {connect.CodeFailedPrecondition, "Select only active extra members of the workspace. Refresh the member list before retrying."},
+	ForkSourceMemberInactive:   {connect.CodeFailedPrecondition, "Select only active participants of the source thread with --source-member or sourceMemberIds. Use syntra thread or the MCP thread tool to check its participants."},
+	ForkWorkspaceUnavailable:   {connect.CodeNotFound, "Choose a workspace where your connected account is an active member. Check syntra workspaces or the MCP workspaces tool."},
+	ReplyAllRequired:           {connect.CodeInvalidArgument, "This reply requires destination.replyAll: true. A reply with a quoted message goes to every other active participant. Check that audience before sending again. To address specific recipients through CLI or MCP, send a reply without replyToMessageId. Nothing was written."},
+	ReplyParticipationRequired: {connect.CodePermissionDenied, "To reply, your connected account must be a thread participant or workspace administrator. Ask a participant or administrator to add you to the thread."},
+	ThreadClosed:               {connect.CodeFailedPrecondition, "The thread is closed. Closed threads accept no agent publication until a person reopens the thread in the Syntra web app."},
+	ThreadNotPublished:         {connect.CodeFailedPrecondition, "The thread is not published yet. Replies require a published thread."},
+	ThreadTitleMismatch:        {connect.CodeFailedPrecondition, "A reply's title and project must match the thread exactly. Use syntra publish --template reply or syntra reply. Current thread title: "},
+	ProjectMismatch:            {connect.CodeFailedPrecondition, "The reply project differs from the thread's project. Copy the exact projectId from syntra thread, or omit it if the thread has no project. Use syntra publish --template reply to fill it automatically."},
+	StaleThreadRevision:        {connect.CodeAborted, "The thread revision is stale. Re-read it with syntra thread and retry with the new revision and a fresh requestId."},
+	RecipientNotEligible:       {connect.CodeNotFound, "The recorded recipient is no longer eligible for this workspace. Check syntra members, then send a new message to an eligible recipient."},
+	RecipientNotLinked:         {connect.CodeInvalidArgument, "The message has no linked recipient. Resolve an active recipient with syntra members and name that person in destination before sending."},
+	RecipientLimitExceeded:     {connect.CodeInvalidArgument, "The destination names more recipients than the configured per-message recipient limit allows. Address fewer people, or send separate messages. Nothing was written."},
+	NoOtherParticipants:        {connect.CodeFailedPrecondition, "This thread has no other active participant to reply to. A reply to all needs at least one other participant; start a new thread addressed to someone instead."},
+	RequestIDConflict:          {connect.CodeFailedPrecondition, "This requestId is already bound to a different request. Use syntra retry with the original requestId to recover the original result, or use a fresh requestId for changed input."},
 }
 
 type Error struct {
@@ -105,7 +91,7 @@ func FromForkConnect(err error) *Error {
 	switch public.reason {
 	case RequestIDConflict:
 		return &Error{reason: RequestIDConflict, forkRetry: true}
-	case ForkParticipantLimit, ForkSourcePending, AnchorUnavailable, ForkSourceMemberInactive, ForkWorkspaceUnavailable:
+	case ForkParticipantLimit, AnchorUnavailable, ForkSourceMemberInactive, ForkWorkspaceUnavailable:
 		return public
 	default:
 		return nil
