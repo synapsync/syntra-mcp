@@ -115,13 +115,17 @@ message AdminServiceListUsersResponse {
 
 message AdminServiceGetUserRequest {
   string user_id = 1;
-  // Explicit, audited opt-in for this response.
+  // Explicit, audited opt-in for this response. It reveals the email at
+  // admission (the address of the newest accepted invitation), which can differ
+  // from the person's current login email; no current login email is exposed.
   bool reveal_email = 2;
   AdminPage memberships_page = 3;
 }
 
 message AdminServiceGetUserResponse {
   AdminUser user = 1;
+  // Email at admission: the address of the newest accepted invitation, kept as
+  // a historical receipt. It is not the current login email.
   optional string email = 2;
   repeated AdminUserMembership memberships = 3;
   string next_membership_cursor = 4;
@@ -131,7 +135,8 @@ message AdminUser {
   string id = 1;
   string username = 2;
   string display_name = 3;
-  // From the newest accepted invitation, when available.
+  // Domain at admission: the domain of the newest accepted invitation, when
+  // available. It is not the current login email domain and can be stale.
   string email_domain = 4;
   bool disabled = 5;
   google.protobuf.Timestamp created_at = 6;
