@@ -11,13 +11,14 @@ import (
 )
 
 const (
-	CurrentFormat         = 3 // Current attachment-free format.
-	AttachmentFormat      = 4
-	MilestoneReplyFormat  = 5  // Reply anchored to a published milestone (with 0..MaxAttachments attachments).
-	MaxAttachments        = 10 // Wire maximum for existing v4/v5 snapshots.
-	MaxMessageAttachments = 4
-	MaxThreadTitle        = 60
-	MaxAttachmentSize     = 10 << 20
+	CurrentFormat          = 3 // Current attachment-free format.
+	AttachmentFormat       = 4
+	MilestoneReplyFormat   = 5  // Reply anchored to a published milestone (with 0..MaxAttachments attachments).
+	MaxAttachments         = 10 // Wire maximum for existing v4/v5 snapshots.
+	MaxMessageAttachments  = 4
+	MaxThreadTitle         = 60
+	MaxAttachmentSize      = 10 << 20
+	MaxVideoAttachmentSize = 50 << 20
 )
 
 func ValidThreadTitle(title string) bool {
@@ -46,10 +47,20 @@ func ValidFilename(name string) bool {
 		}) == -1
 }
 
+// AttachmentSizeLimit is the logical byte limit for a canonical attachment MIME.
+func AttachmentSizeLimit(mime string) uint32 {
+	switch mime {
+	case "video/mp4", "video/quicktime":
+		return MaxVideoAttachmentSize
+	default:
+		return MaxAttachmentSize
+	}
+}
+
 func validMIME(mime string) bool {
 	switch mime {
 	case "image/png", "image/jpeg", "image/webp", "application/pdf", "text/markdown",
-		"text/plain", "application/json", "text/csv", "application/yaml":
+		"text/plain", "application/json", "text/csv", "application/yaml", "video/mp4", "video/quicktime":
 		return true
 	default:
 		return false
@@ -215,7 +226,7 @@ func Encode(c Content) ([]byte, error) {
 		out = binary.BigEndian.AppendUint32(out, uint32(count))
 		seen := make(map[string]bool, count)
 		for _, a := range c.Attachments {
-			if seen[a.ID] || len(a.SHA256) != sha256.Size || a.SizeBytes == 0 || a.SizeBytes > MaxAttachmentSize ||
+			if seen[a.ID] || len(a.SHA256) != sha256.Size || a.SizeBytes == 0 || a.SizeBytes > AttachmentSizeLimit(a.DetectedMIME) ||
 				!validMIME(a.DetectedMIME) || !ValidFilename(a.Filename) {
 				return nil, errors.New("invalid attachment descriptor")
 			}
