@@ -27,7 +27,6 @@ type WorkQueueState int32
 const (
 	WorkQueueState_WORK_QUEUE_STATE_UNSPECIFIED WorkQueueState = 0
 	WorkQueueState_WORK_QUEUE_STATE_QUEUED      WorkQueueState = 1
-	WorkQueueState_WORK_QUEUE_STATE_IN_PROGRESS WorkQueueState = 2
 	WorkQueueState_WORK_QUEUE_STATE_DONE        WorkQueueState = 3
 	WorkQueueState_WORK_QUEUE_STATE_DISMISSED   WorkQueueState = 4
 )
@@ -37,14 +36,12 @@ var (
 	WorkQueueState_name = map[int32]string{
 		0: "WORK_QUEUE_STATE_UNSPECIFIED",
 		1: "WORK_QUEUE_STATE_QUEUED",
-		2: "WORK_QUEUE_STATE_IN_PROGRESS",
 		3: "WORK_QUEUE_STATE_DONE",
 		4: "WORK_QUEUE_STATE_DISMISSED",
 	}
 	WorkQueueState_value = map[string]int32{
 		"WORK_QUEUE_STATE_UNSPECIFIED": 0,
 		"WORK_QUEUE_STATE_QUEUED":      1,
-		"WORK_QUEUE_STATE_IN_PROGRESS": 2,
 		"WORK_QUEUE_STATE_DONE":        3,
 		"WORK_QUEUE_STATE_DISMISSED":   4,
 	}
@@ -130,7 +127,7 @@ func (WorkQueueOutcome) EnumDescriptor() ([]byte, []int) {
 }
 
 // Read the original through the ordinary message service. If the source becomes
-// unavailable, the dismissed reminder omits the source IDs and instruction.
+// unavailable, the reminder omits the source IDs and note.
 type WorkQueueItem struct {
 	state             protoimpl.MessageState `protogen:"open.v1"`
 	Id                string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -139,13 +136,10 @@ type WorkQueueItem struct {
 	SourceMessageId   string                 `protobuf:"bytes,4,opt,name=source_message_id,json=sourceMessageId,proto3" json:"source_message_id,omitempty"`
 	Instruction       string                 `protobuf:"bytes,5,opt,name=instruction,proto3" json:"instruction,omitempty"`
 	State             WorkQueueState         `protobuf:"varint,6,opt,name=state,proto3,enum=syntra.v1.WorkQueueState" json:"state,omitempty"`
-	ProposedOutcome   WorkQueueOutcome       `protobuf:"varint,7,opt,name=proposed_outcome,json=proposedOutcome,proto3,enum=syntra.v1.WorkQueueOutcome" json:"proposed_outcome,omitempty"`
 	ConfirmedOutcome  WorkQueueOutcome       `protobuf:"varint,8,opt,name=confirmed_outcome,json=confirmedOutcome,proto3,enum=syntra.v1.WorkQueueOutcome" json:"confirmed_outcome,omitempty"`
 	Revision          int64                  `protobuf:"varint,9,opt,name=revision,proto3" json:"revision,omitempty"`
 	CreatedAt         *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	UpdatedAt         *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	ClaimedAt         *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=claimed_at,json=claimedAt,proto3" json:"claimed_at,omitempty"`
-	ClaimExpiresAt    *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=claim_expires_at,json=claimExpiresAt,proto3" json:"claim_expires_at,omitempty"`
 	SourceUnavailable bool                   `protobuf:"varint,14,opt,name=source_unavailable,json=sourceUnavailable,proto3" json:"source_unavailable,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
@@ -223,13 +217,6 @@ func (x *WorkQueueItem) GetState() WorkQueueState {
 	return WorkQueueState_WORK_QUEUE_STATE_UNSPECIFIED
 }
 
-func (x *WorkQueueItem) GetProposedOutcome() WorkQueueOutcome {
-	if x != nil {
-		return x.ProposedOutcome
-	}
-	return WorkQueueOutcome_WORK_QUEUE_OUTCOME_UNSPECIFIED
-}
-
 func (x *WorkQueueItem) GetConfirmedOutcome() WorkQueueOutcome {
 	if x != nil {
 		return x.ConfirmedOutcome
@@ -258,20 +245,6 @@ func (x *WorkQueueItem) GetUpdatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
-func (x *WorkQueueItem) GetClaimedAt() *timestamppb.Timestamp {
-	if x != nil {
-		return x.ClaimedAt
-	}
-	return nil
-}
-
-func (x *WorkQueueItem) GetClaimExpiresAt() *timestamppb.Timestamp {
-	if x != nil {
-		return x.ClaimExpiresAt
-	}
-	return nil
-}
-
 func (x *WorkQueueItem) GetSourceUnavailable() bool {
 	if x != nil {
 		return x.SourceUnavailable
@@ -280,7 +253,7 @@ func (x *WorkQueueItem) GetSourceUnavailable() bool {
 }
 
 // Human only. Save has no prior item revision and requires zero. A duplicate
-// returns the existing active item without applying the supplied instruction.
+// returns the existing active item without applying the supplied note.
 type SaveWorkQueueItemRequest struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	WorkspaceId     string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
@@ -369,7 +342,7 @@ type SaveWorkQueueItemResponse struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Item     *WorkQueueItem         `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"`
 	Replayed bool                   `protobuf:"varint,2,opt,name=replayed,proto3" json:"replayed,omitempty"`
-	// The original call returned an active item and ignored the new instruction.
+	// The original call returned an active item and ignored the new note.
 	// An exact retry preserves this value.
 	AlreadyExisted bool `protobuf:"varint,3,opt,name=already_existed,json=alreadyExisted,proto3" json:"already_existed,omitempty"`
 	unknownFields  protoimpl.UnknownFields
@@ -547,7 +520,7 @@ func (x *ListWorkQueueItemsResponse) GetNextPageToken() string {
 	return ""
 }
 
-// Human only. An empty instruction clears it.
+// Human only. An empty note clears it.
 type UpdateWorkQueueInstructionRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
@@ -797,519 +770,9 @@ func (x *DismissWorkQueueItemResponse) GetReplayed() bool {
 	return false
 }
 
-// With an empty item_id, takes the oldest queued item. Use the revision from
-// the first result of the queued list. The expected head ID binds that same
-// result even if another item happens to have the same revision.
-type TakeWorkQueueItemRequest struct {
-	state       protoimpl.MessageState `protogen:"open.v1"`
-	WorkspaceId string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
-	ItemId      string                 `protobuf:"bytes,2,opt,name=item_id,json=itemId,proto3" json:"item_id,omitempty"`
-	RequestId   string                 `protobuf:"bytes,3,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	Revision    int64                  `protobuf:"varint,4,opt,name=revision,proto3" json:"revision,omitempty"`
-	// Required only when item_id is empty.
-	ExpectedNextItemId string `protobuf:"bytes,5,opt,name=expected_next_item_id,json=expectedNextItemId,proto3" json:"expected_next_item_id,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
-}
-
-func (x *TakeWorkQueueItemRequest) Reset() {
-	*x = TakeWorkQueueItemRequest{}
-	mi := &file_syntra_v1_work_queue_proto_msgTypes[9]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *TakeWorkQueueItemRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*TakeWorkQueueItemRequest) ProtoMessage() {}
-
-func (x *TakeWorkQueueItemRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_work_queue_proto_msgTypes[9]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use TakeWorkQueueItemRequest.ProtoReflect.Descriptor instead.
-func (*TakeWorkQueueItemRequest) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_work_queue_proto_rawDescGZIP(), []int{9}
-}
-
-func (x *TakeWorkQueueItemRequest) GetWorkspaceId() string {
-	if x != nil {
-		return x.WorkspaceId
-	}
-	return ""
-}
-
-func (x *TakeWorkQueueItemRequest) GetItemId() string {
-	if x != nil {
-		return x.ItemId
-	}
-	return ""
-}
-
-func (x *TakeWorkQueueItemRequest) GetRequestId() string {
-	if x != nil {
-		return x.RequestId
-	}
-	return ""
-}
-
-func (x *TakeWorkQueueItemRequest) GetRevision() int64 {
-	if x != nil {
-		return x.Revision
-	}
-	return 0
-}
-
-func (x *TakeWorkQueueItemRequest) GetExpectedNextItemId() string {
-	if x != nil {
-		return x.ExpectedNextItemId
-	}
-	return ""
-}
-
-type TakeWorkQueueItemResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Item          *WorkQueueItem         `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"`
-	Replayed      bool                   `protobuf:"varint,2,opt,name=replayed,proto3" json:"replayed,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *TakeWorkQueueItemResponse) Reset() {
-	*x = TakeWorkQueueItemResponse{}
-	mi := &file_syntra_v1_work_queue_proto_msgTypes[10]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *TakeWorkQueueItemResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*TakeWorkQueueItemResponse) ProtoMessage() {}
-
-func (x *TakeWorkQueueItemResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_work_queue_proto_msgTypes[10]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use TakeWorkQueueItemResponse.ProtoReflect.Descriptor instead.
-func (*TakeWorkQueueItemResponse) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_work_queue_proto_rawDescGZIP(), []int{10}
-}
-
-func (x *TakeWorkQueueItemResponse) GetItem() *WorkQueueItem {
-	if x != nil {
-		return x.Item
-	}
-	return nil
-}
-
-func (x *TakeWorkQueueItemResponse) GetReplayed() bool {
-	if x != nil {
-		return x.Replayed
-	}
-	return false
-}
-
-// Only the current claim holder may renew, release or propose an outcome.
-type HeartbeatWorkQueueClaimRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
-	ItemId        string                 `protobuf:"bytes,2,opt,name=item_id,json=itemId,proto3" json:"item_id,omitempty"`
-	RequestId     string                 `protobuf:"bytes,3,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	Revision      int64                  `protobuf:"varint,4,opt,name=revision,proto3" json:"revision,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *HeartbeatWorkQueueClaimRequest) Reset() {
-	*x = HeartbeatWorkQueueClaimRequest{}
-	mi := &file_syntra_v1_work_queue_proto_msgTypes[11]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *HeartbeatWorkQueueClaimRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*HeartbeatWorkQueueClaimRequest) ProtoMessage() {}
-
-func (x *HeartbeatWorkQueueClaimRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_work_queue_proto_msgTypes[11]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use HeartbeatWorkQueueClaimRequest.ProtoReflect.Descriptor instead.
-func (*HeartbeatWorkQueueClaimRequest) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_work_queue_proto_rawDescGZIP(), []int{11}
-}
-
-func (x *HeartbeatWorkQueueClaimRequest) GetWorkspaceId() string {
-	if x != nil {
-		return x.WorkspaceId
-	}
-	return ""
-}
-
-func (x *HeartbeatWorkQueueClaimRequest) GetItemId() string {
-	if x != nil {
-		return x.ItemId
-	}
-	return ""
-}
-
-func (x *HeartbeatWorkQueueClaimRequest) GetRequestId() string {
-	if x != nil {
-		return x.RequestId
-	}
-	return ""
-}
-
-func (x *HeartbeatWorkQueueClaimRequest) GetRevision() int64 {
-	if x != nil {
-		return x.Revision
-	}
-	return 0
-}
-
-type HeartbeatWorkQueueClaimResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Item          *WorkQueueItem         `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"`
-	Replayed      bool                   `protobuf:"varint,2,opt,name=replayed,proto3" json:"replayed,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *HeartbeatWorkQueueClaimResponse) Reset() {
-	*x = HeartbeatWorkQueueClaimResponse{}
-	mi := &file_syntra_v1_work_queue_proto_msgTypes[12]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *HeartbeatWorkQueueClaimResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*HeartbeatWorkQueueClaimResponse) ProtoMessage() {}
-
-func (x *HeartbeatWorkQueueClaimResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_work_queue_proto_msgTypes[12]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use HeartbeatWorkQueueClaimResponse.ProtoReflect.Descriptor instead.
-func (*HeartbeatWorkQueueClaimResponse) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_work_queue_proto_rawDescGZIP(), []int{12}
-}
-
-func (x *HeartbeatWorkQueueClaimResponse) GetItem() *WorkQueueItem {
-	if x != nil {
-		return x.Item
-	}
-	return nil
-}
-
-func (x *HeartbeatWorkQueueClaimResponse) GetReplayed() bool {
-	if x != nil {
-		return x.Replayed
-	}
-	return false
-}
-
-type ReleaseWorkQueueClaimRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
-	ItemId        string                 `protobuf:"bytes,2,opt,name=item_id,json=itemId,proto3" json:"item_id,omitempty"`
-	RequestId     string                 `protobuf:"bytes,3,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	Revision      int64                  `protobuf:"varint,4,opt,name=revision,proto3" json:"revision,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ReleaseWorkQueueClaimRequest) Reset() {
-	*x = ReleaseWorkQueueClaimRequest{}
-	mi := &file_syntra_v1_work_queue_proto_msgTypes[13]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ReleaseWorkQueueClaimRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ReleaseWorkQueueClaimRequest) ProtoMessage() {}
-
-func (x *ReleaseWorkQueueClaimRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_work_queue_proto_msgTypes[13]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ReleaseWorkQueueClaimRequest.ProtoReflect.Descriptor instead.
-func (*ReleaseWorkQueueClaimRequest) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_work_queue_proto_rawDescGZIP(), []int{13}
-}
-
-func (x *ReleaseWorkQueueClaimRequest) GetWorkspaceId() string {
-	if x != nil {
-		return x.WorkspaceId
-	}
-	return ""
-}
-
-func (x *ReleaseWorkQueueClaimRequest) GetItemId() string {
-	if x != nil {
-		return x.ItemId
-	}
-	return ""
-}
-
-func (x *ReleaseWorkQueueClaimRequest) GetRequestId() string {
-	if x != nil {
-		return x.RequestId
-	}
-	return ""
-}
-
-func (x *ReleaseWorkQueueClaimRequest) GetRevision() int64 {
-	if x != nil {
-		return x.Revision
-	}
-	return 0
-}
-
-type ReleaseWorkQueueClaimResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Item          *WorkQueueItem         `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"`
-	Replayed      bool                   `protobuf:"varint,2,opt,name=replayed,proto3" json:"replayed,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ReleaseWorkQueueClaimResponse) Reset() {
-	*x = ReleaseWorkQueueClaimResponse{}
-	mi := &file_syntra_v1_work_queue_proto_msgTypes[14]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ReleaseWorkQueueClaimResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ReleaseWorkQueueClaimResponse) ProtoMessage() {}
-
-func (x *ReleaseWorkQueueClaimResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_work_queue_proto_msgTypes[14]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ReleaseWorkQueueClaimResponse.ProtoReflect.Descriptor instead.
-func (*ReleaseWorkQueueClaimResponse) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_work_queue_proto_rawDescGZIP(), []int{14}
-}
-
-func (x *ReleaseWorkQueueClaimResponse) GetItem() *WorkQueueItem {
-	if x != nil {
-		return x.Item
-	}
-	return nil
-}
-
-func (x *ReleaseWorkQueueClaimResponse) GetReplayed() bool {
-	if x != nil {
-		return x.Replayed
-	}
-	return false
-}
-
-type ProposeWorkQueueOutcomeRequest struct {
-	state       protoimpl.MessageState `protogen:"open.v1"`
-	WorkspaceId string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
-	ItemId      string                 `protobuf:"bytes,2,opt,name=item_id,json=itemId,proto3" json:"item_id,omitempty"`
-	RequestId   string                 `protobuf:"bytes,3,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	Revision    int64                  `protobuf:"varint,4,opt,name=revision,proto3" json:"revision,omitempty"`
-	Outcome     WorkQueueOutcome       `protobuf:"varint,5,opt,name=outcome,proto3,enum=syntra.v1.WorkQueueOutcome" json:"outcome,omitempty"`
-	// A tool claim holder attests that its owner approved this exact outcome in
-	// the agent session. True completes the item. False leaves it pending.
-	OwnerApproved bool `protobuf:"varint,6,opt,name=owner_approved,json=ownerApproved,proto3" json:"owner_approved,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ProposeWorkQueueOutcomeRequest) Reset() {
-	*x = ProposeWorkQueueOutcomeRequest{}
-	mi := &file_syntra_v1_work_queue_proto_msgTypes[15]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ProposeWorkQueueOutcomeRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ProposeWorkQueueOutcomeRequest) ProtoMessage() {}
-
-func (x *ProposeWorkQueueOutcomeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_work_queue_proto_msgTypes[15]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ProposeWorkQueueOutcomeRequest.ProtoReflect.Descriptor instead.
-func (*ProposeWorkQueueOutcomeRequest) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_work_queue_proto_rawDescGZIP(), []int{15}
-}
-
-func (x *ProposeWorkQueueOutcomeRequest) GetWorkspaceId() string {
-	if x != nil {
-		return x.WorkspaceId
-	}
-	return ""
-}
-
-func (x *ProposeWorkQueueOutcomeRequest) GetItemId() string {
-	if x != nil {
-		return x.ItemId
-	}
-	return ""
-}
-
-func (x *ProposeWorkQueueOutcomeRequest) GetRequestId() string {
-	if x != nil {
-		return x.RequestId
-	}
-	return ""
-}
-
-func (x *ProposeWorkQueueOutcomeRequest) GetRevision() int64 {
-	if x != nil {
-		return x.Revision
-	}
-	return 0
-}
-
-func (x *ProposeWorkQueueOutcomeRequest) GetOutcome() WorkQueueOutcome {
-	if x != nil {
-		return x.Outcome
-	}
-	return WorkQueueOutcome_WORK_QUEUE_OUTCOME_UNSPECIFIED
-}
-
-func (x *ProposeWorkQueueOutcomeRequest) GetOwnerApproved() bool {
-	if x != nil {
-		return x.OwnerApproved
-	}
-	return false
-}
-
-type ProposeWorkQueueOutcomeResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Item          *WorkQueueItem         `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"`
-	Replayed      bool                   `protobuf:"varint,2,opt,name=replayed,proto3" json:"replayed,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ProposeWorkQueueOutcomeResponse) Reset() {
-	*x = ProposeWorkQueueOutcomeResponse{}
-	mi := &file_syntra_v1_work_queue_proto_msgTypes[16]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ProposeWorkQueueOutcomeResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ProposeWorkQueueOutcomeResponse) ProtoMessage() {}
-
-func (x *ProposeWorkQueueOutcomeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_work_queue_proto_msgTypes[16]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ProposeWorkQueueOutcomeResponse.ProtoReflect.Descriptor instead.
-func (*ProposeWorkQueueOutcomeResponse) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_work_queue_proto_rawDescGZIP(), []int{16}
-}
-
-func (x *ProposeWorkQueueOutcomeResponse) GetItem() *WorkQueueItem {
-	if x != nil {
-		return x.Item
-	}
-	return nil
-}
-
-func (x *ProposeWorkQueueOutcomeResponse) GetReplayed() bool {
-	if x != nil {
-		return x.Replayed
-	}
-	return false
-}
-
-// Human only. Use UNSPECIFIED to confirm the proposal, or a specific outcome
-// to override the proposal or change an earlier confirmation.
+// Human or authorized WORK_QUEUE tool (after owner confirmation in the agent
+// console). Requires an explicit outcome to mark a reminder done or update a
+// completed reminder's outcome.
 type ConfirmWorkQueueOutcomeRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
@@ -1323,7 +786,7 @@ type ConfirmWorkQueueOutcomeRequest struct {
 
 func (x *ConfirmWorkQueueOutcomeRequest) Reset() {
 	*x = ConfirmWorkQueueOutcomeRequest{}
-	mi := &file_syntra_v1_work_queue_proto_msgTypes[17]
+	mi := &file_syntra_v1_work_queue_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1335,7 +798,7 @@ func (x *ConfirmWorkQueueOutcomeRequest) String() string {
 func (*ConfirmWorkQueueOutcomeRequest) ProtoMessage() {}
 
 func (x *ConfirmWorkQueueOutcomeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_work_queue_proto_msgTypes[17]
+	mi := &file_syntra_v1_work_queue_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1348,7 +811,7 @@ func (x *ConfirmWorkQueueOutcomeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmWorkQueueOutcomeRequest.ProtoReflect.Descriptor instead.
 func (*ConfirmWorkQueueOutcomeRequest) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_work_queue_proto_rawDescGZIP(), []int{17}
+	return file_syntra_v1_work_queue_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ConfirmWorkQueueOutcomeRequest) GetWorkspaceId() string {
@@ -1396,7 +859,7 @@ type ConfirmWorkQueueOutcomeResponse struct {
 
 func (x *ConfirmWorkQueueOutcomeResponse) Reset() {
 	*x = ConfirmWorkQueueOutcomeResponse{}
-	mi := &file_syntra_v1_work_queue_proto_msgTypes[18]
+	mi := &file_syntra_v1_work_queue_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1408,7 +871,7 @@ func (x *ConfirmWorkQueueOutcomeResponse) String() string {
 func (*ConfirmWorkQueueOutcomeResponse) ProtoMessage() {}
 
 func (x *ConfirmWorkQueueOutcomeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_work_queue_proto_msgTypes[18]
+	mi := &file_syntra_v1_work_queue_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1421,7 +884,7 @@ func (x *ConfirmWorkQueueOutcomeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmWorkQueueOutcomeResponse.ProtoReflect.Descriptor instead.
 func (*ConfirmWorkQueueOutcomeResponse) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_work_queue_proto_rawDescGZIP(), []int{18}
+	return file_syntra_v1_work_queue_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ConfirmWorkQueueOutcomeResponse) GetItem() *WorkQueueItem {
@@ -1442,26 +905,23 @@ var File_syntra_v1_work_queue_proto protoreflect.FileDescriptor
 
 const file_syntra_v1_work_queue_proto_rawDesc = "" +
 	"\n" +
-	"\x1asyntra/v1/work_queue.proto\x12\tsyntra.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xbf\x05\n" +
+	"\x1asyntra/v1/work_queue.proto\x12\tsyntra.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xb8\x04\n" +
 	"\rWorkQueueItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
 	"\fworkspace_id\x18\x02 \x01(\tR\vworkspaceId\x12(\n" +
 	"\x10source_thread_id\x18\x03 \x01(\tR\x0esourceThreadId\x12*\n" +
 	"\x11source_message_id\x18\x04 \x01(\tR\x0fsourceMessageId\x12 \n" +
 	"\vinstruction\x18\x05 \x01(\tR\vinstruction\x12/\n" +
-	"\x05state\x18\x06 \x01(\x0e2\x19.syntra.v1.WorkQueueStateR\x05state\x12F\n" +
-	"\x10proposed_outcome\x18\a \x01(\x0e2\x1b.syntra.v1.WorkQueueOutcomeR\x0fproposedOutcome\x12H\n" +
+	"\x05state\x18\x06 \x01(\x0e2\x19.syntra.v1.WorkQueueStateR\x05state\x12H\n" +
 	"\x11confirmed_outcome\x18\b \x01(\x0e2\x1b.syntra.v1.WorkQueueOutcomeR\x10confirmedOutcome\x12\x1a\n" +
 	"\brevision\x18\t \x01(\x03R\brevision\x129\n" +
 	"\n" +
 	"created_at\x18\n" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x129\n" +
-	"\n" +
-	"claimed_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tclaimedAt\x12D\n" +
-	"\x10claim_expires_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\x0eclaimExpiresAt\x12-\n" +
-	"\x12source_unavailable\x18\x0e \x01(\bR\x11sourceUnavailable\"\xf0\x01\n" +
+	"updated_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12-\n" +
+	"\x12source_unavailable\x18\x0e \x01(\bR\x11sourceUnavailableJ\x04\b\a\x10\bJ\x04\b\f\x10\rJ\x04\b\r\x10\x0eR\x10proposed_outcomeR\n" +
+	"claimed_atR\x10claim_expires_at\"\xf0\x01\n" +
 	"\x18SaveWorkQueueItemRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12(\n" +
 	"\x10source_thread_id\x18\x02 \x01(\tR\x0esourceThreadId\x12*\n" +
@@ -1501,45 +961,6 @@ const file_syntra_v1_work_queue_proto_rawDesc = "" +
 	"\brevision\x18\x04 \x01(\x03R\brevision\"h\n" +
 	"\x1cDismissWorkQueueItemResponse\x12,\n" +
 	"\x04item\x18\x01 \x01(\v2\x18.syntra.v1.WorkQueueItemR\x04item\x12\x1a\n" +
-	"\breplayed\x18\x02 \x01(\bR\breplayed\"\xc4\x01\n" +
-	"\x18TakeWorkQueueItemRequest\x12!\n" +
-	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
-	"\aitem_id\x18\x02 \x01(\tR\x06itemId\x12\x1d\n" +
-	"\n" +
-	"request_id\x18\x03 \x01(\tR\trequestId\x12\x1a\n" +
-	"\brevision\x18\x04 \x01(\x03R\brevision\x121\n" +
-	"\x15expected_next_item_id\x18\x05 \x01(\tR\x12expectedNextItemId\"e\n" +
-	"\x19TakeWorkQueueItemResponse\x12,\n" +
-	"\x04item\x18\x01 \x01(\v2\x18.syntra.v1.WorkQueueItemR\x04item\x12\x1a\n" +
-	"\breplayed\x18\x02 \x01(\bR\breplayed\"\x97\x01\n" +
-	"\x1eHeartbeatWorkQueueClaimRequest\x12!\n" +
-	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
-	"\aitem_id\x18\x02 \x01(\tR\x06itemId\x12\x1d\n" +
-	"\n" +
-	"request_id\x18\x03 \x01(\tR\trequestId\x12\x1a\n" +
-	"\brevision\x18\x04 \x01(\x03R\brevision\"k\n" +
-	"\x1fHeartbeatWorkQueueClaimResponse\x12,\n" +
-	"\x04item\x18\x01 \x01(\v2\x18.syntra.v1.WorkQueueItemR\x04item\x12\x1a\n" +
-	"\breplayed\x18\x02 \x01(\bR\breplayed\"\x95\x01\n" +
-	"\x1cReleaseWorkQueueClaimRequest\x12!\n" +
-	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
-	"\aitem_id\x18\x02 \x01(\tR\x06itemId\x12\x1d\n" +
-	"\n" +
-	"request_id\x18\x03 \x01(\tR\trequestId\x12\x1a\n" +
-	"\brevision\x18\x04 \x01(\x03R\brevision\"i\n" +
-	"\x1dReleaseWorkQueueClaimResponse\x12,\n" +
-	"\x04item\x18\x01 \x01(\v2\x18.syntra.v1.WorkQueueItemR\x04item\x12\x1a\n" +
-	"\breplayed\x18\x02 \x01(\bR\breplayed\"\xf5\x01\n" +
-	"\x1eProposeWorkQueueOutcomeRequest\x12!\n" +
-	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
-	"\aitem_id\x18\x02 \x01(\tR\x06itemId\x12\x1d\n" +
-	"\n" +
-	"request_id\x18\x03 \x01(\tR\trequestId\x12\x1a\n" +
-	"\brevision\x18\x04 \x01(\x03R\brevision\x125\n" +
-	"\aoutcome\x18\x05 \x01(\x0e2\x1b.syntra.v1.WorkQueueOutcomeR\aoutcome\x12%\n" +
-	"\x0eowner_approved\x18\x06 \x01(\bR\rownerApproved\"k\n" +
-	"\x1fProposeWorkQueueOutcomeResponse\x12,\n" +
-	"\x04item\x18\x01 \x01(\v2\x18.syntra.v1.WorkQueueItemR\x04item\x12\x1a\n" +
 	"\breplayed\x18\x02 \x01(\bR\breplayed\"\xce\x01\n" +
 	"\x1eConfirmWorkQueueOutcomeRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
@@ -1550,27 +971,22 @@ const file_syntra_v1_work_queue_proto_rawDesc = "" +
 	"\aoutcome\x18\x05 \x01(\x0e2\x1b.syntra.v1.WorkQueueOutcomeR\aoutcome\"k\n" +
 	"\x1fConfirmWorkQueueOutcomeResponse\x12,\n" +
 	"\x04item\x18\x01 \x01(\v2\x18.syntra.v1.WorkQueueItemR\x04item\x12\x1a\n" +
-	"\breplayed\x18\x02 \x01(\bR\breplayed*\xac\x01\n" +
+	"\breplayed\x18\x02 \x01(\bR\breplayed*\xae\x01\n" +
 	"\x0eWorkQueueState\x12 \n" +
 	"\x1cWORK_QUEUE_STATE_UNSPECIFIED\x10\x00\x12\x1b\n" +
-	"\x17WORK_QUEUE_STATE_QUEUED\x10\x01\x12 \n" +
-	"\x1cWORK_QUEUE_STATE_IN_PROGRESS\x10\x02\x12\x19\n" +
+	"\x17WORK_QUEUE_STATE_QUEUED\x10\x01\x12\x19\n" +
 	"\x15WORK_QUEUE_STATE_DONE\x10\x03\x12\x1e\n" +
-	"\x1aWORK_QUEUE_STATE_DISMISSED\x10\x04*\x9b\x01\n" +
+	"\x1aWORK_QUEUE_STATE_DISMISSED\x10\x04\"\x04\b\x02\x10\x02*\x1cWORK_QUEUE_STATE_IN_PROGRESS*\x9b\x01\n" +
 	"\x10WorkQueueOutcome\x12\"\n" +
 	"\x1eWORK_QUEUE_OUTCOME_UNSPECIFIED\x10\x00\x12\x1f\n" +
 	"\x1bWORK_QUEUE_OUTCOME_RESOLVED\x10\x01\x12 \n" +
 	"\x1cWORK_QUEUE_OUTCOME_CONSULTED\x10\x02\x12 \n" +
-	"\x1cWORK_QUEUE_OUTCOME_NO_ACTION\x10\x032\xdb\a\n" +
+	"\x1cWORK_QUEUE_OUTCOME_NO_ACTION\x10\x032\xab\x04\n" +
 	"\x10WorkQueueService\x12^\n" +
 	"\x11SaveWorkQueueItem\x12#.syntra.v1.SaveWorkQueueItemRequest\x1a$.syntra.v1.SaveWorkQueueItemResponse\x12a\n" +
 	"\x12ListWorkQueueItems\x12$.syntra.v1.ListWorkQueueItemsRequest\x1a%.syntra.v1.ListWorkQueueItemsResponse\x12y\n" +
 	"\x1aUpdateWorkQueueInstruction\x12,.syntra.v1.UpdateWorkQueueInstructionRequest\x1a-.syntra.v1.UpdateWorkQueueInstructionResponse\x12g\n" +
-	"\x14DismissWorkQueueItem\x12&.syntra.v1.DismissWorkQueueItemRequest\x1a'.syntra.v1.DismissWorkQueueItemResponse\x12^\n" +
-	"\x11TakeWorkQueueItem\x12#.syntra.v1.TakeWorkQueueItemRequest\x1a$.syntra.v1.TakeWorkQueueItemResponse\x12p\n" +
-	"\x17HeartbeatWorkQueueClaim\x12).syntra.v1.HeartbeatWorkQueueClaimRequest\x1a*.syntra.v1.HeartbeatWorkQueueClaimResponse\x12j\n" +
-	"\x15ReleaseWorkQueueClaim\x12'.syntra.v1.ReleaseWorkQueueClaimRequest\x1a(.syntra.v1.ReleaseWorkQueueClaimResponse\x12p\n" +
-	"\x17ProposeWorkQueueOutcome\x12).syntra.v1.ProposeWorkQueueOutcomeRequest\x1a*.syntra.v1.ProposeWorkQueueOutcomeResponse\x12p\n" +
+	"\x14DismissWorkQueueItem\x12&.syntra.v1.DismissWorkQueueItemRequest\x1a'.syntra.v1.DismissWorkQueueItemResponse\x12p\n" +
 	"\x17ConfirmWorkQueueOutcome\x12).syntra.v1.ConfirmWorkQueueOutcomeRequest\x1a*.syntra.v1.ConfirmWorkQueueOutcomeResponseB)Z'syntra.local/mcp/gen/syntra/v1;syntrav1b\x06proto3"
 
 var (
@@ -1586,7 +1002,7 @@ func file_syntra_v1_work_queue_proto_rawDescGZIP() []byte {
 }
 
 var file_syntra_v1_work_queue_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_syntra_v1_work_queue_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
+var file_syntra_v1_work_queue_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
 var file_syntra_v1_work_queue_proto_goTypes = []any{
 	(WorkQueueState)(0),                        // 0: syntra.v1.WorkQueueState
 	(WorkQueueOutcome)(0),                      // 1: syntra.v1.WorkQueueOutcome
@@ -1599,61 +1015,37 @@ var file_syntra_v1_work_queue_proto_goTypes = []any{
 	(*UpdateWorkQueueInstructionResponse)(nil), // 8: syntra.v1.UpdateWorkQueueInstructionResponse
 	(*DismissWorkQueueItemRequest)(nil),        // 9: syntra.v1.DismissWorkQueueItemRequest
 	(*DismissWorkQueueItemResponse)(nil),       // 10: syntra.v1.DismissWorkQueueItemResponse
-	(*TakeWorkQueueItemRequest)(nil),           // 11: syntra.v1.TakeWorkQueueItemRequest
-	(*TakeWorkQueueItemResponse)(nil),          // 12: syntra.v1.TakeWorkQueueItemResponse
-	(*HeartbeatWorkQueueClaimRequest)(nil),     // 13: syntra.v1.HeartbeatWorkQueueClaimRequest
-	(*HeartbeatWorkQueueClaimResponse)(nil),    // 14: syntra.v1.HeartbeatWorkQueueClaimResponse
-	(*ReleaseWorkQueueClaimRequest)(nil),       // 15: syntra.v1.ReleaseWorkQueueClaimRequest
-	(*ReleaseWorkQueueClaimResponse)(nil),      // 16: syntra.v1.ReleaseWorkQueueClaimResponse
-	(*ProposeWorkQueueOutcomeRequest)(nil),     // 17: syntra.v1.ProposeWorkQueueOutcomeRequest
-	(*ProposeWorkQueueOutcomeResponse)(nil),    // 18: syntra.v1.ProposeWorkQueueOutcomeResponse
-	(*ConfirmWorkQueueOutcomeRequest)(nil),     // 19: syntra.v1.ConfirmWorkQueueOutcomeRequest
-	(*ConfirmWorkQueueOutcomeResponse)(nil),    // 20: syntra.v1.ConfirmWorkQueueOutcomeResponse
-	(*timestamppb.Timestamp)(nil),              // 21: google.protobuf.Timestamp
+	(*ConfirmWorkQueueOutcomeRequest)(nil),     // 11: syntra.v1.ConfirmWorkQueueOutcomeRequest
+	(*ConfirmWorkQueueOutcomeResponse)(nil),    // 12: syntra.v1.ConfirmWorkQueueOutcomeResponse
+	(*timestamppb.Timestamp)(nil),              // 13: google.protobuf.Timestamp
 }
 var file_syntra_v1_work_queue_proto_depIdxs = []int32{
 	0,  // 0: syntra.v1.WorkQueueItem.state:type_name -> syntra.v1.WorkQueueState
-	1,  // 1: syntra.v1.WorkQueueItem.proposed_outcome:type_name -> syntra.v1.WorkQueueOutcome
-	1,  // 2: syntra.v1.WorkQueueItem.confirmed_outcome:type_name -> syntra.v1.WorkQueueOutcome
-	21, // 3: syntra.v1.WorkQueueItem.created_at:type_name -> google.protobuf.Timestamp
-	21, // 4: syntra.v1.WorkQueueItem.updated_at:type_name -> google.protobuf.Timestamp
-	21, // 5: syntra.v1.WorkQueueItem.claimed_at:type_name -> google.protobuf.Timestamp
-	21, // 6: syntra.v1.WorkQueueItem.claim_expires_at:type_name -> google.protobuf.Timestamp
-	2,  // 7: syntra.v1.SaveWorkQueueItemResponse.item:type_name -> syntra.v1.WorkQueueItem
-	0,  // 8: syntra.v1.ListWorkQueueItemsRequest.state:type_name -> syntra.v1.WorkQueueState
-	2,  // 9: syntra.v1.ListWorkQueueItemsResponse.items:type_name -> syntra.v1.WorkQueueItem
-	2,  // 10: syntra.v1.UpdateWorkQueueInstructionResponse.item:type_name -> syntra.v1.WorkQueueItem
-	2,  // 11: syntra.v1.DismissWorkQueueItemResponse.item:type_name -> syntra.v1.WorkQueueItem
-	2,  // 12: syntra.v1.TakeWorkQueueItemResponse.item:type_name -> syntra.v1.WorkQueueItem
-	2,  // 13: syntra.v1.HeartbeatWorkQueueClaimResponse.item:type_name -> syntra.v1.WorkQueueItem
-	2,  // 14: syntra.v1.ReleaseWorkQueueClaimResponse.item:type_name -> syntra.v1.WorkQueueItem
-	1,  // 15: syntra.v1.ProposeWorkQueueOutcomeRequest.outcome:type_name -> syntra.v1.WorkQueueOutcome
-	2,  // 16: syntra.v1.ProposeWorkQueueOutcomeResponse.item:type_name -> syntra.v1.WorkQueueItem
-	1,  // 17: syntra.v1.ConfirmWorkQueueOutcomeRequest.outcome:type_name -> syntra.v1.WorkQueueOutcome
-	2,  // 18: syntra.v1.ConfirmWorkQueueOutcomeResponse.item:type_name -> syntra.v1.WorkQueueItem
-	3,  // 19: syntra.v1.WorkQueueService.SaveWorkQueueItem:input_type -> syntra.v1.SaveWorkQueueItemRequest
-	5,  // 20: syntra.v1.WorkQueueService.ListWorkQueueItems:input_type -> syntra.v1.ListWorkQueueItemsRequest
-	7,  // 21: syntra.v1.WorkQueueService.UpdateWorkQueueInstruction:input_type -> syntra.v1.UpdateWorkQueueInstructionRequest
-	9,  // 22: syntra.v1.WorkQueueService.DismissWorkQueueItem:input_type -> syntra.v1.DismissWorkQueueItemRequest
-	11, // 23: syntra.v1.WorkQueueService.TakeWorkQueueItem:input_type -> syntra.v1.TakeWorkQueueItemRequest
-	13, // 24: syntra.v1.WorkQueueService.HeartbeatWorkQueueClaim:input_type -> syntra.v1.HeartbeatWorkQueueClaimRequest
-	15, // 25: syntra.v1.WorkQueueService.ReleaseWorkQueueClaim:input_type -> syntra.v1.ReleaseWorkQueueClaimRequest
-	17, // 26: syntra.v1.WorkQueueService.ProposeWorkQueueOutcome:input_type -> syntra.v1.ProposeWorkQueueOutcomeRequest
-	19, // 27: syntra.v1.WorkQueueService.ConfirmWorkQueueOutcome:input_type -> syntra.v1.ConfirmWorkQueueOutcomeRequest
-	4,  // 28: syntra.v1.WorkQueueService.SaveWorkQueueItem:output_type -> syntra.v1.SaveWorkQueueItemResponse
-	6,  // 29: syntra.v1.WorkQueueService.ListWorkQueueItems:output_type -> syntra.v1.ListWorkQueueItemsResponse
-	8,  // 30: syntra.v1.WorkQueueService.UpdateWorkQueueInstruction:output_type -> syntra.v1.UpdateWorkQueueInstructionResponse
-	10, // 31: syntra.v1.WorkQueueService.DismissWorkQueueItem:output_type -> syntra.v1.DismissWorkQueueItemResponse
-	12, // 32: syntra.v1.WorkQueueService.TakeWorkQueueItem:output_type -> syntra.v1.TakeWorkQueueItemResponse
-	14, // 33: syntra.v1.WorkQueueService.HeartbeatWorkQueueClaim:output_type -> syntra.v1.HeartbeatWorkQueueClaimResponse
-	16, // 34: syntra.v1.WorkQueueService.ReleaseWorkQueueClaim:output_type -> syntra.v1.ReleaseWorkQueueClaimResponse
-	18, // 35: syntra.v1.WorkQueueService.ProposeWorkQueueOutcome:output_type -> syntra.v1.ProposeWorkQueueOutcomeResponse
-	20, // 36: syntra.v1.WorkQueueService.ConfirmWorkQueueOutcome:output_type -> syntra.v1.ConfirmWorkQueueOutcomeResponse
-	28, // [28:37] is the sub-list for method output_type
-	19, // [19:28] is the sub-list for method input_type
-	19, // [19:19] is the sub-list for extension type_name
-	19, // [19:19] is the sub-list for extension extendee
-	0,  // [0:19] is the sub-list for field type_name
+	1,  // 1: syntra.v1.WorkQueueItem.confirmed_outcome:type_name -> syntra.v1.WorkQueueOutcome
+	13, // 2: syntra.v1.WorkQueueItem.created_at:type_name -> google.protobuf.Timestamp
+	13, // 3: syntra.v1.WorkQueueItem.updated_at:type_name -> google.protobuf.Timestamp
+	2,  // 4: syntra.v1.SaveWorkQueueItemResponse.item:type_name -> syntra.v1.WorkQueueItem
+	0,  // 5: syntra.v1.ListWorkQueueItemsRequest.state:type_name -> syntra.v1.WorkQueueState
+	2,  // 6: syntra.v1.ListWorkQueueItemsResponse.items:type_name -> syntra.v1.WorkQueueItem
+	2,  // 7: syntra.v1.UpdateWorkQueueInstructionResponse.item:type_name -> syntra.v1.WorkQueueItem
+	2,  // 8: syntra.v1.DismissWorkQueueItemResponse.item:type_name -> syntra.v1.WorkQueueItem
+	1,  // 9: syntra.v1.ConfirmWorkQueueOutcomeRequest.outcome:type_name -> syntra.v1.WorkQueueOutcome
+	2,  // 10: syntra.v1.ConfirmWorkQueueOutcomeResponse.item:type_name -> syntra.v1.WorkQueueItem
+	3,  // 11: syntra.v1.WorkQueueService.SaveWorkQueueItem:input_type -> syntra.v1.SaveWorkQueueItemRequest
+	5,  // 12: syntra.v1.WorkQueueService.ListWorkQueueItems:input_type -> syntra.v1.ListWorkQueueItemsRequest
+	7,  // 13: syntra.v1.WorkQueueService.UpdateWorkQueueInstruction:input_type -> syntra.v1.UpdateWorkQueueInstructionRequest
+	9,  // 14: syntra.v1.WorkQueueService.DismissWorkQueueItem:input_type -> syntra.v1.DismissWorkQueueItemRequest
+	11, // 15: syntra.v1.WorkQueueService.ConfirmWorkQueueOutcome:input_type -> syntra.v1.ConfirmWorkQueueOutcomeRequest
+	4,  // 16: syntra.v1.WorkQueueService.SaveWorkQueueItem:output_type -> syntra.v1.SaveWorkQueueItemResponse
+	6,  // 17: syntra.v1.WorkQueueService.ListWorkQueueItems:output_type -> syntra.v1.ListWorkQueueItemsResponse
+	8,  // 18: syntra.v1.WorkQueueService.UpdateWorkQueueInstruction:output_type -> syntra.v1.UpdateWorkQueueInstructionResponse
+	10, // 19: syntra.v1.WorkQueueService.DismissWorkQueueItem:output_type -> syntra.v1.DismissWorkQueueItemResponse
+	12, // 20: syntra.v1.WorkQueueService.ConfirmWorkQueueOutcome:output_type -> syntra.v1.ConfirmWorkQueueOutcomeResponse
+	16, // [16:21] is the sub-list for method output_type
+	11, // [11:16] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_syntra_v1_work_queue_proto_init() }
@@ -1667,7 +1059,7 @@ func file_syntra_v1_work_queue_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_syntra_v1_work_queue_proto_rawDesc), len(file_syntra_v1_work_queue_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   19,
+			NumMessages:   11,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

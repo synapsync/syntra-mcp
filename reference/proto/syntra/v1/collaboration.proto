@@ -44,6 +44,10 @@ service ThreadService {
   rpc ListThreadReferences(ListThreadReferencesRequest) returns (ListThreadReferencesResponse);
   rpc CreateShortLink(CreateShortLinkRequest) returns (CreateShortLinkResponse);
   rpc ResolveShortLink(ResolveShortLinkRequest) returns (ResolveShortLinkResponse);
+  // Personal thread pins (human accounts only; never available to tool connections).
+  rpc ListPinnedThreads(ListPinnedThreadsRequest) returns (ListPinnedThreadsResponse);
+  rpc PinThread(PinThreadRequest) returns (PinThreadResponse);
+  rpc UnpinThread(UnpinThreadRequest) returns (UnpinThreadResponse);
 }
 
 // MessageService uses current workspace authorization on every request and retry.
@@ -643,6 +647,51 @@ message SetThreadProjectRequest {
 
 message SetThreadProjectResponse {
   Thread thread = 1;
+}
+
+// Personal pins: private to the caller, at most five per workspace, ordered most recently pinned first.
+// They never change participation, lifecycle, receipts, notifications or thread events.
+message PinnedThread {
+  // The existing ListThreads projection of a readable, published thread.
+  Thread thread = 1;
+  google.protobuf.Timestamp pinned_at = 2;
+  // Current name of the thread's project, empty when it has none.
+  string project_name = 3;
+}
+
+message ListPinnedThreadsRequest {
+  // Canonical lowercase non-nil UUID.
+  string workspace_id = 1;
+}
+
+// At most five entries ordered by pinned_at then thread id, both descending. Pins whose thread is no longer readable are omitted.
+message ListPinnedThreadsResponse {
+  repeated PinnedThread pinned_threads = 1;
+}
+
+// Any active human workspace member may pin any readable thread, including closed threads and threads they do not take part in.
+// Pinning an already pinned thread keeps its original pinned_at. A sixth pin fails ResourceExhausted.
+message PinThreadRequest {
+  string workspace_id = 1;
+  string thread_id = 2;
+  // Canonical UUID; retry key binds method/actor/workspace and exact canonical payload.
+  string request_id = 3;
+}
+
+message PinThreadResponse {
+  repeated PinnedThread pinned_threads = 1;
+}
+
+// Unpinning an absent pin succeeds and reveals nothing about the thread.
+message UnpinThreadRequest {
+  string workspace_id = 1;
+  string thread_id = 2;
+  // Canonical UUID; retry key binds method/actor/workspace and exact canonical payload.
+  string request_id = 3;
+}
+
+message UnpinThreadResponse {
+  repeated PinnedThread pinned_threads = 1;
 }
 
 // Any participant of the thread (creator, or author/recipient of a published message). Only VALIDATED is accepted. Always requires current thread revision.
