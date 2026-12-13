@@ -14,11 +14,8 @@
 | `snapshot` | Read content and report the available integrity evidence |
 | `publish` | Send the exact approved content in one operation (PUBLISH capability); the first send opens a new thread |
 | `retry` | Recover the original retained operation with the original request ID |
-| `queue-list` | The caller's own work queue, oldest first; also expires stale claims and retires old entries |
-| `queue-take` | Claim a queued item for the owner's requested help (30-minute lease) |
-| `queue-heartbeat` | Renew the current claim for 30 minutes |
-| `queue-release` | Return a claimed item to the queue and clear any pending proposal |
-| `queue-complete` | Propose an outcome for a claimed item; `reviewed` finishes it |
+| `queue-list` | The caller's own reminders, oldest first (`queued`, `done` or `dismissed`) |
+| `queue-complete` | Close a pending reminder with an outcome the owner confirmed in this conversation |
 
 The server rejects unknown fields, duplicate JSON keys, unsafe scalar encodings and incompatible destination variants before lossy decoding. Use the current tool schema rather than inventing argument aliases. Technical context is an exact Markdown string, not a file path or executable command.
 
@@ -66,11 +63,8 @@ workspace.
 
 | Tool | Arguments in addition to `workspaceId` | Result |
 | --- | --- | --- |
-| `queue-list` | Optional `state` (`queued` by default, `in_progress`, `done`, `dismissed`), `pageSize`, `pageToken` | Oldest-first `items` and optional `nextPageToken` |
-| `queue-take` | `itemId` or `expectedNextItemId`, plus `revision` and `requestId` | Claimed item with its lease expiry |
-| `queue-heartbeat` | `itemId`, `revision`, `requestId` | Claim renewed for 30 minutes |
-| `queue-release` | `itemId`, `revision`, `requestId` | Item returned to the queue with its proposal cleared |
-| `queue-complete` | `itemId`, `revision`, `requestId`, `outcome` (`resolved`, `consulted`, `no_action`), `approval` (`reviewed`, `skip-review`) | Confirmed item or pending proposal |
+| `queue-list` | Optional `state` (`queued`, `done`, `dismissed`), `pageSize`, `pageToken` | Oldest-first `items` and optional `nextPageToken` |
+| `queue-complete` | `itemId`, `revision`, `requestId`, `outcome` (`resolved`, `consulted`, `no_action`) | The closed reminder |
 
 Taking an item is authorized only by the owner's own request to their agent
 ("take my next pending item"). Listing is not a pure read: it also expires stale
