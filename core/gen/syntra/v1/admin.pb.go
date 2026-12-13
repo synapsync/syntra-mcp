@@ -989,7 +989,9 @@ func (x *AdminServiceListUsersResponse) GetNextCursor() string {
 type AdminServiceGetUserRequest struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	UserId string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
-	// Explicit, audited opt-in for this response.
+	// Explicit, audited opt-in for this response. It reveals the email at
+	// admission (the address of the newest accepted invitation), which can differ
+	// from the person's current login email; no current login email is exposed.
 	RevealEmail     bool       `protobuf:"varint,2,opt,name=reveal_email,json=revealEmail,proto3" json:"reveal_email,omitempty"`
 	MembershipsPage *AdminPage `protobuf:"bytes,3,opt,name=memberships_page,json=membershipsPage,proto3" json:"memberships_page,omitempty"`
 	unknownFields   protoimpl.UnknownFields
@@ -1048,8 +1050,10 @@ func (x *AdminServiceGetUserRequest) GetMembershipsPage() *AdminPage {
 }
 
 type AdminServiceGetUserResponse struct {
-	state                protoimpl.MessageState `protogen:"open.v1"`
-	User                 *AdminUser             `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	User  *AdminUser             `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
+	// Email at admission: the address of the newest accepted invitation, kept as
+	// a historical receipt. It is not the current login email.
 	Email                *string                `protobuf:"bytes,2,opt,name=email,proto3,oneof" json:"email,omitempty"`
 	Memberships          []*AdminUserMembership `protobuf:"bytes,3,rep,name=memberships,proto3" json:"memberships,omitempty"`
 	NextMembershipCursor string                 `protobuf:"bytes,4,opt,name=next_membership_cursor,json=nextMembershipCursor,proto3" json:"next_membership_cursor,omitempty"`
@@ -1120,7 +1124,8 @@ type AdminUser struct {
 	Id          string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Username    string                 `protobuf:"bytes,2,opt,name=username,proto3" json:"username,omitempty"`
 	DisplayName string                 `protobuf:"bytes,3,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
-	// From the newest accepted invitation, when available.
+	// Domain at admission: the domain of the newest accepted invitation, when
+	// available. It is not the current login email domain and can be stale.
 	EmailDomain           string                 `protobuf:"bytes,4,opt,name=email_domain,json=emailDomain,proto3" json:"email_domain,omitempty"`
 	Disabled              bool                   `protobuf:"varint,5,opt,name=disabled,proto3" json:"disabled,omitempty"`
 	CreatedAt             *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`

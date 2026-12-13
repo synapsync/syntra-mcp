@@ -45,18 +45,6 @@ const (
 	// WorkQueueServiceDismissWorkQueueItemProcedure is the fully-qualified name of the
 	// WorkQueueService's DismissWorkQueueItem RPC.
 	WorkQueueServiceDismissWorkQueueItemProcedure = "/syntra.v1.WorkQueueService/DismissWorkQueueItem"
-	// WorkQueueServiceTakeWorkQueueItemProcedure is the fully-qualified name of the WorkQueueService's
-	// TakeWorkQueueItem RPC.
-	WorkQueueServiceTakeWorkQueueItemProcedure = "/syntra.v1.WorkQueueService/TakeWorkQueueItem"
-	// WorkQueueServiceHeartbeatWorkQueueClaimProcedure is the fully-qualified name of the
-	// WorkQueueService's HeartbeatWorkQueueClaim RPC.
-	WorkQueueServiceHeartbeatWorkQueueClaimProcedure = "/syntra.v1.WorkQueueService/HeartbeatWorkQueueClaim"
-	// WorkQueueServiceReleaseWorkQueueClaimProcedure is the fully-qualified name of the
-	// WorkQueueService's ReleaseWorkQueueClaim RPC.
-	WorkQueueServiceReleaseWorkQueueClaimProcedure = "/syntra.v1.WorkQueueService/ReleaseWorkQueueClaim"
-	// WorkQueueServiceProposeWorkQueueOutcomeProcedure is the fully-qualified name of the
-	// WorkQueueService's ProposeWorkQueueOutcome RPC.
-	WorkQueueServiceProposeWorkQueueOutcomeProcedure = "/syntra.v1.WorkQueueService/ProposeWorkQueueOutcome"
 	// WorkQueueServiceConfirmWorkQueueOutcomeProcedure is the fully-qualified name of the
 	// WorkQueueService's ConfirmWorkQueueOutcome RPC.
 	WorkQueueServiceConfirmWorkQueueOutcomeProcedure = "/syntra.v1.WorkQueueService/ConfirmWorkQueueOutcome"
@@ -68,10 +56,6 @@ type WorkQueueServiceClient interface {
 	ListWorkQueueItems(context.Context, *connect.Request[v1.ListWorkQueueItemsRequest]) (*connect.Response[v1.ListWorkQueueItemsResponse], error)
 	UpdateWorkQueueInstruction(context.Context, *connect.Request[v1.UpdateWorkQueueInstructionRequest]) (*connect.Response[v1.UpdateWorkQueueInstructionResponse], error)
 	DismissWorkQueueItem(context.Context, *connect.Request[v1.DismissWorkQueueItemRequest]) (*connect.Response[v1.DismissWorkQueueItemResponse], error)
-	TakeWorkQueueItem(context.Context, *connect.Request[v1.TakeWorkQueueItemRequest]) (*connect.Response[v1.TakeWorkQueueItemResponse], error)
-	HeartbeatWorkQueueClaim(context.Context, *connect.Request[v1.HeartbeatWorkQueueClaimRequest]) (*connect.Response[v1.HeartbeatWorkQueueClaimResponse], error)
-	ReleaseWorkQueueClaim(context.Context, *connect.Request[v1.ReleaseWorkQueueClaimRequest]) (*connect.Response[v1.ReleaseWorkQueueClaimResponse], error)
-	ProposeWorkQueueOutcome(context.Context, *connect.Request[v1.ProposeWorkQueueOutcomeRequest]) (*connect.Response[v1.ProposeWorkQueueOutcomeResponse], error)
 	ConfirmWorkQueueOutcome(context.Context, *connect.Request[v1.ConfirmWorkQueueOutcomeRequest]) (*connect.Response[v1.ConfirmWorkQueueOutcomeResponse], error)
 }
 
@@ -110,30 +94,6 @@ func NewWorkQueueServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(workQueueServiceMethods.ByName("DismissWorkQueueItem")),
 			connect.WithClientOptions(opts...),
 		),
-		takeWorkQueueItem: connect.NewClient[v1.TakeWorkQueueItemRequest, v1.TakeWorkQueueItemResponse](
-			httpClient,
-			baseURL+WorkQueueServiceTakeWorkQueueItemProcedure,
-			connect.WithSchema(workQueueServiceMethods.ByName("TakeWorkQueueItem")),
-			connect.WithClientOptions(opts...),
-		),
-		heartbeatWorkQueueClaim: connect.NewClient[v1.HeartbeatWorkQueueClaimRequest, v1.HeartbeatWorkQueueClaimResponse](
-			httpClient,
-			baseURL+WorkQueueServiceHeartbeatWorkQueueClaimProcedure,
-			connect.WithSchema(workQueueServiceMethods.ByName("HeartbeatWorkQueueClaim")),
-			connect.WithClientOptions(opts...),
-		),
-		releaseWorkQueueClaim: connect.NewClient[v1.ReleaseWorkQueueClaimRequest, v1.ReleaseWorkQueueClaimResponse](
-			httpClient,
-			baseURL+WorkQueueServiceReleaseWorkQueueClaimProcedure,
-			connect.WithSchema(workQueueServiceMethods.ByName("ReleaseWorkQueueClaim")),
-			connect.WithClientOptions(opts...),
-		),
-		proposeWorkQueueOutcome: connect.NewClient[v1.ProposeWorkQueueOutcomeRequest, v1.ProposeWorkQueueOutcomeResponse](
-			httpClient,
-			baseURL+WorkQueueServiceProposeWorkQueueOutcomeProcedure,
-			connect.WithSchema(workQueueServiceMethods.ByName("ProposeWorkQueueOutcome")),
-			connect.WithClientOptions(opts...),
-		),
 		confirmWorkQueueOutcome: connect.NewClient[v1.ConfirmWorkQueueOutcomeRequest, v1.ConfirmWorkQueueOutcomeResponse](
 			httpClient,
 			baseURL+WorkQueueServiceConfirmWorkQueueOutcomeProcedure,
@@ -149,10 +109,6 @@ type workQueueServiceClient struct {
 	listWorkQueueItems         *connect.Client[v1.ListWorkQueueItemsRequest, v1.ListWorkQueueItemsResponse]
 	updateWorkQueueInstruction *connect.Client[v1.UpdateWorkQueueInstructionRequest, v1.UpdateWorkQueueInstructionResponse]
 	dismissWorkQueueItem       *connect.Client[v1.DismissWorkQueueItemRequest, v1.DismissWorkQueueItemResponse]
-	takeWorkQueueItem          *connect.Client[v1.TakeWorkQueueItemRequest, v1.TakeWorkQueueItemResponse]
-	heartbeatWorkQueueClaim    *connect.Client[v1.HeartbeatWorkQueueClaimRequest, v1.HeartbeatWorkQueueClaimResponse]
-	releaseWorkQueueClaim      *connect.Client[v1.ReleaseWorkQueueClaimRequest, v1.ReleaseWorkQueueClaimResponse]
-	proposeWorkQueueOutcome    *connect.Client[v1.ProposeWorkQueueOutcomeRequest, v1.ProposeWorkQueueOutcomeResponse]
 	confirmWorkQueueOutcome    *connect.Client[v1.ConfirmWorkQueueOutcomeRequest, v1.ConfirmWorkQueueOutcomeResponse]
 }
 
@@ -176,26 +132,6 @@ func (c *workQueueServiceClient) DismissWorkQueueItem(ctx context.Context, req *
 	return c.dismissWorkQueueItem.CallUnary(ctx, req)
 }
 
-// TakeWorkQueueItem calls syntra.v1.WorkQueueService.TakeWorkQueueItem.
-func (c *workQueueServiceClient) TakeWorkQueueItem(ctx context.Context, req *connect.Request[v1.TakeWorkQueueItemRequest]) (*connect.Response[v1.TakeWorkQueueItemResponse], error) {
-	return c.takeWorkQueueItem.CallUnary(ctx, req)
-}
-
-// HeartbeatWorkQueueClaim calls syntra.v1.WorkQueueService.HeartbeatWorkQueueClaim.
-func (c *workQueueServiceClient) HeartbeatWorkQueueClaim(ctx context.Context, req *connect.Request[v1.HeartbeatWorkQueueClaimRequest]) (*connect.Response[v1.HeartbeatWorkQueueClaimResponse], error) {
-	return c.heartbeatWorkQueueClaim.CallUnary(ctx, req)
-}
-
-// ReleaseWorkQueueClaim calls syntra.v1.WorkQueueService.ReleaseWorkQueueClaim.
-func (c *workQueueServiceClient) ReleaseWorkQueueClaim(ctx context.Context, req *connect.Request[v1.ReleaseWorkQueueClaimRequest]) (*connect.Response[v1.ReleaseWorkQueueClaimResponse], error) {
-	return c.releaseWorkQueueClaim.CallUnary(ctx, req)
-}
-
-// ProposeWorkQueueOutcome calls syntra.v1.WorkQueueService.ProposeWorkQueueOutcome.
-func (c *workQueueServiceClient) ProposeWorkQueueOutcome(ctx context.Context, req *connect.Request[v1.ProposeWorkQueueOutcomeRequest]) (*connect.Response[v1.ProposeWorkQueueOutcomeResponse], error) {
-	return c.proposeWorkQueueOutcome.CallUnary(ctx, req)
-}
-
 // ConfirmWorkQueueOutcome calls syntra.v1.WorkQueueService.ConfirmWorkQueueOutcome.
 func (c *workQueueServiceClient) ConfirmWorkQueueOutcome(ctx context.Context, req *connect.Request[v1.ConfirmWorkQueueOutcomeRequest]) (*connect.Response[v1.ConfirmWorkQueueOutcomeResponse], error) {
 	return c.confirmWorkQueueOutcome.CallUnary(ctx, req)
@@ -207,10 +143,6 @@ type WorkQueueServiceHandler interface {
 	ListWorkQueueItems(context.Context, *connect.Request[v1.ListWorkQueueItemsRequest]) (*connect.Response[v1.ListWorkQueueItemsResponse], error)
 	UpdateWorkQueueInstruction(context.Context, *connect.Request[v1.UpdateWorkQueueInstructionRequest]) (*connect.Response[v1.UpdateWorkQueueInstructionResponse], error)
 	DismissWorkQueueItem(context.Context, *connect.Request[v1.DismissWorkQueueItemRequest]) (*connect.Response[v1.DismissWorkQueueItemResponse], error)
-	TakeWorkQueueItem(context.Context, *connect.Request[v1.TakeWorkQueueItemRequest]) (*connect.Response[v1.TakeWorkQueueItemResponse], error)
-	HeartbeatWorkQueueClaim(context.Context, *connect.Request[v1.HeartbeatWorkQueueClaimRequest]) (*connect.Response[v1.HeartbeatWorkQueueClaimResponse], error)
-	ReleaseWorkQueueClaim(context.Context, *connect.Request[v1.ReleaseWorkQueueClaimRequest]) (*connect.Response[v1.ReleaseWorkQueueClaimResponse], error)
-	ProposeWorkQueueOutcome(context.Context, *connect.Request[v1.ProposeWorkQueueOutcomeRequest]) (*connect.Response[v1.ProposeWorkQueueOutcomeResponse], error)
 	ConfirmWorkQueueOutcome(context.Context, *connect.Request[v1.ConfirmWorkQueueOutcomeRequest]) (*connect.Response[v1.ConfirmWorkQueueOutcomeResponse], error)
 }
 
@@ -245,30 +177,6 @@ func NewWorkQueueServiceHandler(svc WorkQueueServiceHandler, opts ...connect.Han
 		connect.WithSchema(workQueueServiceMethods.ByName("DismissWorkQueueItem")),
 		connect.WithHandlerOptions(opts...),
 	)
-	workQueueServiceTakeWorkQueueItemHandler := connect.NewUnaryHandler(
-		WorkQueueServiceTakeWorkQueueItemProcedure,
-		svc.TakeWorkQueueItem,
-		connect.WithSchema(workQueueServiceMethods.ByName("TakeWorkQueueItem")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workQueueServiceHeartbeatWorkQueueClaimHandler := connect.NewUnaryHandler(
-		WorkQueueServiceHeartbeatWorkQueueClaimProcedure,
-		svc.HeartbeatWorkQueueClaim,
-		connect.WithSchema(workQueueServiceMethods.ByName("HeartbeatWorkQueueClaim")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workQueueServiceReleaseWorkQueueClaimHandler := connect.NewUnaryHandler(
-		WorkQueueServiceReleaseWorkQueueClaimProcedure,
-		svc.ReleaseWorkQueueClaim,
-		connect.WithSchema(workQueueServiceMethods.ByName("ReleaseWorkQueueClaim")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workQueueServiceProposeWorkQueueOutcomeHandler := connect.NewUnaryHandler(
-		WorkQueueServiceProposeWorkQueueOutcomeProcedure,
-		svc.ProposeWorkQueueOutcome,
-		connect.WithSchema(workQueueServiceMethods.ByName("ProposeWorkQueueOutcome")),
-		connect.WithHandlerOptions(opts...),
-	)
 	workQueueServiceConfirmWorkQueueOutcomeHandler := connect.NewUnaryHandler(
 		WorkQueueServiceConfirmWorkQueueOutcomeProcedure,
 		svc.ConfirmWorkQueueOutcome,
@@ -285,14 +193,6 @@ func NewWorkQueueServiceHandler(svc WorkQueueServiceHandler, opts ...connect.Han
 			workQueueServiceUpdateWorkQueueInstructionHandler.ServeHTTP(w, r)
 		case WorkQueueServiceDismissWorkQueueItemProcedure:
 			workQueueServiceDismissWorkQueueItemHandler.ServeHTTP(w, r)
-		case WorkQueueServiceTakeWorkQueueItemProcedure:
-			workQueueServiceTakeWorkQueueItemHandler.ServeHTTP(w, r)
-		case WorkQueueServiceHeartbeatWorkQueueClaimProcedure:
-			workQueueServiceHeartbeatWorkQueueClaimHandler.ServeHTTP(w, r)
-		case WorkQueueServiceReleaseWorkQueueClaimProcedure:
-			workQueueServiceReleaseWorkQueueClaimHandler.ServeHTTP(w, r)
-		case WorkQueueServiceProposeWorkQueueOutcomeProcedure:
-			workQueueServiceProposeWorkQueueOutcomeHandler.ServeHTTP(w, r)
 		case WorkQueueServiceConfirmWorkQueueOutcomeProcedure:
 			workQueueServiceConfirmWorkQueueOutcomeHandler.ServeHTTP(w, r)
 		default:
@@ -318,22 +218,6 @@ func (UnimplementedWorkQueueServiceHandler) UpdateWorkQueueInstruction(context.C
 
 func (UnimplementedWorkQueueServiceHandler) DismissWorkQueueItem(context.Context, *connect.Request[v1.DismissWorkQueueItemRequest]) (*connect.Response[v1.DismissWorkQueueItemResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.WorkQueueService.DismissWorkQueueItem is not implemented"))
-}
-
-func (UnimplementedWorkQueueServiceHandler) TakeWorkQueueItem(context.Context, *connect.Request[v1.TakeWorkQueueItemRequest]) (*connect.Response[v1.TakeWorkQueueItemResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.WorkQueueService.TakeWorkQueueItem is not implemented"))
-}
-
-func (UnimplementedWorkQueueServiceHandler) HeartbeatWorkQueueClaim(context.Context, *connect.Request[v1.HeartbeatWorkQueueClaimRequest]) (*connect.Response[v1.HeartbeatWorkQueueClaimResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.WorkQueueService.HeartbeatWorkQueueClaim is not implemented"))
-}
-
-func (UnimplementedWorkQueueServiceHandler) ReleaseWorkQueueClaim(context.Context, *connect.Request[v1.ReleaseWorkQueueClaimRequest]) (*connect.Response[v1.ReleaseWorkQueueClaimResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.WorkQueueService.ReleaseWorkQueueClaim is not implemented"))
-}
-
-func (UnimplementedWorkQueueServiceHandler) ProposeWorkQueueOutcome(context.Context, *connect.Request[v1.ProposeWorkQueueOutcomeRequest]) (*connect.Response[v1.ProposeWorkQueueOutcomeResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.WorkQueueService.ProposeWorkQueueOutcome is not implemented"))
 }
 
 func (UnimplementedWorkQueueServiceHandler) ConfirmWorkQueueOutcome(context.Context, *connect.Request[v1.ConfirmWorkQueueOutcomeRequest]) (*connect.Response[v1.ConfirmWorkQueueOutcomeResponse], error) {

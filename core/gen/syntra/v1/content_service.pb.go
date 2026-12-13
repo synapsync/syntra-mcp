@@ -30,8 +30,10 @@ type SendContentRequest struct {
 	RequestId              string                    `protobuf:"bytes,3,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	ExpectedThreadRevision *string                   `protobuf:"bytes,4,opt,name=expected_thread_revision,json=expectedThreadRevision,proto3,oneof" json:"expected_thread_revision,omitempty"`
 	ClientReported         *ClientReportedProvenance `protobuf:"bytes,5,opt,name=client_reported,json=clientReported,proto3" json:"client_reported,omitempty"`
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	// First publication only. Unspecified uses public visibility.
+	Visibility    ThreadVisibility `protobuf:"varint,6,opt,name=visibility,proto3,enum=syntra.v1.ThreadVisibility" json:"visibility,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SendContentRequest) Reset() {
@@ -97,6 +99,13 @@ func (x *SendContentRequest) GetClientReported() *ClientReportedProvenance {
 		return x.ClientReported
 	}
 	return nil
+}
+
+func (x *SendContentRequest) GetVisibility() ThreadVisibility {
+	if x != nil {
+		return x.Visibility
+	}
+	return ThreadVisibility_THREAD_VISIBILITY_UNSPECIFIED
 }
 
 type SendContentResponse struct {
@@ -341,14 +350,17 @@ var File_syntra_v1_content_service_proto protoreflect.FileDescriptor
 
 const file_syntra_v1_content_service_proto_rawDesc = "" +
 	"\n" +
-	"\x1fsyntra/v1/content_service.proto\x12\tsyntra.v1\x1a syntra/v1/authored_content.proto\x1a\x1dsyntra/v1/collaboration.proto\"\xcb\x02\n" +
+	"\x1fsyntra/v1/content_service.proto\x12\tsyntra.v1\x1a syntra/v1/authored_content.proto\x1a\x1dsyntra/v1/collaboration.proto\"\x88\x03\n" +
 	"\x12SendContentRequest\x124\n" +
 	"\acontent\x18\x01 \x01(\v2\x1a.syntra.v1.AuthoredContentR\acontent\x126\n" +
 	"\x17expected_content_digest\x18\x02 \x01(\fR\x15expectedContentDigest\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x03 \x01(\tR\trequestId\x12=\n" +
 	"\x18expected_thread_revision\x18\x04 \x01(\tH\x00R\x16expectedThreadRevision\x88\x01\x01\x12L\n" +
-	"\x0fclient_reported\x18\x05 \x01(\v2#.syntra.v1.ClientReportedProvenanceR\x0eclientReportedB\x1b\n" +
+	"\x0fclient_reported\x18\x05 \x01(\v2#.syntra.v1.ClientReportedProvenanceR\x0eclientReported\x12;\n" +
+	"\n" +
+	"visibility\x18\x06 \x01(\x0e2\x1b.syntra.v1.ThreadVisibilityR\n" +
+	"visibilityB\x1b\n" +
 	"\x19_expected_thread_revision\"U\n" +
 	"\x13SendContentResponse\x12>\n" +
 	"\bsnapshot\x18\x01 \x01(\v2\".syntra.v1.AuthoredContentSnapshotR\bsnapshot\"\xef\x01\n" +
@@ -390,28 +402,30 @@ var file_syntra_v1_content_service_proto_goTypes = []any{
 	(*GetContentSnapshotResponse)(nil), // 4: syntra.v1.GetContentSnapshotResponse
 	(*AuthoredContent)(nil),            // 5: syntra.v1.AuthoredContent
 	(*ClientReportedProvenance)(nil),   // 6: syntra.v1.ClientReportedProvenance
-	(*ContentProvenanceReceipt)(nil),   // 7: syntra.v1.ContentProvenanceReceipt
-	(*Thread)(nil),                     // 8: syntra.v1.Thread
-	(*PublishedMessage)(nil),           // 9: syntra.v1.PublishedMessage
+	(ThreadVisibility)(0),              // 7: syntra.v1.ThreadVisibility
+	(*ContentProvenanceReceipt)(nil),   // 8: syntra.v1.ContentProvenanceReceipt
+	(*Thread)(nil),                     // 9: syntra.v1.Thread
+	(*PublishedMessage)(nil),           // 10: syntra.v1.PublishedMessage
 }
 var file_syntra_v1_content_service_proto_depIdxs = []int32{
 	5,  // 0: syntra.v1.SendContentRequest.content:type_name -> syntra.v1.AuthoredContent
 	6,  // 1: syntra.v1.SendContentRequest.client_reported:type_name -> syntra.v1.ClientReportedProvenance
-	2,  // 2: syntra.v1.SendContentResponse.snapshot:type_name -> syntra.v1.AuthoredContentSnapshot
-	5,  // 3: syntra.v1.AuthoredContentSnapshot.content:type_name -> syntra.v1.AuthoredContent
-	7,  // 4: syntra.v1.AuthoredContentSnapshot.receipt:type_name -> syntra.v1.ContentProvenanceReceipt
-	2,  // 5: syntra.v1.GetContentSnapshotResponse.authored:type_name -> syntra.v1.AuthoredContentSnapshot
-	8,  // 6: syntra.v1.GetContentSnapshotResponse.thread:type_name -> syntra.v1.Thread
-	9,  // 7: syntra.v1.GetContentSnapshotResponse.published_message:type_name -> syntra.v1.PublishedMessage
-	0,  // 8: syntra.v1.AuthoredContentService.SendContent:input_type -> syntra.v1.SendContentRequest
-	3,  // 9: syntra.v1.AuthoredContentService.GetContentSnapshot:input_type -> syntra.v1.GetContentSnapshotRequest
-	1,  // 10: syntra.v1.AuthoredContentService.SendContent:output_type -> syntra.v1.SendContentResponse
-	4,  // 11: syntra.v1.AuthoredContentService.GetContentSnapshot:output_type -> syntra.v1.GetContentSnapshotResponse
-	10, // [10:12] is the sub-list for method output_type
-	8,  // [8:10] is the sub-list for method input_type
-	8,  // [8:8] is the sub-list for extension type_name
-	8,  // [8:8] is the sub-list for extension extendee
-	0,  // [0:8] is the sub-list for field type_name
+	7,  // 2: syntra.v1.SendContentRequest.visibility:type_name -> syntra.v1.ThreadVisibility
+	2,  // 3: syntra.v1.SendContentResponse.snapshot:type_name -> syntra.v1.AuthoredContentSnapshot
+	5,  // 4: syntra.v1.AuthoredContentSnapshot.content:type_name -> syntra.v1.AuthoredContent
+	8,  // 5: syntra.v1.AuthoredContentSnapshot.receipt:type_name -> syntra.v1.ContentProvenanceReceipt
+	2,  // 6: syntra.v1.GetContentSnapshotResponse.authored:type_name -> syntra.v1.AuthoredContentSnapshot
+	9,  // 7: syntra.v1.GetContentSnapshotResponse.thread:type_name -> syntra.v1.Thread
+	10, // 8: syntra.v1.GetContentSnapshotResponse.published_message:type_name -> syntra.v1.PublishedMessage
+	0,  // 9: syntra.v1.AuthoredContentService.SendContent:input_type -> syntra.v1.SendContentRequest
+	3,  // 10: syntra.v1.AuthoredContentService.GetContentSnapshot:input_type -> syntra.v1.GetContentSnapshotRequest
+	1,  // 11: syntra.v1.AuthoredContentService.SendContent:output_type -> syntra.v1.SendContentResponse
+	4,  // 12: syntra.v1.AuthoredContentService.GetContentSnapshot:output_type -> syntra.v1.GetContentSnapshotResponse
+	11, // [11:13] is the sub-list for method output_type
+	9,  // [9:11] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_syntra_v1_content_service_proto_init() }

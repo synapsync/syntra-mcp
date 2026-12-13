@@ -30,7 +30,7 @@ func (f *apiFixture) recordQueueRequest(q proto.Message, header string) (*v1.Wor
 	return &v1.WorkQueueItem{
 		Id: preparedID, WorkspaceId: workspaceID, SourceThreadId: threadID, SourceMessageId: messageID,
 		Instruction: "Owner instruction", Revision: math.MaxInt64,
-		State: v1.WorkQueueState_WORK_QUEUE_STATE_IN_PROGRESS,
+		State: v1.WorkQueueState_WORK_QUEUE_STATE_DONE, ConfirmedOutcome: v1.WorkQueueOutcome_WORK_QUEUE_OUTCOME_CONSULTED,
 	}, nil
 }
 
@@ -39,24 +39,9 @@ func (f *apiFixture) ListWorkQueueItems(_ context.Context, r *connect.Request[v1
 	return connect.NewResponse(&v1.ListWorkQueueItemsResponse{Items: []*v1.WorkQueueItem{item}, NextPageToken: fixtureQueueCursor}), err
 }
 
-func (f *apiFixture) TakeWorkQueueItem(_ context.Context, r *connect.Request[v1.TakeWorkQueueItemRequest]) (*connect.Response[v1.TakeWorkQueueItemResponse], error) {
+func (f *apiFixture) ConfirmWorkQueueOutcome(_ context.Context, r *connect.Request[v1.ConfirmWorkQueueOutcomeRequest]) (*connect.Response[v1.ConfirmWorkQueueOutcomeResponse], error) {
 	item, err := f.recordQueueRequest(r.Msg, r.Header().Get("Authorization"))
-	return connect.NewResponse(&v1.TakeWorkQueueItemResponse{Item: item, Replayed: true}), err
-}
-
-func (f *apiFixture) HeartbeatWorkQueueClaim(_ context.Context, r *connect.Request[v1.HeartbeatWorkQueueClaimRequest]) (*connect.Response[v1.HeartbeatWorkQueueClaimResponse], error) {
-	item, err := f.recordQueueRequest(r.Msg, r.Header().Get("Authorization"))
-	return connect.NewResponse(&v1.HeartbeatWorkQueueClaimResponse{Item: item}), err
-}
-
-func (f *apiFixture) ReleaseWorkQueueClaim(_ context.Context, r *connect.Request[v1.ReleaseWorkQueueClaimRequest]) (*connect.Response[v1.ReleaseWorkQueueClaimResponse], error) {
-	item, err := f.recordQueueRequest(r.Msg, r.Header().Get("Authorization"))
-	return connect.NewResponse(&v1.ReleaseWorkQueueClaimResponse{Item: item}), err
-}
-
-func (f *apiFixture) ProposeWorkQueueOutcome(_ context.Context, r *connect.Request[v1.ProposeWorkQueueOutcomeRequest]) (*connect.Response[v1.ProposeWorkQueueOutcomeResponse], error) {
-	item, err := f.recordQueueRequest(r.Msg, r.Header().Get("Authorization"))
-	return connect.NewResponse(&v1.ProposeWorkQueueOutcomeResponse{Item: item}), err
+	return connect.NewResponse(&v1.ConfirmWorkQueueOutcomeResponse{Item: item, Replayed: true}), err
 }
 
 func TestWorkQueueProcessCLIParity(t *testing.T) {
@@ -99,22 +84,10 @@ func TestWorkQueueProcessCLIParity(t *testing.T) {
 		{"page", "queue-list", map[string]any{"state": "done", "pageSize": 2, "pageToken": fixtureQueueCursor},
 			[]string{"--state", "done", "--page-size", "2", "--page-token", fixtureQueueCursor},
 			&v1.ListWorkQueueItemsRequest{WorkspaceId: workspaceID, State: v1.WorkQueueState_WORK_QUEUE_STATE_DONE, PageSize: 2, PageToken: fixtureQueueCursor}},
-		{"oldest", "queue-take", map[string]any{"expectedNextItemId": preparedID}, []string{"--expected-next-item-id", preparedID},
-			&v1.TakeWorkQueueItemRequest{WorkspaceId: workspaceID, ExpectedNextItemId: preparedID, RequestId: requestID, Revision: math.MaxInt64}},
-		{"by ID", "queue-take", map[string]any{"itemId": preparedID}, []string{"--item", preparedID},
-			&v1.TakeWorkQueueItemRequest{WorkspaceId: workspaceID, ItemId: preparedID, RequestId: requestID, Revision: math.MaxInt64}},
-		{"renew", "queue-heartbeat", map[string]any{"itemId": preparedID}, []string{"--item", preparedID},
-			&v1.HeartbeatWorkQueueClaimRequest{WorkspaceId: workspaceID, ItemId: preparedID, RequestId: requestID, Revision: math.MaxInt64}},
-		{"release", "queue-release", map[string]any{"itemId": preparedID}, []string{"--item", preparedID},
-			&v1.ReleaseWorkQueueClaimRequest{WorkspaceId: workspaceID, ItemId: preparedID, RequestId: requestID, Revision: math.MaxInt64}},
-		{"attested", "queue-complete", map[string]any{"itemId": preparedID, "outcome": "consulted", "approval": "reviewed"},
-			[]string{"--item", preparedID, "--outcome", "consulted", "--approval", "reviewed"},
-			&v1.ProposeWorkQueueOutcomeRequest{WorkspaceId: workspaceID, ItemId: preparedID, RequestId: requestID, Revision: math.MaxInt64,
-				Outcome: v1.WorkQueueOutcome_WORK_QUEUE_OUTCOME_CONSULTED, OwnerApproved: true}},
-		{"pending", "queue-complete", map[string]any{"itemId": preparedID, "outcome": "no_action", "approval": "skip-review"},
-			[]string{"--item", preparedID, "--outcome", "no_action", "--approval", "skip-review"},
-			&v1.ProposeWorkQueueOutcomeRequest{WorkspaceId: workspaceID, ItemId: preparedID, RequestId: requestID, Revision: math.MaxInt64,
-				Outcome: v1.WorkQueueOutcome_WORK_QUEUE_OUTCOME_NO_ACTION}},
+		{"complete", "queue-complete", map[string]any{"itemId": preparedID, "outcome": "consulted"},
+			[]string{"--item", preparedID, "--outcome", "consulted"},
+			&v1.ConfirmWorkQueueOutcomeRequest{WorkspaceId: workspaceID, ItemId: preparedID, RequestId: requestID, Revision: math.MaxInt64,
+				Outcome: v1.WorkQueueOutcome_WORK_QUEUE_OUTCOME_CONSULTED}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			tc.fields["workspaceId"] = workspaceID
@@ -133,7 +106,7 @@ func TestWorkQueueProcessCLIParity(t *testing.T) {
 					t.Fatalf("metadata missing %q: %s", required, raw)
 				}
 			}
-			if bytes.Contains(raw, []byte("contextMarkdown")) || (tc.command == "queue-take" && !bytes.Contains(raw, []byte(`"replayed":true`))) {
+			if bytes.Contains(raw, []byte("contextMarkdown")) || (tc.command == "queue-complete" && !bytes.Contains(raw, []byte(`"replayed":true`))) {
 				t.Fatalf("unexpected result: %s", raw)
 			}
 			f.api.mu.Lock()
@@ -154,7 +127,7 @@ func TestWorkQueueProcessCLIParity(t *testing.T) {
 	}
 	f.api.mu.Lock()
 	defer f.api.mu.Unlock()
-	if err == nil || len(f.api.queueCalls) != 14 {
+	if err == nil || len(f.api.queueCalls) != 4 {
 		t.Fatal("a legacy permission reached the queue RPC")
 	}
 }
@@ -167,12 +140,13 @@ func TestWorkQueueRejectsInvalidToolArguments(t *testing.T) {
 		name, command string
 		update        map[string]any
 	}{
-		{"mixed take routes", "queue-take", map[string]any{"expectedNextItemId": preparedID}},
-		{"missing take route", "queue-take", map[string]any{"itemId": nil}},
-		{"numeric revision", "queue-take", map[string]any{"revision": 1}},
-		{"overflow revision", "queue-heartbeat", map[string]any{"revision": "9223372036854775808"}},
-		{"missing approval", "queue-complete", map[string]any{"outcome": "consulted"}},
-		{"raw attestation", "queue-complete", map[string]any{"outcome": "consulted", "approval": "reviewed", "ownerApproved": true}},
+		{"retired take", "queue-take", nil},
+		{"retired heartbeat", "queue-heartbeat", nil},
+		{"retired release", "queue-release", nil},
+		{"numeric revision", "queue-complete", map[string]any{"revision": 1, "outcome": "consulted"}},
+		{"overflow revision", "queue-complete", map[string]any{"revision": "9223372036854775808", "outcome": "consulted"}},
+		{"missing outcome", "queue-complete", nil},
+		{"legacy approval field", "queue-complete", map[string]any{"outcome": "consulted", "approval": "reviewed"}},
 		{"human confirmation", "queue-confirm", nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -196,19 +170,17 @@ func TestWorkQueueRejectsInvalidToolArguments(t *testing.T) {
 func TestQueueToolMetadataMatchesBehavior(t *testing.T) {
 	list := toolDefinition("queue-list")
 	if list.Annotations.ReadOnlyHint || list.Annotations.IdempotentHint {
-		t.Fatalf("queue-list reconciles claims and retention, so it must not advertise itself as a pure read: %+v", list.Annotations)
+		t.Fatalf("queue-list reconciles retention, so it must not advertise itself as a pure read: %+v", list.Annotations)
 	}
-	take, ok := toolDefinition("queue-take").InputSchema.(map[string]any)
+	complete, ok := toolDefinition("queue-complete").InputSchema.(map[string]any)
 	if !ok {
-		t.Fatalf("unexpected schema type %T", toolDefinition("queue-take").InputSchema)
+		t.Fatalf("unexpected schema type %T", toolDefinition("queue-complete").InputSchema)
 	}
-	if _, combinator := take["oneOf"]; combinator {
-		t.Fatal("tool schemas carry no top-level combinators; state the exclusion in the descriptions")
+	properties := complete["properties"].(map[string]any)
+	if _, hasApproval := properties["approval"]; hasApproval {
+		t.Fatal("queue-complete must not accept legacy approval parameter")
 	}
-	properties := take["properties"].(map[string]any)
-	for _, key := range []string{"itemId", "expectedNextItemId"} {
-		if d, _ := properties[key].(map[string]any)["description"].(string); !strings.Contains(d, "exactly one of itemId and expectedNextItemId") {
-			t.Fatalf("%s must state the selector exclusion: %q", key, d)
-		}
+	if !strings.Contains(toolDefinition("queue-complete").Description, "after confirming with the owner") {
+		t.Fatalf("unexpected queue-complete description: %q", toolDefinition("queue-complete").Description)
 	}
 }

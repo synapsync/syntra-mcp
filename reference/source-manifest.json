@@ -75,7 +75,7 @@
       "exportSha256": "78c1aa7989ab9ac8d74ea3b822537a74719fc204cbc42d88c2c929f7a9418fe6"
     }
   ],
-  "sourceCommit": "7e1bc413423d1e76bd24f0cdd28a473439348c43",
+  "sourceCommit": "67df1c1580e02858035f002b569517daedd51c61",
   "currentFiles": [
     {
       "destination": "core/fixtures/content-integrity-message-anchors.json",
@@ -95,7 +95,7 @@
     },
     {
       "destination": "core/gen/syntra/v1/admin.pb.go",
-      "exportSha256": "71cde5670a9ce7392aea159283c2e5d7fa1318b338bd6b9bbe04037673ef4413"
+      "exportSha256": "4ccb65997080aab2a8f7338f9c38eb329a7f66c566adaef97e92648e8381ca88"
     },
     {
       "destination": "core/gen/syntra/v1/administration.pb.go",
@@ -107,11 +107,11 @@
     },
     {
       "destination": "core/gen/syntra/v1/collaboration.pb.go",
-      "exportSha256": "d5dd64ac52735365f15840195bd104e57727d3e84e9c758138c2b2a028641a5c"
+      "exportSha256": "6e76e2239236cca52d2e927c1d2dac01e6d3faf6edf43b05dbd11399aa1502a4"
     },
     {
       "destination": "core/gen/syntra/v1/content_service.pb.go",
-      "exportSha256": "5b806b00c3838f277fbdf166c43df19c6627f14ec809e9e5d21c2d2ecb23ade5"
+      "exportSha256": "2e372fe6df268bfb3ce5c42dd1aeb742ec457c93d78f82b89089b016248d0872"
     },
     {
       "destination": "core/gen/syntra/v1/identity.pb.go",
@@ -151,7 +151,7 @@
     },
     {
       "destination": "core/gen/syntra/v1/syntrav1connect/collaboration.connect.go",
-      "exportSha256": "30feb98e86fa3e05f1d5fb8d6fe0dd08916718e498002a3ada361f2c6266466a"
+      "exportSha256": "0b35c1b2ac5366ffc29b950ba085c61f6862c8647ffc27595741af912452c036"
     },
     {
       "destination": "core/gen/syntra/v1/syntrav1connect/content_service.connect.go",
@@ -195,7 +195,7 @@
     },
     {
       "destination": "core/gen/syntra/v1/syntrav1connect/work_queue.connect.go",
-      "exportSha256": "297a5969f204387b9932fe8d3c911454a73aeec302f642aa25fb21bad4f3aeea"
+      "exportSha256": "400988d514307e9ae27fb7337323f081467b0fa6f5cd2021146bc8c045a65468"
     },
     {
       "destination": "core/gen/syntra/v1/tool_connection.pb.go",
@@ -207,11 +207,11 @@
     },
     {
       "destination": "core/gen/syntra/v1/work_queue.pb.go",
-      "exportSha256": "f709e3ed87efe1d1649636fa256cf1ea56fb10285dd4138fca805e4d2e950424"
+      "exportSha256": "b9029c050adcdf3eec4787d3314bb76f591ccb110d1c4943e4360568b28196ed"
     },
     {
       "destination": "reference/proto/syntra/v1/admin.proto",
-      "exportSha256": "4193adaab0bc1bb3658e1987694c6dbd731332653390e138e571e0827c0065dc"
+      "exportSha256": "6abde6a12715bad1a23c057dc4d70c12e2a49dfce68bf535b29f63d21e482af7"
     },
     {
       "destination": "reference/proto/syntra/v1/administration.proto",
@@ -223,11 +223,11 @@
     },
     {
       "destination": "reference/proto/syntra/v1/collaboration.proto",
-      "exportSha256": "010da7ec8d471f1b13dfc6649ac24be1155c5250f037ab65b527588e8f68b406"
+      "exportSha256": "c7964ba043c0d6d3c89c51344a3f3a313b163e24714e2a8f07b6e2d3e302c148"
     },
     {
       "destination": "reference/proto/syntra/v1/content_service.proto",
-      "exportSha256": "8b87029cf2be4846ea601c6b7af22042dc1915bd9fa2e422caa722e95d399fa1"
+      "exportSha256": "85e304254fc142b1a050b89fcbbd30e707b46feb29e2ec886a991bd96f805627"
     },
     {
       "destination": "reference/proto/syntra/v1/identity.proto",
@@ -267,7 +267,7 @@
     },
     {
       "destination": "reference/proto/syntra/v1/work_queue.proto",
-      "exportSha256": "777a83167474850329c1e29107022e81ab5455ab9c91ef8e8a4e8efefafe5a61"
+      "exportSha256": "0c07fbadaa3681bd609cac03b799d80ce47079825ca7dec5f961068ea3b5110d"
     }
   ]
 }

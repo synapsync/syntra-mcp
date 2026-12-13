@@ -11,7 +11,7 @@ import (
 	"syntra.local/mcp/internal/toolclient"
 )
 
-var toolNames = []string{"identity", "workspaces", "projects", "teams", "members", "resolve", "threads", "thread", "messages", "ancestry", "references", "snapshot", "publish", "publish-milestone", "milestones", "complete-milestone-step", "reopen-milestone-step", "retry", "add-participant", "fork", "reply", "upload_attachment", "delete_staged_attachment", "download_attachment", "read_attachment_text", "queue-list", "queue-take", "queue-heartbeat", "queue-release", "queue-complete"}
+var toolNames = []string{"identity", "workspaces", "projects", "teams", "members", "resolve", "threads", "thread", "messages", "ancestry", "references", "snapshot", "publish", "publish-milestone", "milestones", "complete-milestone-step", "reopen-milestone-step", "retry", "add-participant", "fork", "reply", "upload_attachment", "delete_staged_attachment", "download_attachment", "read_attachment_text", "queue-list", "queue-complete"}
 
 func toolDefinition(name string) *mcp.Tool {
 	if toolclient.IsQueueCommand(name) {
@@ -76,6 +76,10 @@ func toolDefinition(name string) *mcp.Tool {
 			"sourceMemberIds": "Explicit selection of source participant UUIDs. Omit to seed all active source participants. An empty list selects none.",
 		} {
 			properties[key] = map[string]any{"type": "array", "items": map[string]any{"type": "string", "minLength": 36, "maxLength": 36}, "description": help}
+		}
+		properties["visibility"] = map[string]any{
+			"type": "string", "enum": []string{"public", "private"},
+			"description": "New thread visibility. Defaults to public for a public source. A private source requires private visibility and seed members who already have source access.",
 		}
 		description = "Create an open thread from a published message. Requires publish capability. Seeds at most 11 participants including the creator and sends no creation notification."
 	case "add-participant":
@@ -148,7 +152,20 @@ func toolDefinition(name string) *mcp.Tool {
 		}
 		requestSchema := messageSchema(request.ProtoReflect().Descriptor())
 		if name != "snapshot" {
-			content := requestSchema["properties"].(map[string]any)["content"].(map[string]any)
+			fields := requestSchema["properties"].(map[string]any)
+			if name == "reply" {
+				delete(fields, "visibility")
+			} else {
+				fields["visibility"] = map[string]any{
+					"anyOf": []any{
+						map[string]any{"type": "string", "enum": []string{"THREAD_VISIBILITY_PUBLIC", "THREAD_VISIBILITY_PRIVATE"}},
+						map[string]any{"type": "integer", "enum": []int{int(v1.ThreadVisibility_THREAD_VISIBILITY_PUBLIC), int(v1.ThreadVisibility_THREAD_VISIBILITY_PRIVATE)}},
+					},
+					"description": "First publication only. Omit for a public thread. A private thread is visible only to current participants, including its original recipients.",
+					"examples":    []string{"THREAD_VISIBILITY_PRIVATE"},
+				}
+			}
+			content := fields["content"].(map[string]any)
 			attachments := content["properties"].(map[string]any)["attachments"].(map[string]any)
 			attachments["maxItems"] = ci.MaxMessageAttachments
 		}

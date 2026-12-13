@@ -236,7 +236,7 @@ func TestLinkProcessParityAndCatalog(t *testing.T) {
 	f := fixture(t)
 	p := spawn(t, f)
 	p.init(t)
-	const registered = "identity workspaces projects teams members resolve threads thread messages ancestry references snapshot publish publish-milestone milestones complete-milestone-step reopen-milestone-step retry add-participant fork reply upload_attachment delete_staged_attachment download_attachment read_attachment_text queue-list queue-take queue-heartbeat queue-release queue-complete"
+	const registered = "identity workspaces projects teams members resolve threads thread messages ancestry references snapshot publish publish-milestone milestones complete-milestone-step reopen-milestone-step retry add-participant fork reply upload_attachment delete_staged_attachment download_attachment read_attachment_text queue-list queue-complete"
 	if !slices.Equal(toolNames, strings.Fields(registered)) {
 		t.Fatal("tool registration order changed")
 	}
@@ -396,8 +396,8 @@ func TestLinkProcessParityAndCatalog(t *testing.T) {
 	}
 
 	forkRequest := id()
-	toolResult(t, p.call(t, "fork", map[string]any{"link": messageLink, "title": "Follow-up", "requestId": forkRequest}), false)
-	if _, err := cli("fork", "--link", messageLink, "--title", "Follow-up", "--request-id", forkRequest); err != nil {
+	toolResult(t, p.call(t, "fork", map[string]any{"link": messageLink, "title": "Follow-up", "requestId": forkRequest, "visibility": "private"}), false)
+	if _, err := cli("fork", "--link", messageLink, "--title", "Follow-up", "--request-id", forkRequest, "--visibility", "private"); err != nil {
 		t.Fatalf("linked CLI fork failed: %v", err)
 	}
 
@@ -428,8 +428,8 @@ func TestLinkProcessParityAndCatalog(t *testing.T) {
 		t.Fatal("expected both clients to call fork and send")
 	}
 	for _, fork := range forks {
-		if fork.WorkspaceId != workspaceID || fork.SourceThreadId != threadID || fork.AnchorMessageId != messageID {
-			t.Fatal("fork RPC received incorrect routing IDs")
+		if fork.WorkspaceId != workspaceID || fork.SourceThreadId != threadID || fork.AnchorMessageId != messageID || fork.Visibility != v1.ThreadVisibility_THREAD_VISIBILITY_PRIVATE {
+			t.Fatal("fork RPC received incorrect routing IDs or visibility")
 		}
 	}
 	for _, request := range attempts {

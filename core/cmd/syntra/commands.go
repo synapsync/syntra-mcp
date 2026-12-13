@@ -60,6 +60,7 @@ func runContent(parent context.Context, args []string) error {
 	var members, sourceMembers []string
 	noSource := f.Bool("no-source-members", false, "fork: select no source participants")
 	title := f.String("title", "", "fork: new thread title")
+	forkVisibility := f.String("visibility", "", "fork: public or private")
 	messageID := f.String("message", "", "published message UUID")
 	milestoneID := f.String("milestone", "", "milestone UUID")
 	stepID := f.String("step", "", "milestone step UUID")
@@ -72,11 +73,10 @@ func runContent(parent context.Context, args []string) error {
 		return nil
 	})
 	requestID := f.String("request-id", "", "fresh canonical UUID; resend it to retry")
-	state := f.String("state", "queued", "queue-list: queued, in_progress, done or dismissed")
+	state := f.String("state", "queued", "queue-list: queued, done or dismissed")
 	pageSize := f.Int("page-size", 0, "queue-list: page size up to 100 (default 25)")
 	pageToken := f.String("page-token", "", "queue-list: nextPageToken from the previous page")
 	itemID := f.String("item", "", "work queue item UUID")
-	nextItemID := f.String("expected-next-item-id", "", "queue-take: UUID from the first queued result")
 	outcome := f.String("outcome", "", "queue-complete: resolved, consulted or no_action")
 	attachmentID := f.String("attachment", "", "attachment UUID")
 	sha := f.String("sha256", "", "expected lowercase SHA-256 from attachment metadata")
@@ -140,7 +140,7 @@ func runContent(parent context.Context, args []string) error {
 	case "publish-milestone":
 		allowed["file"] = true
 	case "fork":
-		for _, s := range []string{"workspace", "thread", "message", "title", "member", "source-member", "no-source-members", "request-id"} {
+		for _, s := range []string{"workspace", "thread", "message", "title", "member", "source-member", "no-source-members", "visibility", "request-id"} {
 			allowed[s] = true
 		}
 	case "add-participant":
@@ -159,15 +159,9 @@ func runContent(parent context.Context, args []string) error {
 		for _, s := range []string{"workspace", "state", "page-size", "page-token"} {
 			allowed[s] = true
 		}
-	case "queue-take", "queue-heartbeat", "queue-release", "queue-complete":
-		for _, s := range []string{"workspace", "item", "revision", "request-id"} {
+	case "queue-complete":
+		for _, s := range []string{"workspace", "item", "revision", "request-id", "outcome"} {
 			allowed[s] = true
-		}
-		if args[0] == "queue-take" {
-			allowed["expected-next-item-id"] = true
-		}
-		if args[0] == "queue-complete" {
-			allowed["outcome"], allowed["approval"] = true, true
 		}
 	case "upload-attachment":
 		allowed["workspace"], allowed["file"], allowed["request-id"] = true, true, true
@@ -250,6 +244,10 @@ func runContent(parent context.Context, args []string) error {
 	}
 	if args[0] == "fork" && (*title == "" || (!linkSet && *messageID == "") || *requestID == "" || (*noSource && len(sourceMembers) != 0)) {
 		return optionError(args[0], nil)
+	}
+	visibility, err := toolclient.ParseForkVisibility(*forkVisibility)
+	if err != nil {
+		return err
 	}
 	if messageSet && args[0] != "fork" {
 		if args[0] == "publish" && *template != "reply" {
@@ -382,9 +380,9 @@ func runContent(parent context.Context, args []string) error {
 			return optionError(args[0], errors.New("--page-size must be between 0 and 100"))
 		}
 		input := toolclient.QueueInput{
-			WorkspaceID: *workspace, ItemID: *itemID, ExpectedNextItemID: *nextItemID,
+			WorkspaceID: *workspace, ItemID: *itemID,
 			RequestID: *requestID, Revision: *revision, State: *state, PageSize: int32(*pageSize),
-			PageToken: *pageToken, Outcome: *outcome, Approval: *approval,
+			PageToken: *pageToken, Outcome: *outcome,
 		}
 		var err error
 		queueRequest, err = input.Request(args[0])
@@ -546,7 +544,7 @@ func runContent(parent context.Context, args []string) error {
 	case "resolve":
 		result, e = app.Resolve(ctx, toolclient.Selection{Workspace: *workspace, Project: *project, Team: *team, Recipient: *recipient, Recipients: splitRecipients(*recipients), AsTeam: *asTeam})
 	case "fork":
-		q := &v1.ForkThreadRequest{WorkspaceId: *workspace, SourceThreadId: *thread, AnchorMessageId: *messageID, Title: *title, ExtraMemberIds: members, RequestId: *requestID}
+		q := &v1.ForkThreadRequest{WorkspaceId: *workspace, SourceThreadId: *thread, AnchorMessageId: *messageID, Title: *title, ExtraMemberIds: members, RequestId: *requestID, Visibility: visibility}
 		if *noSource || len(sourceMembers) != 0 {
 			q.SourceParticipants = &v1.ForkParticipantSelection{UserIds: sourceMembers}
 		}

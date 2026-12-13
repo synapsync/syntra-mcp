@@ -105,7 +105,7 @@ func toolError(message string) *mcp.CallToolResult {
 func readOnlyTool(name string) bool {
 	switch name {
 	case "reply", "publish", "publish-milestone", "complete-milestone-step", "reopen-milestone-step", "retry", "add-participant", "fork", "upload_attachment", "delete_staged_attachment",
-		"queue-list", "queue-take", "queue-heartbeat", "queue-release", "queue-complete":
+		"queue-list", "queue-complete":
 		return false
 	}
 	return true
@@ -273,7 +273,7 @@ func handle(parent context.Context, cfg Config, name string, raw json.RawMessage
 		out, e = app.AddParticipant(ctx, args.workspace, args.thread, args.member, args.requestID)
 	case "retry":
 		out, e = app.RetryOutbound(ctx, args.requestID, args.approval)
-	case "queue-list", "queue-take", "queue-heartbeat", "queue-release", "queue-complete":
+	case "queue-list", "queue-complete":
 		out, e = app.WorkQueue(ctx, args.request)
 	case "snapshot":
 		var s *toolclient.VerifiedSnapshot
@@ -415,7 +415,7 @@ func decodeArgs(name string, raw json.RawMessage) (arguments, error) {
 		}
 	case "fork":
 		required = []string{"title", "requestId"}
-		optional = []string{"extraMemberIds", "sourceMemberIds"}
+		optional = []string{"extraMemberIds", "sourceMemberIds", "visibility"}
 	case "add-participant":
 		required = []string{"userId", "requestId"}
 	case "retry":
@@ -552,6 +552,16 @@ func decodeArgs(name string, raw json.RawMessage) (arguments, error) {
 			q.SourceParticipants = &v1.ForkParticipantSelection{}
 			if json.Unmarshal(raw, &q.SourceParticipants.UserIds) != nil || q.SourceParticipants.UserIds == nil {
 				return a, errArguments
+			}
+		}
+		if _, ok := m["visibility"]; ok {
+			value, err := text(m, "visibility", true)
+			if err != nil {
+				return a, err
+			}
+			q.Visibility, err = toolclient.ParseForkVisibility(value)
+			if err != nil {
+				return a, err
 			}
 		}
 		a.fork = q
