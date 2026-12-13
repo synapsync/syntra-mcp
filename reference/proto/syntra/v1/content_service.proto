@@ -23,6 +23,8 @@ message SendContentRequest {
   string request_id = 3;
   optional string expected_thread_revision = 4;
   ClientReportedProvenance client_reported = 5;
+  // First publication only. Unspecified uses public visibility.
+  ThreadVisibility visibility = 6;
 }
 message SendContentResponse { AuthoredContentSnapshot snapshot = 1; }
 // Immutable result of one accepted send; its receipt never changes on retry.

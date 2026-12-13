@@ -77,6 +77,9 @@ const (
 	// ThreadServiceUpdateThreadProcedure is the fully-qualified name of the ThreadService's
 	// UpdateThread RPC.
 	ThreadServiceUpdateThreadProcedure = "/syntra.v1.ThreadService/UpdateThread"
+	// ThreadServiceSetThreadVisibilityProcedure is the fully-qualified name of the ThreadService's
+	// SetThreadVisibility RPC.
+	ThreadServiceSetThreadVisibilityProcedure = "/syntra.v1.ThreadService/SetThreadVisibility"
 	// ThreadServiceCloseThreadProcedure is the fully-qualified name of the ThreadService's CloseThread
 	// RPC.
 	ThreadServiceCloseThreadProcedure = "/syntra.v1.ThreadService/CloseThread"
@@ -104,6 +107,14 @@ const (
 	// ThreadServiceResolveShortLinkProcedure is the fully-qualified name of the ThreadService's
 	// ResolveShortLink RPC.
 	ThreadServiceResolveShortLinkProcedure = "/syntra.v1.ThreadService/ResolveShortLink"
+	// ThreadServiceListPinnedThreadsProcedure is the fully-qualified name of the ThreadService's
+	// ListPinnedThreads RPC.
+	ThreadServiceListPinnedThreadsProcedure = "/syntra.v1.ThreadService/ListPinnedThreads"
+	// ThreadServicePinThreadProcedure is the fully-qualified name of the ThreadService's PinThread RPC.
+	ThreadServicePinThreadProcedure = "/syntra.v1.ThreadService/PinThread"
+	// ThreadServiceUnpinThreadProcedure is the fully-qualified name of the ThreadService's UnpinThread
+	// RPC.
+	ThreadServiceUnpinThreadProcedure = "/syntra.v1.ThreadService/UnpinThread"
 	// MessageServiceListMessagesProcedure is the fully-qualified name of the MessageService's
 	// ListMessages RPC.
 	MessageServiceListMessagesProcedure = "/syntra.v1.MessageService/ListMessages"
@@ -440,6 +451,7 @@ type ThreadServiceClient interface {
 	ListThreads(context.Context, *connect.Request[v1.ListThreadsRequest]) (*connect.Response[v1.ListThreadsResponse], error)
 	GetThread(context.Context, *connect.Request[v1.GetThreadRequest]) (*connect.Response[v1.GetThreadResponse], error)
 	UpdateThread(context.Context, *connect.Request[v1.UpdateThreadRequest]) (*connect.Response[v1.UpdateThreadResponse], error)
+	SetThreadVisibility(context.Context, *connect.Request[v1.SetThreadVisibilityRequest]) (*connect.Response[v1.SetThreadVisibilityResponse], error)
 	CloseThread(context.Context, *connect.Request[v1.CloseThreadRequest]) (*connect.Response[v1.CloseThreadResponse], error)
 	ReopenThread(context.Context, *connect.Request[v1.ReopenThreadRequest]) (*connect.Response[v1.ReopenThreadResponse], error)
 	AddThreadParticipant(context.Context, *connect.Request[v1.AddThreadParticipantRequest]) (*connect.Response[v1.AddThreadParticipantResponse], error)
@@ -449,6 +461,10 @@ type ThreadServiceClient interface {
 	ListThreadReferences(context.Context, *connect.Request[v1.ListThreadReferencesRequest]) (*connect.Response[v1.ListThreadReferencesResponse], error)
 	CreateShortLink(context.Context, *connect.Request[v1.CreateShortLinkRequest]) (*connect.Response[v1.CreateShortLinkResponse], error)
 	ResolveShortLink(context.Context, *connect.Request[v1.ResolveShortLinkRequest]) (*connect.Response[v1.ResolveShortLinkResponse], error)
+	// Personal thread pins (human accounts only; never available to tool connections).
+	ListPinnedThreads(context.Context, *connect.Request[v1.ListPinnedThreadsRequest]) (*connect.Response[v1.ListPinnedThreadsResponse], error)
+	PinThread(context.Context, *connect.Request[v1.PinThreadRequest]) (*connect.Response[v1.PinThreadResponse], error)
+	UnpinThread(context.Context, *connect.Request[v1.UnpinThreadRequest]) (*connect.Response[v1.UnpinThreadResponse], error)
 }
 
 // NewThreadServiceClient constructs a client for the syntra.v1.ThreadService service. By default,
@@ -478,6 +494,12 @@ func NewThreadServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			httpClient,
 			baseURL+ThreadServiceUpdateThreadProcedure,
 			connect.WithSchema(threadServiceMethods.ByName("UpdateThread")),
+			connect.WithClientOptions(opts...),
+		),
+		setThreadVisibility: connect.NewClient[v1.SetThreadVisibilityRequest, v1.SetThreadVisibilityResponse](
+			httpClient,
+			baseURL+ThreadServiceSetThreadVisibilityProcedure,
+			connect.WithSchema(threadServiceMethods.ByName("SetThreadVisibility")),
 			connect.WithClientOptions(opts...),
 		),
 		closeThread: connect.NewClient[v1.CloseThreadRequest, v1.CloseThreadResponse](
@@ -534,6 +556,24 @@ func NewThreadServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(threadServiceMethods.ByName("ResolveShortLink")),
 			connect.WithClientOptions(opts...),
 		),
+		listPinnedThreads: connect.NewClient[v1.ListPinnedThreadsRequest, v1.ListPinnedThreadsResponse](
+			httpClient,
+			baseURL+ThreadServiceListPinnedThreadsProcedure,
+			connect.WithSchema(threadServiceMethods.ByName("ListPinnedThreads")),
+			connect.WithClientOptions(opts...),
+		),
+		pinThread: connect.NewClient[v1.PinThreadRequest, v1.PinThreadResponse](
+			httpClient,
+			baseURL+ThreadServicePinThreadProcedure,
+			connect.WithSchema(threadServiceMethods.ByName("PinThread")),
+			connect.WithClientOptions(opts...),
+		),
+		unpinThread: connect.NewClient[v1.UnpinThreadRequest, v1.UnpinThreadResponse](
+			httpClient,
+			baseURL+ThreadServiceUnpinThreadProcedure,
+			connect.WithSchema(threadServiceMethods.ByName("UnpinThread")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -542,6 +582,7 @@ type threadServiceClient struct {
 	listThreads          *connect.Client[v1.ListThreadsRequest, v1.ListThreadsResponse]
 	getThread            *connect.Client[v1.GetThreadRequest, v1.GetThreadResponse]
 	updateThread         *connect.Client[v1.UpdateThreadRequest, v1.UpdateThreadResponse]
+	setThreadVisibility  *connect.Client[v1.SetThreadVisibilityRequest, v1.SetThreadVisibilityResponse]
 	closeThread          *connect.Client[v1.CloseThreadRequest, v1.CloseThreadResponse]
 	reopenThread         *connect.Client[v1.ReopenThreadRequest, v1.ReopenThreadResponse]
 	addThreadParticipant *connect.Client[v1.AddThreadParticipantRequest, v1.AddThreadParticipantResponse]
@@ -551,6 +592,9 @@ type threadServiceClient struct {
 	listThreadReferences *connect.Client[v1.ListThreadReferencesRequest, v1.ListThreadReferencesResponse]
 	createShortLink      *connect.Client[v1.CreateShortLinkRequest, v1.CreateShortLinkResponse]
 	resolveShortLink     *connect.Client[v1.ResolveShortLinkRequest, v1.ResolveShortLinkResponse]
+	listPinnedThreads    *connect.Client[v1.ListPinnedThreadsRequest, v1.ListPinnedThreadsResponse]
+	pinThread            *connect.Client[v1.PinThreadRequest, v1.PinThreadResponse]
+	unpinThread          *connect.Client[v1.UnpinThreadRequest, v1.UnpinThreadResponse]
 }
 
 // ListThreads calls syntra.v1.ThreadService.ListThreads.
@@ -566,6 +610,11 @@ func (c *threadServiceClient) GetThread(ctx context.Context, req *connect.Reques
 // UpdateThread calls syntra.v1.ThreadService.UpdateThread.
 func (c *threadServiceClient) UpdateThread(ctx context.Context, req *connect.Request[v1.UpdateThreadRequest]) (*connect.Response[v1.UpdateThreadResponse], error) {
 	return c.updateThread.CallUnary(ctx, req)
+}
+
+// SetThreadVisibility calls syntra.v1.ThreadService.SetThreadVisibility.
+func (c *threadServiceClient) SetThreadVisibility(ctx context.Context, req *connect.Request[v1.SetThreadVisibilityRequest]) (*connect.Response[v1.SetThreadVisibilityResponse], error) {
+	return c.setThreadVisibility.CallUnary(ctx, req)
 }
 
 // CloseThread calls syntra.v1.ThreadService.CloseThread.
@@ -613,11 +662,27 @@ func (c *threadServiceClient) ResolveShortLink(ctx context.Context, req *connect
 	return c.resolveShortLink.CallUnary(ctx, req)
 }
 
+// ListPinnedThreads calls syntra.v1.ThreadService.ListPinnedThreads.
+func (c *threadServiceClient) ListPinnedThreads(ctx context.Context, req *connect.Request[v1.ListPinnedThreadsRequest]) (*connect.Response[v1.ListPinnedThreadsResponse], error) {
+	return c.listPinnedThreads.CallUnary(ctx, req)
+}
+
+// PinThread calls syntra.v1.ThreadService.PinThread.
+func (c *threadServiceClient) PinThread(ctx context.Context, req *connect.Request[v1.PinThreadRequest]) (*connect.Response[v1.PinThreadResponse], error) {
+	return c.pinThread.CallUnary(ctx, req)
+}
+
+// UnpinThread calls syntra.v1.ThreadService.UnpinThread.
+func (c *threadServiceClient) UnpinThread(ctx context.Context, req *connect.Request[v1.UnpinThreadRequest]) (*connect.Response[v1.UnpinThreadResponse], error) {
+	return c.unpinThread.CallUnary(ctx, req)
+}
+
 // ThreadServiceHandler is an implementation of the syntra.v1.ThreadService service.
 type ThreadServiceHandler interface {
 	ListThreads(context.Context, *connect.Request[v1.ListThreadsRequest]) (*connect.Response[v1.ListThreadsResponse], error)
 	GetThread(context.Context, *connect.Request[v1.GetThreadRequest]) (*connect.Response[v1.GetThreadResponse], error)
 	UpdateThread(context.Context, *connect.Request[v1.UpdateThreadRequest]) (*connect.Response[v1.UpdateThreadResponse], error)
+	SetThreadVisibility(context.Context, *connect.Request[v1.SetThreadVisibilityRequest]) (*connect.Response[v1.SetThreadVisibilityResponse], error)
 	CloseThread(context.Context, *connect.Request[v1.CloseThreadRequest]) (*connect.Response[v1.CloseThreadResponse], error)
 	ReopenThread(context.Context, *connect.Request[v1.ReopenThreadRequest]) (*connect.Response[v1.ReopenThreadResponse], error)
 	AddThreadParticipant(context.Context, *connect.Request[v1.AddThreadParticipantRequest]) (*connect.Response[v1.AddThreadParticipantResponse], error)
@@ -627,6 +692,10 @@ type ThreadServiceHandler interface {
 	ListThreadReferences(context.Context, *connect.Request[v1.ListThreadReferencesRequest]) (*connect.Response[v1.ListThreadReferencesResponse], error)
 	CreateShortLink(context.Context, *connect.Request[v1.CreateShortLinkRequest]) (*connect.Response[v1.CreateShortLinkResponse], error)
 	ResolveShortLink(context.Context, *connect.Request[v1.ResolveShortLinkRequest]) (*connect.Response[v1.ResolveShortLinkResponse], error)
+	// Personal thread pins (human accounts only; never available to tool connections).
+	ListPinnedThreads(context.Context, *connect.Request[v1.ListPinnedThreadsRequest]) (*connect.Response[v1.ListPinnedThreadsResponse], error)
+	PinThread(context.Context, *connect.Request[v1.PinThreadRequest]) (*connect.Response[v1.PinThreadResponse], error)
+	UnpinThread(context.Context, *connect.Request[v1.UnpinThreadRequest]) (*connect.Response[v1.UnpinThreadResponse], error)
 }
 
 // NewThreadServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -652,6 +721,12 @@ func NewThreadServiceHandler(svc ThreadServiceHandler, opts ...connect.HandlerOp
 		ThreadServiceUpdateThreadProcedure,
 		svc.UpdateThread,
 		connect.WithSchema(threadServiceMethods.ByName("UpdateThread")),
+		connect.WithHandlerOptions(opts...),
+	)
+	threadServiceSetThreadVisibilityHandler := connect.NewUnaryHandler(
+		ThreadServiceSetThreadVisibilityProcedure,
+		svc.SetThreadVisibility,
+		connect.WithSchema(threadServiceMethods.ByName("SetThreadVisibility")),
 		connect.WithHandlerOptions(opts...),
 	)
 	threadServiceCloseThreadHandler := connect.NewUnaryHandler(
@@ -708,6 +783,24 @@ func NewThreadServiceHandler(svc ThreadServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(threadServiceMethods.ByName("ResolveShortLink")),
 		connect.WithHandlerOptions(opts...),
 	)
+	threadServiceListPinnedThreadsHandler := connect.NewUnaryHandler(
+		ThreadServiceListPinnedThreadsProcedure,
+		svc.ListPinnedThreads,
+		connect.WithSchema(threadServiceMethods.ByName("ListPinnedThreads")),
+		connect.WithHandlerOptions(opts...),
+	)
+	threadServicePinThreadHandler := connect.NewUnaryHandler(
+		ThreadServicePinThreadProcedure,
+		svc.PinThread,
+		connect.WithSchema(threadServiceMethods.ByName("PinThread")),
+		connect.WithHandlerOptions(opts...),
+	)
+	threadServiceUnpinThreadHandler := connect.NewUnaryHandler(
+		ThreadServiceUnpinThreadProcedure,
+		svc.UnpinThread,
+		connect.WithSchema(threadServiceMethods.ByName("UnpinThread")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/syntra.v1.ThreadService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ThreadServiceListThreadsProcedure:
@@ -716,6 +809,8 @@ func NewThreadServiceHandler(svc ThreadServiceHandler, opts ...connect.HandlerOp
 			threadServiceGetThreadHandler.ServeHTTP(w, r)
 		case ThreadServiceUpdateThreadProcedure:
 			threadServiceUpdateThreadHandler.ServeHTTP(w, r)
+		case ThreadServiceSetThreadVisibilityProcedure:
+			threadServiceSetThreadVisibilityHandler.ServeHTTP(w, r)
 		case ThreadServiceCloseThreadProcedure:
 			threadServiceCloseThreadHandler.ServeHTTP(w, r)
 		case ThreadServiceReopenThreadProcedure:
@@ -734,6 +829,12 @@ func NewThreadServiceHandler(svc ThreadServiceHandler, opts ...connect.HandlerOp
 			threadServiceCreateShortLinkHandler.ServeHTTP(w, r)
 		case ThreadServiceResolveShortLinkProcedure:
 			threadServiceResolveShortLinkHandler.ServeHTTP(w, r)
+		case ThreadServiceListPinnedThreadsProcedure:
+			threadServiceListPinnedThreadsHandler.ServeHTTP(w, r)
+		case ThreadServicePinThreadProcedure:
+			threadServicePinThreadHandler.ServeHTTP(w, r)
+		case ThreadServiceUnpinThreadProcedure:
+			threadServiceUnpinThreadHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -753,6 +854,10 @@ func (UnimplementedThreadServiceHandler) GetThread(context.Context, *connect.Req
 
 func (UnimplementedThreadServiceHandler) UpdateThread(context.Context, *connect.Request[v1.UpdateThreadRequest]) (*connect.Response[v1.UpdateThreadResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.ThreadService.UpdateThread is not implemented"))
+}
+
+func (UnimplementedThreadServiceHandler) SetThreadVisibility(context.Context, *connect.Request[v1.SetThreadVisibilityRequest]) (*connect.Response[v1.SetThreadVisibilityResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.ThreadService.SetThreadVisibility is not implemented"))
 }
 
 func (UnimplementedThreadServiceHandler) CloseThread(context.Context, *connect.Request[v1.CloseThreadRequest]) (*connect.Response[v1.CloseThreadResponse], error) {
@@ -789,6 +894,18 @@ func (UnimplementedThreadServiceHandler) CreateShortLink(context.Context, *conne
 
 func (UnimplementedThreadServiceHandler) ResolveShortLink(context.Context, *connect.Request[v1.ResolveShortLinkRequest]) (*connect.Response[v1.ResolveShortLinkResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.ThreadService.ResolveShortLink is not implemented"))
+}
+
+func (UnimplementedThreadServiceHandler) ListPinnedThreads(context.Context, *connect.Request[v1.ListPinnedThreadsRequest]) (*connect.Response[v1.ListPinnedThreadsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.ThreadService.ListPinnedThreads is not implemented"))
+}
+
+func (UnimplementedThreadServiceHandler) PinThread(context.Context, *connect.Request[v1.PinThreadRequest]) (*connect.Response[v1.PinThreadResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.ThreadService.PinThread is not implemented"))
+}
+
+func (UnimplementedThreadServiceHandler) UnpinThread(context.Context, *connect.Request[v1.UnpinThreadRequest]) (*connect.Response[v1.UnpinThreadResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.ThreadService.UnpinThread is not implemented"))
 }
 
 // MessageServiceClient is a client for the syntra.v1.MessageService service.

@@ -208,10 +208,14 @@ func ValidateSend(r *v1.SendContentRequest, owner string) error {
 		return e
 	}
 	if r.Content.ExistingThreadId == nil {
-		if r.ExpectedThreadRevision != nil {
+		if r.ExpectedThreadRevision != nil || (r.Visibility != v1.ThreadVisibility_THREAD_VISIBILITY_UNSPECIFIED &&
+			r.Visibility != v1.ThreadVisibility_THREAD_VISIBILITY_PUBLIC && r.Visibility != v1.ThreadVisibility_THREAD_VISIBILITY_PRIVATE) {
 			return ErrWire
 		}
 		return nil
+	}
+	if r.Visibility != v1.ThreadVisibility_THREAD_VISIBILITY_UNSPECIFIED {
+		return ErrWire
 	}
 	if r.ExpectedThreadRevision == nil || !validRevision(*r.ExpectedThreadRevision) {
 		return invalidField("expectedThreadRevision")

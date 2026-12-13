@@ -11,6 +11,20 @@ import (
 	"syntra.local/mcp/internal/contentintegrity/actionable"
 )
 
+// ParseForkVisibility maps the shared CLI and MCP option to the wire enum.
+func ParseForkVisibility(value string) (v1.ThreadVisibility, error) {
+	switch value {
+	case "":
+		return v1.ThreadVisibility_THREAD_VISIBILITY_UNSPECIFIED, nil
+	case "public":
+		return v1.ThreadVisibility_THREAD_VISIBILITY_PUBLIC, nil
+	case "private":
+		return v1.ThreadVisibility_THREAD_VISIBILITY_PRIVATE, nil
+	default:
+		return v1.ThreadVisibility_THREAD_VISIBILITY_UNSPECIFIED, clientField("visibility", "must be public or private")
+	}
+}
+
 // Fork creates an open thread and lets the server deduplicate an exact retry.
 func (a *App) Fork(ctx context.Context, q *v1.ForkThreadRequest) (*v1.ForkThreadResponse, error) {
 	if e := firstError(clientID("workspaceId", q.WorkspaceId), clientID("sourceThreadId", q.SourceThreadId), clientID("anchorMessageId", q.AnchorMessageId), clientID("requestId", q.RequestId)); e != nil {

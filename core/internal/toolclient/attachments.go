@@ -57,6 +57,10 @@ func attachmentMIME(filename string) string {
 		return "text/markdown"
 	case ".txt":
 		return "text/plain"
+	case ".mp4":
+		return "video/mp4"
+	case ".mov":
+		return "video/quicktime"
 	case ".json":
 		return "application/json"
 	case ".csv":
@@ -69,9 +73,9 @@ func attachmentMIME(filename string) string {
 
 func (d AttachmentDescriptor) digest() ([]byte, error) {
 	hash, err := hex.DecodeString(d.SHA256)
-	if !validUUID(d.ID) || d.SizeBytes == 0 || d.SizeBytes > ci.MaxAttachmentSize ||
+	if !validUUID(d.ID) || d.SizeBytes == 0 || d.SizeBytes > ci.AttachmentSizeLimit(d.DetectedMIME) ||
 		err != nil || len(hash) != sha256.Size || hex.EncodeToString(hash) != d.SHA256 {
-		return nil, fmt.Errorf("%w: expected attachment UUID, lowercase SHA-256 and size from 1 byte to 10 MiB", ErrAttachment)
+		return nil, fmt.Errorf("%w: expected attachment UUID, lowercase SHA-256 and valid size for the file type", ErrAttachment)
 	}
 	return hash, nil
 }
@@ -190,7 +194,8 @@ func (a *App) UploadAttachment(ctx context.Context, workspaceID, requestID, loca
 		return empty, err
 	}
 	filename := filepath.Base(path)
-	if attachmentMIME(filename) == "" {
+	mediaType := attachmentMIME(filename)
+	if mediaType == "" {
 		return empty, fmt.Errorf("%w: unsupported file extension", ErrAttachment)
 	}
 	if err := a.authorize(ctx, v1.ToolCapability_TOOL_CAPABILITY_PREPARE); err != nil {
@@ -205,10 +210,11 @@ func (a *App) UploadAttachment(ctx context.Context, workspaceID, requestID, loca
 	if err != nil || !info.Mode().IsRegular() {
 		return empty, fmt.Errorf("%w: upload requires a regular file", ErrAttachment)
 	}
-	if info.Size() < 1 || info.Size() > ci.MaxAttachmentSize {
-		return empty, fmt.Errorf("%w: upload size must be 1 byte to 10 MiB", ErrAttachment)
+	limit := int64(ci.AttachmentSizeLimit(mediaType))
+	if info.Size() < 1 || info.Size() > limit {
+		return empty, fmt.Errorf("%w: upload size exceeds the file type limit or is empty", ErrAttachment)
 	}
-	body, err := io.ReadAll(io.LimitReader(f, ci.MaxAttachmentSize+1))
+	body, err := io.ReadAll(io.LimitReader(f, limit+1))
 	if err != nil || int64(len(body)) != info.Size() {
 		return empty, fmt.Errorf("%w: could not read a complete upload of the expected size", ErrAttachment)
 	}
