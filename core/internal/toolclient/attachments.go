@@ -78,6 +78,8 @@ func attachmentMIME(filename string) string {
 		return "text/csv"
 	case ".yaml", ".yml":
 		return "application/yaml"
+	case ".html", ".htm":
+		return "text/html"
 	case ".zip":
 		return "application/zip"
 	case ".gz", ".tgz":
@@ -378,7 +380,7 @@ func (a *App) ReadTextAttachment(ctx context.Context, d AttachmentDescriptor, ma
 		return nil, err
 	}
 	switch d.DetectedMIME {
-	case "text/markdown", "text/plain", "application/json", "text/csv", "application/yaml":
+	case "text/markdown", "text/plain", "application/json", "text/csv", "application/yaml", "text/html":
 	default:
 		return nil, ErrAttachmentBinary
 	}

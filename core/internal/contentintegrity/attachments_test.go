@@ -179,3 +179,20 @@ func TestArchiveAttachmentsSizeLimitAndMIME(t *testing.T) {
 		t.Fatal("existing size limits changed")
 	}
 }
+
+func TestHTMLAttachmentsSizeLimitAndMIME(t *testing.T) {
+	if got := AttachmentSizeLimit("text/html"); got != MaxAttachmentSize {
+		t.Fatalf("text/html limit = %d, want %d", got, MaxAttachmentSize)
+	}
+	v4 := testV4()
+	v4.Attachments[0].DetectedMime = "text/html"
+	v4.Attachments[0].Filename = "report.html"
+	v4.Attachments[0].SizeBytes = MaxAttachmentSize
+	if _, err := FromProto(v4); err != nil {
+		t.Fatalf("text/html at 10 MiB rejected: %v", err)
+	}
+	v4.Attachments[0].SizeBytes = MaxAttachmentSize + 1
+	if _, err := FromProto(v4); err == nil {
+		t.Fatal("text/html above 10 MiB accepted")
+	}
+}

@@ -65,7 +65,7 @@ func AttachmentSizeLimit(mime string) uint32 {
 func validMIME(mime string) bool {
 	switch mime {
 	case "image/png", "image/jpeg", "image/webp", "application/pdf", "text/markdown",
-		"text/plain", "application/json", "text/csv", "application/yaml",
+		"text/plain", "application/json", "text/csv", "application/yaml", "text/html",
 		"video/mp4", "video/quicktime",
 		"application/zip", "application/gzip", "application/x-tar",
 		"application/x-7z-compressed", "application/vnd.rar",

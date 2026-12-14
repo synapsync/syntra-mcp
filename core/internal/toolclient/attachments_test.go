@@ -298,3 +298,120 @@ func TestArchiveAttachmentsUploadLimitAndTextRejection(t *testing.T) {
 		t.Fatal("oversized archive reached upload endpoint")
 	}
 }
+
+func TestHTMLAttachmentsUploadLimitAndTextRead(t *testing.T) {
+	htmlBody := []byte("<!DOCTYPE html><html><body><h1>Report café</h1></body></html>")
+	htmBody := []byte("<html><body><p>Summary</p></body></html>")
+	bodies := map[string][]byte{
+		uid(90): htmlBody,
+		uid(91): htmBody,
+	}
+	now := time.Now().UTC()
+	var uploads atomic.Int32
+	nextID := map[string]string{
+		"report.html": uid(90),
+		"legacy.htm":  uid(91),
+	}
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodPost && r.URL.Path == "/attachments/upload":
+			uploads.Add(1)
+			filename, err := url.PathUnescape(r.Header.Get("X-Syntra-Filename"))
+			body, readErr := io.ReadAll(r.Body)
+			if err != nil || readErr != nil {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			id := nextID[filename]
+			if id == "" {
+				id = uid(92)
+			}
+			sum := sha256.Sum256(body)
+			w.WriteHeader(http.StatusCreated)
+			_ = json.NewEncoder(w).Encode(AttachmentDescriptor{
+				ID:           id,
+				WorkspaceID:  workspaceID,
+				Filename:     filename,
+				DetectedMIME: attachmentMIME(filename),
+				SizeBytes:    uint32(len(body)),
+				SHA256:       hex.EncodeToString(sum[:]),
+				State:        "staged",
+				ExpiresAt:    &now,
+			})
+		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/download"):
+			id := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/attachments/"), "/download")
+			data, ok := bodies[id]
+			if !ok {
+				w.WriteHeader(http.StatusNotFound)
+				return
+			}
+			w.Header().Set("Content-Type", "text/html")
+			_, _ = w.Write(data)
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	})
+
+	app, _, _, _ := setupContent(t, handler)
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for i, tc := range []struct {
+		filename string
+		data     []byte
+	}{
+		{"report.html", htmlBody},
+		{"legacy.htm", htmBody},
+	} {
+		if got := attachmentMIME(tc.filename); got != "text/html" {
+			t.Fatalf("%s: attachmentMIME = %q, want text/html", tc.filename, got)
+		}
+		p := filepath.Join(dir, tc.filename)
+		if err := os.WriteFile(p, tc.data, 0600); err != nil {
+			t.Fatal(err)
+		}
+		got, err := app.UploadAttachment(t.Context(), workspaceID, uid(93+i), p)
+		if err != nil {
+			t.Fatalf("%s: upload failed: %v", tc.filename, err)
+		}
+		if got.DetectedMIME != "text/html" || got.Filename != tc.filename {
+			t.Fatalf("%s: unexpected descriptor: %+v", tc.filename, got)
+		}
+		out, err := app.ReadTextAttachment(t.Context(), got, 0)
+		if err != nil {
+			t.Fatalf("%s: ReadTextAttachment failed: %v", tc.filename, err)
+		}
+		if out.Text != string(tc.data) || out.Truncated || out.Notice == "" {
+			t.Fatalf("%s: unexpected ReadTextAttachment output: %+v", tc.filename, out)
+		}
+	}
+
+	// Verify 10 MiB HTML is accepted and >10 MiB is rejected before hitting HTTP.
+	atLimit := filepath.Join(dir, "exact-10mib.html")
+	if err := os.WriteFile(atLimit, []byte("<!DOCTYPE html>"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Truncate(atLimit, ci.MaxAttachmentSize); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := app.UploadAttachment(t.Context(), workspaceID, uid(96), atLimit); err != nil {
+		t.Fatalf("10 MiB HTML rejected: %v", err)
+	}
+
+	overLimit := filepath.Join(dir, "over-10mib.html")
+	if err := os.WriteFile(overLimit, []byte("<!DOCTYPE html>"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Truncate(overLimit, ci.MaxAttachmentSize+1); err != nil {
+		t.Fatal(err)
+	}
+	before := uploads.Load()
+	if _, err := app.UploadAttachment(t.Context(), workspaceID, uid(97), overLimit); !errors.Is(err, ErrAttachment) {
+		t.Fatalf(">10 MiB HTML accepted: %v", err)
+	}
+	if uploads.Load() != before {
+		t.Fatal("oversized HTML reached upload endpoint")
+	}
+}
