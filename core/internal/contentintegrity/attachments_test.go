@@ -142,3 +142,40 @@ func TestV4WorstCaseSnapshotSize(t *testing.T) {
 	}
 	t.Logf("worst-case v4 snapshot: %d / 160000 bytes", len(raw))
 }
+
+func TestArchiveAttachmentsSizeLimitAndMIME(t *testing.T) {
+	if MaxArchiveAttachmentSize != 31457280 {
+		t.Fatalf("unexpected MaxArchiveAttachmentSize: %d", MaxArchiveAttachmentSize)
+	}
+	archives := []struct {
+		mime, filename string
+	}{
+		{"application/zip", "Syntra-F1-F16-Markdown.zip"},
+		{"application/gzip", "bundle.tar.gz"},
+		{"application/x-tar", "bundle.tar"},
+		{"application/x-7z-compressed", "bundle.7z"},
+		{"application/vnd.rar", "bundle.rar"},
+		{"application/x-bzip2", "bundle.tar.bz2"},
+		{"application/x-xz", "bundle.tar.xz"},
+		{"application/zstd", "bundle.tar.zst"},
+	}
+	for _, tc := range archives {
+		if got := AttachmentSizeLimit(tc.mime); got != MaxArchiveAttachmentSize {
+			t.Fatalf("%s: limit %d, want %d", tc.mime, got, MaxArchiveAttachmentSize)
+		}
+		v4 := testV4()
+		v4.Attachments[0].DetectedMime = tc.mime
+		v4.Attachments[0].Filename = tc.filename
+		v4.Attachments[0].SizeBytes = MaxArchiveAttachmentSize
+		if _, err := FromProto(v4); err != nil {
+			t.Fatalf("%s at 30 MiB rejected: %v", tc.mime, err)
+		}
+		v4.Attachments[0].SizeBytes = MaxArchiveAttachmentSize + 1
+		if _, err := FromProto(v4); err == nil {
+			t.Fatalf("%s above 30 MiB accepted", tc.mime)
+		}
+	}
+	if AttachmentSizeLimit("video/mp4") != 100_000_000 || AttachmentSizeLimit("text/plain") != MaxAttachmentSize {
+		t.Fatal("existing size limits changed")
+	}
+}

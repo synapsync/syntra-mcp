@@ -17,8 +17,9 @@ const (
 	MaxAttachments         = 10 // Wire maximum for existing v4/v5 snapshots.
 	MaxMessageAttachments  = 4
 	MaxThreadTitle         = 60
-	MaxAttachmentSize      = 10 << 20
-	MaxVideoAttachmentSize = 100_000_000
+	MaxAttachmentSize        = 10 << 20
+	MaxArchiveAttachmentSize = 30 * 1024 * 1024
+	MaxVideoAttachmentSize   = 100_000_000
 )
 
 func ValidThreadTitle(title string) bool {
@@ -52,6 +53,10 @@ func AttachmentSizeLimit(mime string) uint32 {
 	switch mime {
 	case "video/mp4", "video/quicktime":
 		return MaxVideoAttachmentSize
+	case "application/zip", "application/gzip", "application/x-tar",
+		"application/x-7z-compressed", "application/vnd.rar",
+		"application/x-bzip2", "application/x-xz", "application/zstd":
+		return MaxArchiveAttachmentSize
 	default:
 		return MaxAttachmentSize
 	}
@@ -60,7 +65,11 @@ func AttachmentSizeLimit(mime string) uint32 {
 func validMIME(mime string) bool {
 	switch mime {
 	case "image/png", "image/jpeg", "image/webp", "application/pdf", "text/markdown",
-		"text/plain", "application/json", "text/csv", "application/yaml", "video/mp4", "video/quicktime":
+		"text/plain", "application/json", "text/csv", "application/yaml",
+		"video/mp4", "video/quicktime",
+		"application/zip", "application/gzip", "application/x-tar",
+		"application/x-7z-compressed", "application/vnd.rar",
+		"application/x-bzip2", "application/x-xz", "application/zstd":
 		return true
 	default:
 		return false

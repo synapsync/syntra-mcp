@@ -49,6 +49,8 @@ service ThreadService {
   rpc ListPinnedThreads(ListPinnedThreadsRequest) returns (ListPinnedThreadsResponse);
   rpc PinThread(PinThreadRequest) returns (PinThreadResponse);
   rpc UnpinThread(UnpinThreadRequest) returns (UnpinThreadResponse);
+  // Personal thread mute (human accounts only; never available to tool connections).
+  rpc SetThreadMuted(SetThreadMutedRequest) returns (SetThreadMutedResponse);
 }
 
 // MessageService uses current workspace authorization on every request and retry.
@@ -240,6 +242,8 @@ message Thread {
   // Authorized GetThread and published ListThreads projection.
   ExternalThreadSource external_source = 28;
   ThreadVisibility visibility = 29;
+  // Authorized GetThread and published ListThreads projection: whether the caller muted this thread. Personal to the caller.
+  bool muted = 30;
 }
 
 // Immutable external context, independent of published messages and receipts.
@@ -700,6 +704,24 @@ message UnpinThreadRequest {
 
 message UnpinThreadResponse {
   repeated PinnedThread pinned_threads = 1;
+}
+
+// Personal mute: private to the caller. While muted the caller receives no notifications from the thread and its
+// messages stay out of the caller's pending review, except a message that @mentions the caller. The thread stays
+// readable everywhere. A mute never changes participants, receipts, thread events or what anyone else sees.
+// Any active human workspace member who can read the thread may mute it, including closed threads.
+message SetThreadMutedRequest {
+  string workspace_id = 1;
+  string thread_id = 2;
+  bool muted = 3;
+  // Canonical UUID; retry key binds method/actor/workspace and exact canonical payload.
+  string request_id = 4;
+}
+
+// Setting the state already in place succeeds without change. An unreadable target is indistinguishable from a missing one.
+message SetThreadMutedResponse {
+  // The thread as the caller sees it, with the current muted flag.
+  Thread thread = 1;
 }
 
 // Any participant of the thread (creator, or author/recipient of a published message). Only VALIDATED is accepted. Always requires current thread revision.
