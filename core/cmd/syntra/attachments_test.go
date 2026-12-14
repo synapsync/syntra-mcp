@@ -12,7 +12,7 @@ func TestAttachmentCommandFlags(t *testing.T) {
 	}{
 		{[]string{"upload-attachment", "--workspace", "workspace", "--file", "notes.md"}, "--request-id"},
 		{[]string{"upload-attachment", "--workspace", "workspace", "--file", "-", "--request-id", "id"}, "--file"},
-		{[]string{"download-attachment", "--attachment", "id", "--sha256", "hash", "--size", "10485761", "--output", "out.md"}, "--size"},
+		{[]string{"download-attachment", "--attachment", "id", "--sha256", "hash", "--size", "100000001", "--output", "out.md"}, "--size"},
 		{[]string{"delete-attachment", "--file", "notes.md"}, "option unavailable"},
 		{[]string{"snapshot", "--file", "request.json", "--attachment-json", "{}"}, "--attachment-json"},
 		{[]string{"reply", "--attachment-json", "not JSON"}, "--attachment-json"},

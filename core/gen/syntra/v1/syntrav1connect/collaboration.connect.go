@@ -115,6 +115,9 @@ const (
 	// ThreadServiceUnpinThreadProcedure is the fully-qualified name of the ThreadService's UnpinThread
 	// RPC.
 	ThreadServiceUnpinThreadProcedure = "/syntra.v1.ThreadService/UnpinThread"
+	// ThreadServiceSetThreadMutedProcedure is the fully-qualified name of the ThreadService's
+	// SetThreadMuted RPC.
+	ThreadServiceSetThreadMutedProcedure = "/syntra.v1.ThreadService/SetThreadMuted"
 	// MessageServiceListMessagesProcedure is the fully-qualified name of the MessageService's
 	// ListMessages RPC.
 	MessageServiceListMessagesProcedure = "/syntra.v1.MessageService/ListMessages"
@@ -465,6 +468,8 @@ type ThreadServiceClient interface {
 	ListPinnedThreads(context.Context, *connect.Request[v1.ListPinnedThreadsRequest]) (*connect.Response[v1.ListPinnedThreadsResponse], error)
 	PinThread(context.Context, *connect.Request[v1.PinThreadRequest]) (*connect.Response[v1.PinThreadResponse], error)
 	UnpinThread(context.Context, *connect.Request[v1.UnpinThreadRequest]) (*connect.Response[v1.UnpinThreadResponse], error)
+	// Personal thread mute (human accounts only; never available to tool connections).
+	SetThreadMuted(context.Context, *connect.Request[v1.SetThreadMutedRequest]) (*connect.Response[v1.SetThreadMutedResponse], error)
 }
 
 // NewThreadServiceClient constructs a client for the syntra.v1.ThreadService service. By default,
@@ -574,6 +579,12 @@ func NewThreadServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(threadServiceMethods.ByName("UnpinThread")),
 			connect.WithClientOptions(opts...),
 		),
+		setThreadMuted: connect.NewClient[v1.SetThreadMutedRequest, v1.SetThreadMutedResponse](
+			httpClient,
+			baseURL+ThreadServiceSetThreadMutedProcedure,
+			connect.WithSchema(threadServiceMethods.ByName("SetThreadMuted")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -595,6 +606,7 @@ type threadServiceClient struct {
 	listPinnedThreads    *connect.Client[v1.ListPinnedThreadsRequest, v1.ListPinnedThreadsResponse]
 	pinThread            *connect.Client[v1.PinThreadRequest, v1.PinThreadResponse]
 	unpinThread          *connect.Client[v1.UnpinThreadRequest, v1.UnpinThreadResponse]
+	setThreadMuted       *connect.Client[v1.SetThreadMutedRequest, v1.SetThreadMutedResponse]
 }
 
 // ListThreads calls syntra.v1.ThreadService.ListThreads.
@@ -677,6 +689,11 @@ func (c *threadServiceClient) UnpinThread(ctx context.Context, req *connect.Requ
 	return c.unpinThread.CallUnary(ctx, req)
 }
 
+// SetThreadMuted calls syntra.v1.ThreadService.SetThreadMuted.
+func (c *threadServiceClient) SetThreadMuted(ctx context.Context, req *connect.Request[v1.SetThreadMutedRequest]) (*connect.Response[v1.SetThreadMutedResponse], error) {
+	return c.setThreadMuted.CallUnary(ctx, req)
+}
+
 // ThreadServiceHandler is an implementation of the syntra.v1.ThreadService service.
 type ThreadServiceHandler interface {
 	ListThreads(context.Context, *connect.Request[v1.ListThreadsRequest]) (*connect.Response[v1.ListThreadsResponse], error)
@@ -696,6 +713,8 @@ type ThreadServiceHandler interface {
 	ListPinnedThreads(context.Context, *connect.Request[v1.ListPinnedThreadsRequest]) (*connect.Response[v1.ListPinnedThreadsResponse], error)
 	PinThread(context.Context, *connect.Request[v1.PinThreadRequest]) (*connect.Response[v1.PinThreadResponse], error)
 	UnpinThread(context.Context, *connect.Request[v1.UnpinThreadRequest]) (*connect.Response[v1.UnpinThreadResponse], error)
+	// Personal thread mute (human accounts only; never available to tool connections).
+	SetThreadMuted(context.Context, *connect.Request[v1.SetThreadMutedRequest]) (*connect.Response[v1.SetThreadMutedResponse], error)
 }
 
 // NewThreadServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -801,6 +820,12 @@ func NewThreadServiceHandler(svc ThreadServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(threadServiceMethods.ByName("UnpinThread")),
 		connect.WithHandlerOptions(opts...),
 	)
+	threadServiceSetThreadMutedHandler := connect.NewUnaryHandler(
+		ThreadServiceSetThreadMutedProcedure,
+		svc.SetThreadMuted,
+		connect.WithSchema(threadServiceMethods.ByName("SetThreadMuted")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/syntra.v1.ThreadService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ThreadServiceListThreadsProcedure:
@@ -835,6 +860,8 @@ func NewThreadServiceHandler(svc ThreadServiceHandler, opts ...connect.HandlerOp
 			threadServicePinThreadHandler.ServeHTTP(w, r)
 		case ThreadServiceUnpinThreadProcedure:
 			threadServiceUnpinThreadHandler.ServeHTTP(w, r)
+		case ThreadServiceSetThreadMutedProcedure:
+			threadServiceSetThreadMutedHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -906,6 +933,10 @@ func (UnimplementedThreadServiceHandler) PinThread(context.Context, *connect.Req
 
 func (UnimplementedThreadServiceHandler) UnpinThread(context.Context, *connect.Request[v1.UnpinThreadRequest]) (*connect.Response[v1.UnpinThreadResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.ThreadService.UnpinThread is not implemented"))
+}
+
+func (UnimplementedThreadServiceHandler) SetThreadMuted(context.Context, *connect.Request[v1.SetThreadMutedRequest]) (*connect.Response[v1.SetThreadMutedResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.ThreadService.SetThreadMuted is not implemented"))
 }
 
 // MessageServiceClient is a client for the syntra.v1.MessageService service.

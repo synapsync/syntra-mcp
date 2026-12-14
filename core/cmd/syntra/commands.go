@@ -299,7 +299,7 @@ func runContent(parent context.Context, args []string) error {
 			return optionError(args[0], nil)
 		}
 	case "download-attachment":
-		if *attachmentID == "" || *sha == "" || *size == 0 || *size > ci.MaxAttachmentSize || *output == "" {
+		if *attachmentID == "" || *sha == "" || *size == 0 || *size > ci.MaxVideoAttachmentSize || *output == "" {
 			return optionError(args[0], nil)
 		}
 	}

@@ -191,3 +191,110 @@ func TestAttachmentBindingAndRetainedRetry(t *testing.T) {
 		t.Fatalf("exact v4 retry: %v", err)
 	}
 }
+
+func TestArchiveAttachmentsUploadLimitAndTextRejection(t *testing.T) {
+	cases := []struct {
+		filename string
+		mime     string
+		data     []byte
+	}{
+		{"Syntra-F1-F16-Markdown.zip", "application/zip", []byte("PK\x03\x04\x14\x00\x00\x00")},
+		{"bundle.tar.gz", "application/gzip", []byte("\x1f\x8b\x08\x00tarball")},
+		{"bundle.tgz", "application/gzip", []byte("\x1f\x8b\x08\x00tgz")},
+		{"bundle.gz", "application/gzip", []byte("\x1f\x8b\x08\x00gz")},
+		{"bundle.tar", "application/x-tar", append(make([]byte, 257), []byte("ustar\x00")...)},
+		{"bundle.7z", "application/x-7z-compressed", []byte("7z\xbc\xaf\x27\x1c\x00\x04")},
+		{"bundle.rar", "application/vnd.rar", []byte("Rar!\x1a\x07\x01\x00")},
+		{"bundle.bz2", "application/x-bzip2", []byte("BZh9payload")},
+		{"bundle.tbz2", "application/x-bzip2", []byte("BZh9tbz2")},
+		{"bundle.tar.bz2", "application/x-bzip2", []byte("BZh9tarbz2")},
+		{"bundle.xz", "application/x-xz", []byte("\xfd7zXZ\x00xz")},
+		{"bundle.txz", "application/x-xz", []byte("\xfd7zXZ\x00txz")},
+		{"bundle.tar.xz", "application/x-xz", []byte("\xfd7zXZ\x00tarxz")},
+		{"bundle.zst", "application/zstd", []byte("\x28\xb5\x2f\xfdzst")},
+		{"bundle.tar.zst", "application/zstd", []byte("\x28\xb5\x2f\xfdtarzst")},
+	}
+
+	now := time.Now().UTC()
+	var uploads atomic.Int32
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/attachments/upload" {
+			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		uploads.Add(1)
+		filename, err := url.PathUnescape(r.Header.Get("X-Syntra-Filename"))
+		body, readErr := io.ReadAll(r.Body)
+		if err != nil || readErr != nil {
+			t.Errorf("upload read error: %v %v", err, readErr)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		sum := sha256.Sum256(body)
+		w.WriteHeader(http.StatusCreated)
+		_ = json.NewEncoder(w).Encode(AttachmentDescriptor{
+			ID:           uid(40),
+			WorkspaceID:  workspaceID,
+			Filename:     filename,
+			DetectedMIME: attachmentMIME(filename),
+			SizeBytes:    uint32(len(body)),
+			SHA256:       hex.EncodeToString(sum[:]),
+			State:        "staged",
+			ExpiresAt:    &now,
+		})
+	})
+
+	app, _, _, _ := setupContent(t, handler)
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for i, tc := range cases {
+		if got := attachmentMIME(tc.filename); got != tc.mime {
+			t.Fatalf("%s: attachmentMIME = %q, want %q", tc.filename, got, tc.mime)
+		}
+		p := filepath.Join(dir, tc.filename)
+		if err := os.WriteFile(p, tc.data, 0600); err != nil {
+			t.Fatal(err)
+		}
+		got, err := app.UploadAttachment(t.Context(), workspaceID, uid(50+i), p)
+		if err != nil {
+			t.Fatalf("%s: upload failed: %v", tc.filename, err)
+		}
+		if got.DetectedMIME != tc.mime || got.Filename != tc.filename {
+			t.Fatalf("%s: unexpected descriptor: %+v", tc.filename, got)
+		}
+		if _, err := app.ReadTextAttachment(t.Context(), got, 1024); !errors.Is(err, ErrAttachmentBinary) {
+			t.Fatalf("%s: expected ErrAttachmentBinary from ReadTextAttachment, got %v", tc.filename, err)
+		}
+	}
+
+	// Verify 30 MiB archive is accepted and >30 MiB is rejected before hitting the HTTP endpoint.
+	atLimit := filepath.Join(dir, "exact-30mib.zip")
+	if err := os.WriteFile(atLimit, []byte("PK\x03\x04"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Truncate(atLimit, ci.MaxArchiveAttachmentSize); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := app.UploadAttachment(t.Context(), workspaceID, uid(80), atLimit); err != nil {
+		t.Fatalf("30 MiB archive rejected: %v", err)
+	}
+
+	overLimit := filepath.Join(dir, "over-30mib.zip")
+	if err := os.WriteFile(overLimit, []byte("PK\x03\x04"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Truncate(overLimit, ci.MaxArchiveAttachmentSize+1); err != nil {
+		t.Fatal(err)
+	}
+	before := uploads.Load()
+	if _, err := app.UploadAttachment(t.Context(), workspaceID, uid(81), overLimit); !errors.Is(err, ErrAttachment) {
+		t.Fatalf(">30 MiB archive accepted: %v", err)
+	}
+	if uploads.Load() != before {
+		t.Fatal("oversized archive reached upload endpoint")
+	}
+}

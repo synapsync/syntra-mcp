@@ -44,6 +44,17 @@ type AttachmentDescriptor struct {
 }
 
 func attachmentMIME(filename string) string {
+	lower := strings.ToLower(filename)
+	switch {
+	case strings.HasSuffix(lower, ".tar.gz"):
+		return "application/gzip"
+	case strings.HasSuffix(lower, ".tar.bz2"):
+		return "application/x-bzip2"
+	case strings.HasSuffix(lower, ".tar.xz"):
+		return "application/x-xz"
+	case strings.HasSuffix(lower, ".tar.zst"):
+		return "application/zstd"
+	}
 	switch strings.ToLower(filepath.Ext(filename)) {
 	case ".jpg", ".jpeg":
 		return "image/jpeg"
@@ -67,6 +78,22 @@ func attachmentMIME(filename string) string {
 		return "text/csv"
 	case ".yaml", ".yml":
 		return "application/yaml"
+	case ".zip":
+		return "application/zip"
+	case ".gz", ".tgz":
+		return "application/gzip"
+	case ".tar":
+		return "application/x-tar"
+	case ".7z":
+		return "application/x-7z-compressed"
+	case ".rar":
+		return "application/vnd.rar"
+	case ".bz2", ".tbz2":
+		return "application/x-bzip2"
+	case ".xz", ".txz":
+		return "application/x-xz"
+	case ".zst":
+		return "application/zstd"
 	}
 	return ""
 }
