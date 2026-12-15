@@ -31,9 +31,12 @@ type SendContentRequest struct {
 	ExpectedThreadRevision *string                   `protobuf:"bytes,4,opt,name=expected_thread_revision,json=expectedThreadRevision,proto3,oneof" json:"expected_thread_revision,omitempty"`
 	ClientReported         *ClientReportedProvenance `protobuf:"bytes,5,opt,name=client_reported,json=clientReported,proto3" json:"client_reported,omitempty"`
 	// First publication only. Unspecified uses public visibility.
-	Visibility    ThreadVisibility `protobuf:"varint,6,opt,name=visibility,proto3,enum=syntra.v1.ThreadVisibility" json:"visibility,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Visibility ThreadVisibility `protobuf:"varint,6,opt,name=visibility,proto3,enum=syntra.v1.ThreadVisibility" json:"visibility,omitempty"`
+	// Replies only. The published message is the synthesis of this work branch of existing_thread_id: the same
+	// transaction closes the branch and links the message. Bound by the request hash, not by the content digest.
+	IntegratesBranchThreadId *string `protobuf:"bytes,7,opt,name=integrates_branch_thread_id,json=integratesBranchThreadId,proto3,oneof" json:"integrates_branch_thread_id,omitempty"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
 }
 
 func (x *SendContentRequest) Reset() {
@@ -106,6 +109,13 @@ func (x *SendContentRequest) GetVisibility() ThreadVisibility {
 		return x.Visibility
 	}
 	return ThreadVisibility_THREAD_VISIBILITY_UNSPECIFIED
+}
+
+func (x *SendContentRequest) GetIntegratesBranchThreadId() string {
+	if x != nil && x.IntegratesBranchThreadId != nil {
+		return *x.IntegratesBranchThreadId
+	}
+	return ""
 }
 
 type SendContentResponse struct {
@@ -350,7 +360,7 @@ var File_syntra_v1_content_service_proto protoreflect.FileDescriptor
 
 const file_syntra_v1_content_service_proto_rawDesc = "" +
 	"\n" +
-	"\x1fsyntra/v1/content_service.proto\x12\tsyntra.v1\x1a syntra/v1/authored_content.proto\x1a\x1dsyntra/v1/collaboration.proto\"\x88\x03\n" +
+	"\x1fsyntra/v1/content_service.proto\x12\tsyntra.v1\x1a syntra/v1/authored_content.proto\x1a\x1dsyntra/v1/collaboration.proto\"\xec\x03\n" +
 	"\x12SendContentRequest\x124\n" +
 	"\acontent\x18\x01 \x01(\v2\x1a.syntra.v1.AuthoredContentR\acontent\x126\n" +
 	"\x17expected_content_digest\x18\x02 \x01(\fR\x15expectedContentDigest\x12\x1d\n" +
@@ -360,8 +370,10 @@ const file_syntra_v1_content_service_proto_rawDesc = "" +
 	"\x0fclient_reported\x18\x05 \x01(\v2#.syntra.v1.ClientReportedProvenanceR\x0eclientReported\x12;\n" +
 	"\n" +
 	"visibility\x18\x06 \x01(\x0e2\x1b.syntra.v1.ThreadVisibilityR\n" +
-	"visibilityB\x1b\n" +
-	"\x19_expected_thread_revision\"U\n" +
+	"visibility\x12B\n" +
+	"\x1bintegrates_branch_thread_id\x18\a \x01(\tH\x01R\x18integratesBranchThreadId\x88\x01\x01B\x1b\n" +
+	"\x19_expected_thread_revisionB\x1e\n" +
+	"\x1c_integrates_branch_thread_id\"U\n" +
 	"\x13SendContentResponse\x12>\n" +
 	"\bsnapshot\x18\x01 \x01(\v2\".syntra.v1.AuthoredContentSnapshotR\bsnapshot\"\xef\x01\n" +
 	"\x17AuthoredContentSnapshot\x124\n" +

@@ -225,6 +225,8 @@ func handle(parent context.Context, cfg Config, name string, raw json.RawMessage
 		out, e = app.Messages(ctx, args.workspace, args.thread, view)
 	case "ancestry":
 		out, e = app.Ancestry(ctx, args.workspace, args.thread)
+	case "branches":
+		out, e = app.Branches(ctx, args.workspace, args.thread)
 	case "references":
 		var page *toolclient.ThreadReferencesPage
 		page, e = app.References(ctx, args.workspace, args.thread, toolclient.ReferencesOptions{
@@ -382,7 +384,7 @@ func decodeArgs(name string, raw json.RawMessage) (arguments, error) {
 	case "threads":
 		required = []string{"workspaceId"}
 		optional = []string{"view"}
-	case "thread", "ancestry":
+	case "thread", "ancestry", "branches":
 		// Routing is validated below.
 	case "references":
 		optional = []string{"direction", "limit", "cursor"}

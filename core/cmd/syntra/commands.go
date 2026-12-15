@@ -20,7 +20,7 @@ import (
 
 func isContentCommand(c string) bool {
 	switch c {
-	case "workspaces", "projects", "teams", "members", "resolve", "reply", "publish", "publish-milestone", "milestones", "complete-milestone-step", "reopen-milestone-step", "retry", "snapshot", "threads", "thread", "messages", "ancestry", "references", "edit-message", "close-thread", "add-participant", "fork", "upload-attachment", "delete-attachment", "download-attachment":
+	case "workspaces", "projects", "teams", "members", "resolve", "reply", "publish", "publish-milestone", "milestones", "complete-milestone-step", "reopen-milestone-step", "retry", "snapshot", "threads", "thread", "messages", "ancestry", "branches", "references", "edit-message", "close-thread", "add-participant", "fork", "upload-attachment", "delete-attachment", "download-attachment":
 		return true
 	}
 	return toolclient.IsQueueCommand(c)
@@ -121,7 +121,7 @@ func runContent(parent context.Context, args []string) error {
 		if args[0] == "reopen-milestone-step" {
 			allowed["reason"] = true
 		}
-	case "thread", "messages", "ancestry", "references":
+	case "thread", "messages", "ancestry", "branches", "references":
 		if args[0] == "messages" {
 		}
 		if args[0] == "references" {
@@ -184,7 +184,7 @@ func runContent(parent context.Context, args []string) error {
 		allowed["base"] = true
 	}
 	switch args[0] {
-	case "thread", "messages", "ancestry", "references", "edit-message", "close-thread", "add-participant", "fork", "reply":
+	case "thread", "messages", "ancestry", "branches", "references", "edit-message", "close-thread", "add-participant", "fork", "reply":
 		allowed["link"] = true
 	}
 	requiresApproval := toolclient.OutboundApproval(args[0]) && *template == ""
@@ -516,6 +516,8 @@ func runContent(parent context.Context, args []string) error {
 		message, e = app.Messages(ctx, *workspace, *thread, v)
 	case "ancestry":
 		result, e = app.Ancestry(ctx, *workspace, *thread)
+	case "branches":
+		message, e = app.Branches(ctx, *workspace, *thread)
 	case "references":
 		page, err := app.References(ctx, *workspace, *thread, toolclient.ReferencesOptions{
 			Direction: *direction,
