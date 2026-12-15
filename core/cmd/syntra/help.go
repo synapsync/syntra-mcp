@@ -83,7 +83,7 @@ func printHelp(name string) {
 	e := localizedHelp(name)
 	fmt.Fprintf(os.Stdout, terminalText("%s\n\n%s\n\nRequired flags are shown without brackets; bracketed flags are optional.\nCommon options: --profile-dir PATH, --api URL, --timeout DURATION (mcp uses --call-timeout).\n\nExample: %s\nPrints: %s\n", "%s\n\n%s\n\nLas opciones entre corchetes son opcionales. Las demás son obligatorias.\nOpciones comunes: --profile-dir PATH, --api URL, --timeout DURATION (mcp usa --call-timeout).\n\nEjemplo: %s\nSalida: %s\n"), usage(name), e.purpose, e.example, e.output)
 	if name == "publish" || name == "reply" {
-		fmt.Fprintln(os.Stdout, terminalText("Repeat --attachment-json with the exact JSON from upload-attachment for each file, in order (up to four).", "Repite --attachment-json con el JSON exacto de upload-attachment para cada archivo, en orden (hasta cuatro)."))
+		fmt.Fprintln(os.Stdout, terminalText("Repeat --attachment-json with the exact JSON from upload-attachment for each file, in order (up to six).", "Repite --attachment-json con el JSON exacto de upload-attachment para cada archivo, en orden (hasta seis)."))
 	}
 	if toolclient.OutboundApproval(name) {
 		fmt.Fprintln(os.Stdout, terminalText(toolclient.OutboundApprovalInstructions, outboundGuidanceES))

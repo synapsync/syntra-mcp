@@ -86,7 +86,7 @@ func runContent(parent context.Context, args []string) error {
 	f.Func("attachment-json", "upload-attachment descriptor JSON (repeat in desired order)", func(value string) error {
 		d, err := toolclient.DecodeUploadDescriptor([]byte(value))
 		if err != nil || len(uploads) >= ci.MaxMessageAttachments {
-			return errors.New("expected up to four staged descriptors")
+			return errors.New("expected up to six staged descriptors")
 		}
 		uploads = append(uploads, d)
 		return nil

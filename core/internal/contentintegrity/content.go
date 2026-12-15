@@ -15,7 +15,7 @@ const (
 	AttachmentFormat       = 4
 	MilestoneReplyFormat   = 5  // Reply anchored to a published milestone (with 0..MaxAttachments attachments).
 	MaxAttachments         = 10 // Wire maximum for existing v4/v5 snapshots.
-	MaxMessageAttachments  = 4
+	MaxMessageAttachments  = 6
 	MaxThreadTitle         = 60
 	MaxAttachmentSize        = 10 << 20
 	MaxArchiveAttachmentSize = 30 * 1024 * 1024
