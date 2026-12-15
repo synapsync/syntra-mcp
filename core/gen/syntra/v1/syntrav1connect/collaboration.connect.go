@@ -92,6 +92,12 @@ const (
 	// ThreadServiceForkThreadProcedure is the fully-qualified name of the ThreadService's ForkThread
 	// RPC.
 	ThreadServiceForkThreadProcedure = "/syntra.v1.ThreadService/ForkThread"
+	// ThreadServiceCreateBranchProcedure is the fully-qualified name of the ThreadService's
+	// CreateBranch RPC.
+	ThreadServiceCreateBranchProcedure = "/syntra.v1.ThreadService/CreateBranch"
+	// ThreadServiceListThreadBranchesProcedure is the fully-qualified name of the ThreadService's
+	// ListThreadBranches RPC.
+	ThreadServiceListThreadBranchesProcedure = "/syntra.v1.ThreadService/ListThreadBranches"
 	// ThreadServiceSetThreadProjectProcedure is the fully-qualified name of the ThreadService's
 	// SetThreadProject RPC.
 	ThreadServiceSetThreadProjectProcedure = "/syntra.v1.ThreadService/SetThreadProject"
@@ -459,6 +465,9 @@ type ThreadServiceClient interface {
 	ReopenThread(context.Context, *connect.Request[v1.ReopenThreadRequest]) (*connect.Response[v1.ReopenThreadResponse], error)
 	AddThreadParticipant(context.Context, *connect.Request[v1.AddThreadParticipantRequest]) (*connect.Response[v1.AddThreadParticipantResponse], error)
 	ForkThread(context.Context, *connect.Request[v1.ForkThreadRequest]) (*connect.Response[v1.ForkThreadResponse], error)
+	// Work trees (ADR 0018): a branch is an ordinary thread that reports back to one parent, two levels at most.
+	CreateBranch(context.Context, *connect.Request[v1.CreateBranchRequest]) (*connect.Response[v1.CreateBranchResponse], error)
+	ListThreadBranches(context.Context, *connect.Request[v1.ListThreadBranchesRequest]) (*connect.Response[v1.ListThreadBranchesResponse], error)
 	SetThreadProject(context.Context, *connect.Request[v1.SetThreadProjectRequest]) (*connect.Response[v1.SetThreadProjectResponse], error)
 	DeleteSlackCapture(context.Context, *connect.Request[v1.DeleteSlackCaptureRequest]) (*connect.Response[v1.DeleteSlackCaptureResponse], error)
 	ListThreadReferences(context.Context, *connect.Request[v1.ListThreadReferencesRequest]) (*connect.Response[v1.ListThreadReferencesResponse], error)
@@ -531,6 +540,18 @@ func NewThreadServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(threadServiceMethods.ByName("ForkThread")),
 			connect.WithClientOptions(opts...),
 		),
+		createBranch: connect.NewClient[v1.CreateBranchRequest, v1.CreateBranchResponse](
+			httpClient,
+			baseURL+ThreadServiceCreateBranchProcedure,
+			connect.WithSchema(threadServiceMethods.ByName("CreateBranch")),
+			connect.WithClientOptions(opts...),
+		),
+		listThreadBranches: connect.NewClient[v1.ListThreadBranchesRequest, v1.ListThreadBranchesResponse](
+			httpClient,
+			baseURL+ThreadServiceListThreadBranchesProcedure,
+			connect.WithSchema(threadServiceMethods.ByName("ListThreadBranches")),
+			connect.WithClientOptions(opts...),
+		),
 		setThreadProject: connect.NewClient[v1.SetThreadProjectRequest, v1.SetThreadProjectResponse](
 			httpClient,
 			baseURL+ThreadServiceSetThreadProjectProcedure,
@@ -598,6 +619,8 @@ type threadServiceClient struct {
 	reopenThread         *connect.Client[v1.ReopenThreadRequest, v1.ReopenThreadResponse]
 	addThreadParticipant *connect.Client[v1.AddThreadParticipantRequest, v1.AddThreadParticipantResponse]
 	forkThread           *connect.Client[v1.ForkThreadRequest, v1.ForkThreadResponse]
+	createBranch         *connect.Client[v1.CreateBranchRequest, v1.CreateBranchResponse]
+	listThreadBranches   *connect.Client[v1.ListThreadBranchesRequest, v1.ListThreadBranchesResponse]
 	setThreadProject     *connect.Client[v1.SetThreadProjectRequest, v1.SetThreadProjectResponse]
 	deleteSlackCapture   *connect.Client[v1.DeleteSlackCaptureRequest, v1.DeleteSlackCaptureResponse]
 	listThreadReferences *connect.Client[v1.ListThreadReferencesRequest, v1.ListThreadReferencesResponse]
@@ -647,6 +670,16 @@ func (c *threadServiceClient) AddThreadParticipant(ctx context.Context, req *con
 // ForkThread calls syntra.v1.ThreadService.ForkThread.
 func (c *threadServiceClient) ForkThread(ctx context.Context, req *connect.Request[v1.ForkThreadRequest]) (*connect.Response[v1.ForkThreadResponse], error) {
 	return c.forkThread.CallUnary(ctx, req)
+}
+
+// CreateBranch calls syntra.v1.ThreadService.CreateBranch.
+func (c *threadServiceClient) CreateBranch(ctx context.Context, req *connect.Request[v1.CreateBranchRequest]) (*connect.Response[v1.CreateBranchResponse], error) {
+	return c.createBranch.CallUnary(ctx, req)
+}
+
+// ListThreadBranches calls syntra.v1.ThreadService.ListThreadBranches.
+func (c *threadServiceClient) ListThreadBranches(ctx context.Context, req *connect.Request[v1.ListThreadBranchesRequest]) (*connect.Response[v1.ListThreadBranchesResponse], error) {
+	return c.listThreadBranches.CallUnary(ctx, req)
 }
 
 // SetThreadProject calls syntra.v1.ThreadService.SetThreadProject.
@@ -704,6 +737,9 @@ type ThreadServiceHandler interface {
 	ReopenThread(context.Context, *connect.Request[v1.ReopenThreadRequest]) (*connect.Response[v1.ReopenThreadResponse], error)
 	AddThreadParticipant(context.Context, *connect.Request[v1.AddThreadParticipantRequest]) (*connect.Response[v1.AddThreadParticipantResponse], error)
 	ForkThread(context.Context, *connect.Request[v1.ForkThreadRequest]) (*connect.Response[v1.ForkThreadResponse], error)
+	// Work trees (ADR 0018): a branch is an ordinary thread that reports back to one parent, two levels at most.
+	CreateBranch(context.Context, *connect.Request[v1.CreateBranchRequest]) (*connect.Response[v1.CreateBranchResponse], error)
+	ListThreadBranches(context.Context, *connect.Request[v1.ListThreadBranchesRequest]) (*connect.Response[v1.ListThreadBranchesResponse], error)
 	SetThreadProject(context.Context, *connect.Request[v1.SetThreadProjectRequest]) (*connect.Response[v1.SetThreadProjectResponse], error)
 	DeleteSlackCapture(context.Context, *connect.Request[v1.DeleteSlackCaptureRequest]) (*connect.Response[v1.DeleteSlackCaptureResponse], error)
 	ListThreadReferences(context.Context, *connect.Request[v1.ListThreadReferencesRequest]) (*connect.Response[v1.ListThreadReferencesResponse], error)
@@ -770,6 +806,18 @@ func NewThreadServiceHandler(svc ThreadServiceHandler, opts ...connect.HandlerOp
 		ThreadServiceForkThreadProcedure,
 		svc.ForkThread,
 		connect.WithSchema(threadServiceMethods.ByName("ForkThread")),
+		connect.WithHandlerOptions(opts...),
+	)
+	threadServiceCreateBranchHandler := connect.NewUnaryHandler(
+		ThreadServiceCreateBranchProcedure,
+		svc.CreateBranch,
+		connect.WithSchema(threadServiceMethods.ByName("CreateBranch")),
+		connect.WithHandlerOptions(opts...),
+	)
+	threadServiceListThreadBranchesHandler := connect.NewUnaryHandler(
+		ThreadServiceListThreadBranchesProcedure,
+		svc.ListThreadBranches,
+		connect.WithSchema(threadServiceMethods.ByName("ListThreadBranches")),
 		connect.WithHandlerOptions(opts...),
 	)
 	threadServiceSetThreadProjectHandler := connect.NewUnaryHandler(
@@ -844,6 +892,10 @@ func NewThreadServiceHandler(svc ThreadServiceHandler, opts ...connect.HandlerOp
 			threadServiceAddThreadParticipantHandler.ServeHTTP(w, r)
 		case ThreadServiceForkThreadProcedure:
 			threadServiceForkThreadHandler.ServeHTTP(w, r)
+		case ThreadServiceCreateBranchProcedure:
+			threadServiceCreateBranchHandler.ServeHTTP(w, r)
+		case ThreadServiceListThreadBranchesProcedure:
+			threadServiceListThreadBranchesHandler.ServeHTTP(w, r)
 		case ThreadServiceSetThreadProjectProcedure:
 			threadServiceSetThreadProjectHandler.ServeHTTP(w, r)
 		case ThreadServiceDeleteSlackCaptureProcedure:
@@ -901,6 +953,14 @@ func (UnimplementedThreadServiceHandler) AddThreadParticipant(context.Context, *
 
 func (UnimplementedThreadServiceHandler) ForkThread(context.Context, *connect.Request[v1.ForkThreadRequest]) (*connect.Response[v1.ForkThreadResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.ThreadService.ForkThread is not implemented"))
+}
+
+func (UnimplementedThreadServiceHandler) CreateBranch(context.Context, *connect.Request[v1.CreateBranchRequest]) (*connect.Response[v1.CreateBranchResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.ThreadService.CreateBranch is not implemented"))
+}
+
+func (UnimplementedThreadServiceHandler) ListThreadBranches(context.Context, *connect.Request[v1.ListThreadBranchesRequest]) (*connect.Response[v1.ListThreadBranchesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.ThreadService.ListThreadBranches is not implemented"))
 }
 
 func (UnimplementedThreadServiceHandler) SetThreadProject(context.Context, *connect.Request[v1.SetThreadProjectRequest]) (*connect.Response[v1.SetThreadProjectResponse], error) {

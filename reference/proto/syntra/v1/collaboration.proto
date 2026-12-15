@@ -40,6 +40,9 @@ service ThreadService {
   rpc ReopenThread(ReopenThreadRequest) returns (ReopenThreadResponse);
   rpc AddThreadParticipant(AddThreadParticipantRequest) returns (AddThreadParticipantResponse);
   rpc ForkThread(ForkThreadRequest) returns (ForkThreadResponse);
+  // Work trees (ADR 0018): a branch is an ordinary thread that reports back to one parent, two levels at most.
+  rpc CreateBranch(CreateBranchRequest) returns (CreateBranchResponse);
+  rpc ListThreadBranches(ListThreadBranchesRequest) returns (ListThreadBranchesResponse);
   rpc SetThreadProject(SetThreadProjectRequest) returns (SetThreadProjectResponse);
   rpc DeleteSlackCapture(DeleteSlackCaptureRequest) returns (DeleteSlackCaptureResponse);
   rpc ListThreadReferences(ListThreadReferencesRequest) returns (ListThreadReferencesResponse);
@@ -145,6 +148,9 @@ enum ThreadEventKind {
   THREAD_EVENT_KIND_MILESTONE_STEP_REOPENED = 18;
   THREAD_EVENT_KIND_MILESTONE_ANNULLED = 19;
   THREAD_EVENT_KIND_THREAD_VISIBILITY_CHANGED = 20;
+  // Parent thread only: a work branch was created (branch_thread_id) or integrated by a synthesis message.
+  THREAD_EVENT_KIND_BRANCH_CREATED = 21;
+  THREAD_EVENT_KIND_BRANCH_INTEGRATED = 22;
 }
 
 // Active workspace members can create projects. Updates and deletion require current ADMIN.
@@ -244,6 +250,10 @@ message Thread {
   ThreadVisibility visibility = 29;
   // Authorized GetThread and published ListThreads projection: whether the caller muted this thread. Personal to the caller.
   bool muted = 30;
+  // Set only on a work branch: its parent thread. Absent on every other thread.
+  ThreadBranchOrigin branch_of = 31;
+  // GetThread and published ListThreads, only for a work branch: its derived view state.
+  ThreadBranchState branch_state = 32;
 }
 
 // Immutable external context, independent of published messages and receipts.
@@ -263,6 +273,55 @@ message ThreadForkOrigin {
   string title = 3;
   // Present instead of message_id when the fork was anchored to a milestone.
   string milestone_id = 4;
+}
+
+// The parent of a work branch. A branch never changes parent.
+message ThreadBranchOrigin {
+  string thread_id = 1;
+  string title = 2;
+}
+
+// Derived from the thread state and the synthesis link; never a stored thread state.
+enum ThreadBranchState {
+  THREAD_BRANCH_STATE_UNSPECIFIED = 0;
+  THREAD_BRANCH_STATE_OPEN = 1;
+  THREAD_BRANCH_STATE_CLOSED_WITH_SYNTHESIS = 2;
+  THREAD_BRANCH_STATE_CLOSED_WITHOUT_SYNTHESIS = 3;
+}
+
+message CreateBranchRequest {
+  string workspace_id = 1;
+  string parent_thread_id = 2;
+  // One nonblank line of at most 60 characters.
+  string title = 3;
+  string request_id = 4;
+  // Absent uses every active participant of the parent. Present is an explicit selection of active
+  // participants of the parent; the creator is always included. The branch inherits the parent's visibility
+  // and project.
+  ForkParticipantSelection participants = 5;
+}
+
+message CreateBranchResponse {
+  Thread thread = 1;
+}
+
+message ListThreadBranchesRequest {
+  string workspace_id = 1;
+  string thread_id = 2;
+}
+
+message ThreadBranchEntry {
+  Thread thread = 1;
+  // Present when a synthesis was published for this branch in the parent.
+  optional string synthesis_message_id = 2;
+}
+
+message ListThreadBranchesResponse {
+  // Branches the caller can read, oldest first.
+  repeated ThreadBranchEntry branches = 1;
+  // Readable branches closed with a synthesis over all readable branches.
+  uint32 integrated_count = 2;
+  uint32 total_count = 3;
 }
 
 // Current version of the published content and server-derived author. Receipt is separate per message/recipient; no global reviewed flag.
@@ -430,6 +489,8 @@ message ThreadEvent {
   MilestoneActivity milestone = 21;
   ThreadVisibility previous_visibility = 22;
   ThreadVisibility visibility = 23;
+  // Set only for THREAD_EVENT_KIND_BRANCH_CREATED and THREAD_EVENT_KIND_BRANCH_INTEGRATED: the work branch concerned.
+  optional string branch_thread_id = 24;
 }
 
 // Exactly one published message, selected by the required inbox view.
