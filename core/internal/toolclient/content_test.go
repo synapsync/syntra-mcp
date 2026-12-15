@@ -78,6 +78,7 @@ type contentFixture struct {
 	record              *v1.GetContentSnapshotResponse
 	chain               *ancestryChain
 	listThreadRefs      func(*v1.ListThreadReferencesRequest) (*connect.Response[v1.ListThreadReferencesResponse], error)
+	listThreads         func(*v1.ListThreadsRequest) (*connect.Response[v1.ListThreadsResponse], error)
 }
 
 func (f *contentFixture) GetIdentity(context.Context, *connect.Request[v1.GetIdentityRequest]) (*connect.Response[v1.GetIdentityResponse], error) {
@@ -889,6 +890,12 @@ func (f *contentFixture) ListMessages(_ context.Context, r *connect.Request[v1.L
 	return connect.NewResponse(&v1.ListMessagesResponse{Messages: []*v1.PublishedMessage{{Id: otherID, WorkspaceId: workspaceID, ThreadId: threadID}}}), nil
 }
 func (f *contentFixture) ListThreads(_ context.Context, r *connect.Request[v1.ListThreadsRequest]) (*connect.Response[v1.ListThreadsResponse], error) {
+	f.mu.Lock()
+	handler := f.listThreads
+	f.mu.Unlock()
+	if handler != nil {
+		return handler(r.Msg)
+	}
 	if r.Msg.Visibility != v1.ThreadVisibility_THREAD_VISIBILITY_PUBLISHED {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("explicit visibility required"))
 	}

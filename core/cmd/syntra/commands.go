@@ -53,6 +53,7 @@ func runContent(parent context.Context, args []string) error {
 	reason := f.String("reason", "", "close-thread: reason for closure")
 	link := f.String("link", "", "Syntra thread or message link")
 	format := f.String("format", "json", "threads or references: json (default) or text")
+	dormancy := f.String("dormancy", "", "threads: active, dormant or all")
 	direction := f.String("direction", "incoming", "references: incoming (default) or outgoing")
 	limit := f.Int("limit", 0, "references: page size 1..100 (default 25)")
 	cursor := f.String("cursor", "", "references: opaque nextPageToken from the previous page")
@@ -86,7 +87,7 @@ func runContent(parent context.Context, args []string) error {
 	f.Func("attachment-json", "upload-attachment descriptor JSON (repeat in desired order)", func(value string) error {
 		d, err := toolclient.DecodeUploadDescriptor([]byte(value))
 		if err != nil || len(uploads) >= ci.MaxMessageAttachments {
-			return errors.New("expected up to four staged descriptors")
+			return errors.New("expected up to six staged descriptors")
 		}
 		uploads = append(uploads, d)
 		return nil
@@ -108,6 +109,7 @@ func runContent(parent context.Context, args []string) error {
 		allowed["workspace"] = true
 		if args[0] == "threads" {
 			allowed["format"] = true
+			allowed["dormancy"] = true
 		}
 	case "teams":
 		allowed["workspace"] = true
@@ -198,7 +200,7 @@ func runContent(parent context.Context, args []string) error {
 	invalid := ""
 	linkSet, idsSet := false, false
 	messageSet := false
-	limitSet, formatSet, directionSet := false, false, false
+	limitSet, formatSet, directionSet, dormancySet := false, false, false, false
 	f.Visit(func(x *flag.Flag) {
 		linkSet = linkSet || x.Name == "link"
 		idsSet = idsSet || x.Name == "workspace" || x.Name == "thread" || x.Name == "message"
@@ -206,6 +208,7 @@ func runContent(parent context.Context, args []string) error {
 		limitSet = limitSet || x.Name == "limit"
 		formatSet = formatSet || x.Name == "format"
 		directionSet = directionSet || x.Name == "direction"
+		dormancySet = dormancySet || x.Name == "dormancy"
 		if !allowed[x.Name] {
 			invalid = x.Name
 		}
@@ -218,6 +221,13 @@ func runContent(parent context.Context, args []string) error {
 	}
 	if args[0] == "threads" && *format != "json" && *format != "text" {
 		return errors.New("invalid --format: use json or text")
+	}
+	if args[0] == "threads" && dormancySet && strings.TrimSpace(*dormancy) == "" {
+		return optionError(args[0], errors.New("invalid --dormancy: use active, dormant or all"))
+	}
+	dormancyFilter, err := toolclient.ParseThreadDormancy(*dormancy)
+	if err != nil {
+		return err
 	}
 	if args[0] == "references" {
 		if *format != "json" && *format != "text" {
@@ -510,7 +520,7 @@ func runContent(parent context.Context, args []string) error {
 		}
 	case "threads":
 		v := v1.ThreadVisibility_THREAD_VISIBILITY_PUBLISHED
-		rows, err := app.Threads(ctx, *workspace, v)
+		rows, err := app.Threads(ctx, *workspace, v, dormancyFilter)
 		e = err
 		if e == nil && *format == "text" {
 			return writeThreadsText(os.Stdout, rows, time.Now())

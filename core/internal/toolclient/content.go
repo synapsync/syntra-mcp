@@ -175,7 +175,7 @@ func (a *App) send(ctx context.Context, in *v1.SendContentRequest, thread *v1.Th
 	}
 	r := proto.Clone(in).(*v1.SendContentRequest)
 	if len(r.GetContent().GetAttachments()) > ci.MaxMessageAttachments {
-		return nil, clientField("attachments", "at most 4 files per message")
+		return nil, clientField("attachments", "at most 6 files per message")
 	}
 	if r.GetContent() != nil && r.Content.ExistingThreadId == nil && !ci.ValidThreadTitle(r.Content.Title) {
 		return nil, clientField("content.title", "must be one nonblank line of at most 60 characters")

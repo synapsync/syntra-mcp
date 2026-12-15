@@ -170,6 +170,10 @@ message Project {
   uint64 published_thread_count = 9;
   uint64 open_thread_count = 10;
   uint64 closed_thread_count = 12;
+  // Absent when dormancy is disabled; otherwise 14, 30, or 60 days.
+  optional uint32 dormant_after_days = 13;
+  // Computed authorized count of open dormant threads for the caller; not a revision input.
+  uint64 dormant_thread_count = 14;
 }
 
 // A workspace team assigned to a project, with the people of that team who work on this project.
@@ -254,6 +258,15 @@ message Thread {
   ThreadBranchOrigin branch_of = 31;
   // GetThread and published ListThreads, only for a work branch: its derived view state.
   ThreadBranchState branch_state = 32;
+  // GetThread and published ListThreads: true when this open thread is past the project's
+  // dormancy threshold with no pending milestone steps and no visible open work-tree branches.
+  bool dormant = 33;
+  // Last real work activity timestamp (thread publication, message publication, milestone activity, or branch activity).
+  google.protobuf.Timestamp last_work_activity_at = 34;
+  // GetThread and published ListThreads: count of pending steps across non-annulled milestones.
+  uint32 pending_milestone_step_count = 35;
+  // GetThread and published ListThreads: count of open work-tree branches visible to the caller.
+  uint32 open_branch_count = 36;
 }
 
 // Immutable external context, independent of published messages and receipts.
@@ -572,6 +585,8 @@ message UpdateProjectRequest {
   string expected_revision = 5;
   // Canonical UUID; retry key binds method/actor/workspace and exact canonical payload for resource lifetime.
   string request_id = 6;
+  // Absent keeps the current value; 0 disables dormancy; 14, 30, or 60 sets the threshold in days.
+  optional uint32 dormant_after_days = 7;
 }
 
 message UpdateProjectResponse {
@@ -650,6 +665,12 @@ enum ThreadParticipationFilter {
   THREAD_PARTICIPATION_FILTER_NOT_PARTICIPATING = 2;
 }
 
+enum ThreadDormancyFilter {
+  THREAD_DORMANCY_FILTER_UNSPECIFIED = 0;
+  THREAD_DORMANCY_FILTER_ACTIVE_ONLY = 1;
+  THREAD_DORMANCY_FILTER_DORMANT_ONLY = 2;
+}
+
 message ListThreadsRequest {
   // Canonical lowercase non-nil UUID; all resource references must bind to this current workspace.
   string workspace_id = 1;
@@ -672,6 +693,8 @@ message ListThreadsRequest {
   ThreadParticipationFilter participation = 11;
   // Only open threads with unread received messages for the authenticated caller.
   bool unread_only = 12;
+  // Filters open threads by derived dormancy state. Cannot be combined with THREAD_STATE_CLOSED.
+  ThreadDormancyFilter dormancy = 13;
 }
 
 message ListThreadsResponse {
@@ -700,6 +723,8 @@ message UpdateThreadRequest {
   string expected_revision = 5;
   // Canonical UUID; retry key binds method/actor/workspace and exact canonical payload for resource lifetime.
   string request_id = 6;
+  // Absent keeps the current value; 0 disables dormancy; 14, 30, or 60 sets the threshold in days.
+  optional uint32 dormant_after_days = 7;
 }
 
 message UpdateThreadResponse {
@@ -797,6 +822,8 @@ message CloseThreadRequest {
   string expected_revision = 5;
   // Canonical UUID; retry key binds method/actor/workspace and exact canonical payload for resource lifetime.
   string request_id = 6;
+  // Absent keeps the current value; 0 disables dormancy; 14, 30, or 60 sets the threshold in days.
+  optional uint32 dormant_after_days = 7;
 }
 
 message CloseThreadResponse {
