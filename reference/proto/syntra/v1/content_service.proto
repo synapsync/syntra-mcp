@@ -25,6 +25,9 @@ message SendContentRequest {
   ClientReportedProvenance client_reported = 5;
   // First publication only. Unspecified uses public visibility.
   ThreadVisibility visibility = 6;
+  // Replies only. The published message is the synthesis of this work branch of existing_thread_id: the same
+  // transaction closes the branch and links the message. Bound by the request hash, not by the content digest.
+  optional string integrates_branch_thread_id = 7;
 }
 message SendContentResponse { AuthoredContentSnapshot snapshot = 1; }
 // Immutable result of one accepted send; its receipt never changes on retry.
