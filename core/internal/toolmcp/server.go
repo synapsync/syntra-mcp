@@ -104,7 +104,7 @@ func toolError(message string) *mcp.CallToolResult {
 // readOnlyTool reports whether a tool leaves the remote workspace unchanged.
 func readOnlyTool(name string) bool {
 	switch name {
-	case "reply", "publish", "publish-milestone", "complete-milestone-step", "reopen-milestone-step", "retry", "add-participant", "fork", "upload_attachment", "delete_staged_attachment",
+	case "reply", "publish", "publish-milestone", "complete-milestone-step", "reopen-milestone-step", "retry", "add-participant", "create-branch", "fork", "upload_attachment", "delete_staged_attachment",
 		"queue-list", "queue-complete":
 		return false
 	}
@@ -225,6 +225,8 @@ func handle(parent context.Context, cfg Config, name string, raw json.RawMessage
 		out, e = app.Messages(ctx, args.workspace, args.thread, view)
 	case "ancestry":
 		out, e = app.Ancestry(ctx, args.workspace, args.thread)
+	case "branches":
+		out, e = app.Branches(ctx, args.workspace, args.thread)
 	case "references":
 		var page *toolclient.ThreadReferencesPage
 		page, e = app.References(ctx, args.workspace, args.thread, toolclient.ReferencesOptions{
@@ -271,6 +273,8 @@ func handle(parent context.Context, cfg Config, name string, raw json.RawMessage
 		out, e = app.Fork(ctx, args.fork)
 	case "add-participant":
 		out, e = app.AddParticipant(ctx, args.workspace, args.thread, args.member, args.requestID)
+	case "create-branch":
+		out, e = app.CreateBranch(ctx, args.workspace, args.thread, args.title, args.requestID, args.participants)
 	case "retry":
 		out, e = app.RetryOutbound(ctx, args.requestID, args.approval)
 	case "queue-list", "queue-complete":
@@ -349,6 +353,8 @@ type arguments struct {
 	path                                                                       string
 	maxBytes                                                                   int
 	fork                                                                       *v1.ForkThreadRequest
+	participants                                                               *v1.ForkParticipantSelection
+	title                                                                      string
 	workspace, project, team, recipient, thread, member, view, base, requestID string
 	direction, cursor                                                          string
 	limit                                                                      int32
@@ -382,7 +388,7 @@ func decodeArgs(name string, raw json.RawMessage) (arguments, error) {
 	case "threads":
 		required = []string{"workspaceId"}
 		optional = []string{"view"}
-	case "thread", "ancestry":
+	case "thread", "ancestry", "branches":
 		// Routing is validated below.
 	case "references":
 		optional = []string{"direction", "limit", "cursor"}
@@ -418,6 +424,9 @@ func decodeArgs(name string, raw json.RawMessage) (arguments, error) {
 		optional = []string{"extraMemberIds", "sourceMemberIds", "visibility"}
 	case "add-participant":
 		required = []string{"userId", "requestId"}
+	case "create-branch":
+		required = []string{"title", "requestId"}
+		optional = []string{"participantIds"}
 	case "retry":
 		required = []string{"requestId"}
 	default:
@@ -567,7 +576,7 @@ func decodeArgs(name string, raw json.RawMessage) (arguments, error) {
 		a.fork = q
 		return a, nil
 	}
-	values := map[string]*string{"workspaceId": &a.workspace, "projectId": &a.project, "threadId": &a.thread, "userId": &a.member, "workspace": &a.workspace, "project": &a.project, "team": &a.team, "recipient": &a.recipient, "base": &a.base, "requestId": &a.requestID, "direction": &a.direction, "cursor": &a.cursor,
+	values := map[string]*string{"workspaceId": &a.workspace, "projectId": &a.project, "threadId": &a.thread, "userId": &a.member, "title": &a.title, "workspace": &a.workspace, "project": &a.project, "team": &a.team, "recipient": &a.recipient, "base": &a.base, "requestId": &a.requestID, "direction": &a.direction, "cursor": &a.cursor,
 		"milestoneId": &a.milestone, "stepId": &a.step, "expectedStepRevision": &a.revision, "expectedMilestoneRevision": &a.revision, "reason": &a.reason}
 	for k, p := range values {
 		if _, ok := m[k]; ok {
@@ -601,6 +610,12 @@ func decodeArgs(name string, raw json.RawMessage) (arguments, error) {
 			if r == "" || len(r) > 2048 {
 				return a, errArguments
 			}
+		}
+	}
+	if raw, ok := m["participantIds"]; ok && name == "create-branch" {
+		a.participants = &v1.ForkParticipantSelection{}
+		if json.Unmarshal(raw, &a.participants.UserIds) != nil || a.participants.UserIds == nil {
+			return a, errArguments
 		}
 	}
 	if raw, ok := m["asTeam"]; ok && json.Unmarshal(raw, &a.asTeam) != nil {

@@ -20,7 +20,7 @@ import (
 
 func isContentCommand(c string) bool {
 	switch c {
-	case "workspaces", "projects", "teams", "members", "resolve", "reply", "publish", "publish-milestone", "milestones", "complete-milestone-step", "reopen-milestone-step", "retry", "snapshot", "threads", "thread", "messages", "ancestry", "references", "edit-message", "close-thread", "add-participant", "fork", "upload-attachment", "delete-attachment", "download-attachment":
+	case "workspaces", "projects", "teams", "members", "resolve", "reply", "publish", "publish-milestone", "milestones", "complete-milestone-step", "reopen-milestone-step", "retry", "snapshot", "threads", "thread", "messages", "ancestry", "branches", "references", "edit-message", "close-thread", "add-participant", "create-branch", "fork", "upload-attachment", "delete-attachment", "download-attachment":
 		return true
 	}
 	return toolclient.IsQueueCommand(c)
@@ -121,7 +121,7 @@ func runContent(parent context.Context, args []string) error {
 		if args[0] == "reopen-milestone-step" {
 			allowed["reason"] = true
 		}
-	case "thread", "messages", "ancestry", "references":
+	case "thread", "messages", "ancestry", "branches", "references":
 		if args[0] == "messages" {
 		}
 		if args[0] == "references" {
@@ -145,6 +145,10 @@ func runContent(parent context.Context, args []string) error {
 		}
 	case "add-participant":
 		for _, s := range []string{"workspace", "thread", "member", "request-id"} {
+			allowed[s] = true
+		}
+	case "create-branch":
+		for _, s := range []string{"workspace", "thread", "title", "member", "request-id"} {
 			allowed[s] = true
 		}
 	case "edit-message":
@@ -184,7 +188,7 @@ func runContent(parent context.Context, args []string) error {
 		allowed["base"] = true
 	}
 	switch args[0] {
-	case "thread", "messages", "ancestry", "references", "edit-message", "close-thread", "add-participant", "fork", "reply":
+	case "thread", "messages", "ancestry", "branches", "references", "edit-message", "close-thread", "add-participant", "create-branch", "fork", "reply":
 		allowed["link"] = true
 	}
 	requiresApproval := toolclient.OutboundApproval(args[0]) && *template == ""
@@ -240,6 +244,9 @@ func runContent(parent context.Context, args []string) error {
 		}
 	}
 	if args[0] == "add-participant" && len(members) != 1 {
+		return optionError(args[0], nil)
+	}
+	if args[0] == "create-branch" && (*title == "" || *requestID == "") {
 		return optionError(args[0], nil)
 	}
 	if args[0] == "fork" && (*title == "" || (!linkSet && *messageID == "") || *requestID == "" || (*noSource && len(sourceMembers) != 0)) {
@@ -516,6 +523,8 @@ func runContent(parent context.Context, args []string) error {
 		message, e = app.Messages(ctx, *workspace, *thread, v)
 	case "ancestry":
 		result, e = app.Ancestry(ctx, *workspace, *thread)
+	case "branches":
+		message, e = app.Branches(ctx, *workspace, *thread)
 	case "references":
 		page, err := app.References(ctx, *workspace, *thread, toolclient.ReferencesOptions{
 			Direction: *direction,
@@ -549,6 +558,12 @@ func runContent(parent context.Context, args []string) error {
 			q.SourceParticipants = &v1.ForkParticipantSelection{UserIds: sourceMembers}
 		}
 		message, e = app.Fork(ctx, q)
+	case "create-branch":
+		var selection *v1.ForkParticipantSelection
+		if len(members) != 0 {
+			selection = &v1.ForkParticipantSelection{UserIds: members}
+		}
+		message, e = app.CreateBranch(ctx, *workspace, *thread, *title, *requestID, selection)
 	case "add-participant":
 		message, e = app.AddParticipant(ctx, *workspace, *thread, members[0], *requestID)
 	case "edit-message":

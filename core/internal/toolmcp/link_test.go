@@ -76,7 +76,7 @@ func TestLinkToolSchemasHaveNoTopLevelCombinators(t *testing.T) {
 
 func checkIncompleteLinkRoutes(t *testing.T, call func(*testing.T, string, map[string]any) string) {
 	t.Helper()
-	for _, name := range []string{"thread", "messages", "ancestry", "references", "add-participant", "fork"} {
+	for _, name := range []string{"thread", "messages", "ancestry", "references", "add-participant", "create-branch", "fork"} {
 		t.Run(name, func(t *testing.T) {
 			const generic = "invalid tool arguments"
 			want := "provide link, or workspaceId and threadId (never both)"
@@ -162,7 +162,7 @@ func TestLinkNullRouteKeepsStrictRejection(t *testing.T) {
 func TestLinkInputSchema(t *testing.T) {
 	threadLink := linkOrigin + "/#thread/" + workspaceID + "/" + threadID
 	messageLink := threadLink + "/m/" + messageID
-	for _, name := range []string{"thread", "messages", "ancestry", "references", "add-participant", "fork", "reply"} {
+	for _, name := range []string{"thread", "messages", "ancestry", "references", "add-participant", "create-branch", "fork", "reply"} {
 		t.Run(name, func(t *testing.T) {
 			ids := map[string]any{"workspaceId": workspaceID, "threadId": threadID}
 			linked := map[string]any{"link": threadLink}
@@ -171,6 +171,10 @@ func TestLinkInputSchema(t *testing.T) {
 			case "add-participant":
 				for _, args := range []map[string]any{ids, linked, mixed} {
 					args["userId"], args["requestId"] = recipientID, id()
+				}
+			case "create-branch":
+				for _, args := range []map[string]any{ids, linked, mixed} {
+					args["title"], args["requestId"] = "Investigate cache", id()
 				}
 			case "fork":
 				ids = forkArgs(id())
@@ -236,7 +240,7 @@ func TestLinkProcessParityAndCatalog(t *testing.T) {
 	f := fixture(t)
 	p := spawn(t, f)
 	p.init(t)
-	const registered = "identity workspaces projects teams members resolve threads thread messages ancestry references snapshot publish publish-milestone milestones complete-milestone-step reopen-milestone-step retry add-participant fork reply upload_attachment delete_staged_attachment download_attachment read_attachment_text queue-list queue-complete"
+	const registered = "identity workspaces projects teams members resolve threads thread messages ancestry branches references snapshot publish publish-milestone milestones complete-milestone-step reopen-milestone-step retry add-participant create-branch fork reply upload_attachment delete_staged_attachment download_attachment read_attachment_text queue-list queue-complete"
 	if !slices.Equal(toolNames, strings.Fields(registered)) {
 		t.Fatal("tool registration order changed")
 	}
