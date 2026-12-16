@@ -149,7 +149,7 @@ func TestAttachmentStdioAndCLI(t *testing.T) {
 		return &s
 	}
 	// Exercise both supported MCP input shapes at the new-message limit.
-	for _, n := range []int{4, 5} {
+	for _, n := range []int{6, 7} {
 		boundary := newRequest()
 		boundary.Content.Title = strings.Repeat("🚀", 60)
 		rawUploads := make([]json.RawMessage, 0, n)
@@ -173,10 +173,10 @@ func TestAttachmentStdioAndCLI(t *testing.T) {
 		viaUploads["attachments"] = rawUploads
 		for _, input := range []map[string]any{args, viaUploads} {
 			response := p.call(t, "publish", input)
-			if n == 5 && response["error"] != nil {
+			if n == 7 && response["error"] != nil {
 				continue // Rejected by MCP input schema before tool dispatch.
 			}
-			toolResult(t, response, n == 5)
+			toolResult(t, response, n == 7)
 		}
 	}
 	tooLong := newRequest()

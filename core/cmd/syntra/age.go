@@ -45,7 +45,9 @@ func writeThreadsText(w io.Writer, threads []*v1.Thread, now time.Time) error {
 			age = relativeAge(now, ts.AsTime())
 		}
 		state := strings.ToLower(strings.TrimPrefix(t.GetState().String(), "THREAD_STATE_"))
-		if terminalLanguage() == toolclient.TerminalSpanish {
+		if t.GetDormant() {
+			state = terminalText("dormant", "en reposo")
+		} else if terminalLanguage() == toolclient.TerminalSpanish {
 			switch state {
 			case "open":
 				state = "abierto"

@@ -94,6 +94,9 @@ type apiFixture struct {
 	externalSource                 *v1.ExternalThreadSource
 	attachments                    []*v1.AttachmentDescriptor
 	listThreadRefs                 func(*v1.ListThreadReferencesRequest) (*connect.Response[v1.ListThreadReferencesResponse], error)
+	listThreads                    func(*v1.ListThreadsRequest) (*connect.Response[v1.ListThreadsResponse], error)
+	getThread                      func(*v1.GetThreadRequest) (*connect.Response[v1.GetThreadResponse], error)
+	listProjects                   func(*v1.ListProjectsRequest) (*connect.Response[v1.ListProjectsResponse], error)
 	milestone                      http.Handler
 }
 
@@ -152,6 +155,12 @@ func (f *apiFixture) ListAccessibleWorkspaces(context.Context, *connect.Request[
 }
 func (f *apiFixture) ListProjects(ctx context.Context, r *connect.Request[v1.ListProjectsRequest]) (*connect.Response[v1.ListProjectsResponse], error) {
 	f.mu.Lock()
+	handler := f.listProjects
+	f.mu.Unlock()
+	if handler != nil {
+		return handler(r.Msg)
+	}
+	f.mu.Lock()
 	duplicate, big, hold := f.duplicate, f.big, f.hold
 	if hold {
 		f.hold = false
@@ -183,6 +192,12 @@ func (f *apiFixture) ListMembers(context.Context, *connect.Request[v1.ListMember
 	return connect.NewResponse(&v1.ListMembersResponse{Members: []*v1.WorkspaceMember{{UserId: recipientID, DisplayName: "Pedro"}}}), nil
 }
 func (f *apiFixture) GetThread(_ context.Context, r *connect.Request[v1.GetThreadRequest]) (*connect.Response[v1.GetThreadResponse], error) {
+	f.mu.Lock()
+	handler := f.getThread
+	f.mu.Unlock()
+	if handler != nil {
+		return handler(r.Msg)
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	state := v1.ThreadState_THREAD_STATE_OPEN
@@ -217,6 +232,12 @@ func forkOrigin() *v1.ThreadForkOrigin {
 }
 
 func (f *apiFixture) ListThreads(_ context.Context, r *connect.Request[v1.ListThreadsRequest]) (*connect.Response[v1.ListThreadsResponse], error) {
+	f.mu.Lock()
+	handler := f.listThreads
+	f.mu.Unlock()
+	if handler != nil {
+		return handler(r.Msg)
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	var source *v1.ExternalThreadSource

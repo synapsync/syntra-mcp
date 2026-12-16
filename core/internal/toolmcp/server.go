@@ -216,7 +216,11 @@ func handle(parent context.Context, cfg Config, name string, raw json.RawMessage
 	case "threads":
 		var rows []*v1.Thread
 		view := v1.ThreadVisibility_THREAD_VISIBILITY_PUBLISHED
-		rows, e = app.Threads(ctx, args.workspace, view)
+		var dormancy v1.ThreadDormancyFilter
+		dormancy, e = toolclient.ParseThreadDormancy(args.dormancy)
+		if e == nil {
+			rows, e = app.Threads(ctx, args.workspace, view, dormancy)
+		}
 		out = &v1.ListThreadsResponse{Threads: rows}
 	case "thread":
 		out, e = app.Thread(ctx, args.workspace, args.thread)
@@ -356,7 +360,7 @@ type arguments struct {
 	participants                                                               *v1.ForkParticipantSelection
 	title                                                                      string
 	workspace, project, team, recipient, thread, member, view, base, requestID string
-	direction, cursor                                                          string
+	direction, cursor, dormancy                                                string
 	limit                                                                      int32
 	recipients                                                                 []string
 	asTeam                                                                     bool
@@ -387,7 +391,7 @@ func decodeArgs(name string, raw json.RawMessage) (arguments, error) {
 		optional = []string{"project", "team", "recipient", "recipients", "asTeam"}
 	case "threads":
 		required = []string{"workspaceId"}
-		optional = []string{"view"}
+		optional = []string{"view", "dormancy"}
 	case "thread", "ancestry", "branches":
 		// Routing is validated below.
 	case "references":
@@ -576,7 +580,7 @@ func decodeArgs(name string, raw json.RawMessage) (arguments, error) {
 		a.fork = q
 		return a, nil
 	}
-	values := map[string]*string{"workspaceId": &a.workspace, "projectId": &a.project, "threadId": &a.thread, "userId": &a.member, "title": &a.title, "workspace": &a.workspace, "project": &a.project, "team": &a.team, "recipient": &a.recipient, "base": &a.base, "requestId": &a.requestID, "direction": &a.direction, "cursor": &a.cursor,
+	values := map[string]*string{"workspaceId": &a.workspace, "projectId": &a.project, "threadId": &a.thread, "userId": &a.member, "title": &a.title, "workspace": &a.workspace, "project": &a.project, "team": &a.team, "recipient": &a.recipient, "base": &a.base, "requestId": &a.requestID, "direction": &a.direction, "cursor": &a.cursor, "dormancy": &a.dormancy,
 		"milestoneId": &a.milestone, "stepId": &a.step, "expectedStepRevision": &a.revision, "expectedMilestoneRevision": &a.revision, "reason": &a.reason}
 	for k, p := range values {
 		if _, ok := m[k]; ok {
@@ -584,6 +588,11 @@ func decodeArgs(name string, raw json.RawMessage) (arguments, error) {
 			if e != nil {
 				return a, e
 			}
+		}
+	}
+	if name == "threads" && a.dormancy != "" {
+		if _, err := toolclient.ParseThreadDormancy(a.dormancy); err != nil {
+			return a, err
 		}
 	}
 	if name == "references" {

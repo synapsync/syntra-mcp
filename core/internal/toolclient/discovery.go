@@ -403,17 +403,42 @@ func rosterCandidates(teams []*v1.ProjectTeam, usernames map[string]string) []Ca
 	return out
 }
 
+// ParseThreadDormancy maps the shared CLI and MCP dormancy option to the wire enum.
+func ParseThreadDormancy(value string) (v1.ThreadDormancyFilter, error) {
+	switch value {
+	case "", "all":
+		return v1.ThreadDormancyFilter_THREAD_DORMANCY_FILTER_UNSPECIFIED, nil
+	case "active":
+		return v1.ThreadDormancyFilter_THREAD_DORMANCY_FILTER_ACTIVE_ONLY, nil
+	case "dormant":
+		return v1.ThreadDormancyFilter_THREAD_DORMANCY_FILTER_DORMANT_ONLY, nil
+	default:
+		return v1.ThreadDormancyFilter_THREAD_DORMANCY_FILTER_UNSPECIFIED, clientField("dormancy", "must be active, dormant or all")
+	}
+}
+
 // Threads returns the complete authorized listing. Mutation payloads never infer CAS from these mutable projections.
-func (a *App) Threads(ctx context.Context, w string, view v1.ThreadVisibility) ([]*v1.Thread, error) {
-	if !validUUID(w) || view != v1.ThreadVisibility_THREAD_VISIBILITY_PUBLISHED {
+func (a *App) Threads(ctx context.Context, w string, view v1.ThreadVisibility, dormancy ...v1.ThreadDormancyFilter) ([]*v1.Thread, error) {
+	if !validUUID(w) || view != v1.ThreadVisibility_THREAD_VISIBILITY_PUBLISHED || len(dormancy) > 1 {
 		return nil, ciInput()
+	}
+	filter := v1.ThreadDormancyFilter_THREAD_DORMANCY_FILTER_UNSPECIFIED
+	if len(dormancy) == 1 {
+		filter = dormancy[0]
+		switch filter {
+		case v1.ThreadDormancyFilter_THREAD_DORMANCY_FILTER_UNSPECIFIED,
+			v1.ThreadDormancyFilter_THREAD_DORMANCY_FILTER_ACTIVE_ONLY,
+			v1.ThreadDormancyFilter_THREAD_DORMANCY_FILTER_DORMANT_ONLY:
+		default:
+			return nil, clientField("dormancy", "must be active, dormant or all")
+		}
 	}
 	if e := a.authorize(ctx, v1.ToolCapability_TOOL_CAPABILITY_READ); e != nil {
 		return nil, e
 	}
 	c := syntrav1connect.NewThreadServiceClient(a.client, a.client.origin, RPCOptions()...)
 	return pages(ctx, a, func(ctx context.Context, t string) ([]*v1.Thread, string, error) {
-		r, e := c.ListThreads(ctx, bearer(connect.NewRequest(&v1.ListThreadsRequest{WorkspaceId: w, Visibility: view, PageSize: 100, PageToken: t}), a.profile.Secret))
+		r, e := c.ListThreads(ctx, bearer(connect.NewRequest(&v1.ListThreadsRequest{WorkspaceId: w, Visibility: view, Dormancy: filter, PageSize: 100, PageToken: t}), a.profile.Secret))
 		if e != nil {
 			return nil, "", e
 		}
