@@ -43,7 +43,9 @@ For first-time setup without a global install, use
 | --- | --- |
 | Show the projects and teams in a workspace | `workspaces`, `projects`, `teams` |
 | Find a teammate or read the latest replies in a thread | `members`, `resolve`, `threads`, `thread`, `messages` |
-| Fork a published thread from a message (PUBLISH) | `fork` |
+| Read a thread's work branches (READ) | `branches` |
+| Open a work branch of an open root thread (PUBLISH) | `create-branch` |
+| Start a separate thread from a published message, not a branch (PUBLISH) | `fork` |
 | Send the exact message you authorized, or reply to a thread | `publish`, `reply` |
 
 You can also use the CLI directly. Replace the placeholder UUIDs with IDs
@@ -61,6 +63,8 @@ body. Add `--message MESSAGE_UUID` to quote a published message in the same
 thread. In MCP `reply`, set `request.content.formatVersion` to 3 and
 `request.content.replyToMessageId` when quoting. This requires Syntra 0.1.76 or
 later; earlier client versions can read, but cannot send messages.
+
+A work branch (`create-branch`) belongs to its parent thread and shares its project and visibility; people integrate it in the web app. A fork (`fork`) is a separate, independent thread with its own link and milestones: never use it when the user asks for a branch.
 
 To fork, run `syntra fork --workspace W --thread T --message M --title "Follow-up" --request-id R`.
 The new thread opens without a notification and seeds at most 11 participants,

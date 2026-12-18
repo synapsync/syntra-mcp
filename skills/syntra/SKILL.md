@@ -46,6 +46,8 @@ A draft is never stored on Syntra and cannot be edited there: change the text in
 
 When a recipient does not exist or is ambiguous, ask the user; a message needs a resolved recipient. Never invite, create a person, choose a different person or claim the named person received it.
 
+When the user asks for a branch ("rama") of a thread, use `create-branch` on the open root thread (PUBLISH; read existing ones with `branches`). It opens a work branch under the parent, sends no message and is integrated by people in the web app. `fork` is not a branch: it creates an independent thread with its own link and milestones.
+
 Fork from a published message with `fork` only when the user wants a new open
 thread and the connection has PUBLISH. The seed can have up to 11 distinct
 participants including the creator. Preserve the request ID and arguments to
