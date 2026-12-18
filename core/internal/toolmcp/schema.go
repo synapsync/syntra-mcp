@@ -94,7 +94,7 @@ func toolDefinition(name string) *mcp.Tool {
 			"type": "string", "enum": []string{"public", "private"},
 			"description": "New thread visibility. Defaults to public for a public source. A private source requires private visibility and seed members who already have source access.",
 		}
-		description = "Create an open thread from a published message. Requires publish capability. Seeds at most 11 participants including the creator and sends no creation notification."
+		description = "Create a separate, independent open thread from a published message (own link and milestones). This is NOT a work branch: to branch a thread use create-branch. Requires publish capability. Seeds at most 11 participants including the creator and sends no creation notification."
 	case "add-participant":
 		str("workspaceId", "Explicit authorized workspace UUID.", true)
 		str("threadId", "Explicit authorized published thread UUID (open or closed; never pending).", true)
