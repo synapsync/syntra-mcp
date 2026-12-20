@@ -18,6 +18,7 @@ import (
 	v1 "syntra.local/mcp/gen/syntra/v1"
 	"syntra.local/mcp/internal/contentintegrity/actionable"
 	"syntra.local/mcp/internal/toolclient"
+	"syntra.local/mcp/internal/toolwatch"
 )
 
 var version = "0.0.0-handoff"
@@ -32,6 +33,14 @@ func main() {
 			fmt.Fprintln(os.Stderr, humanDiagnostic(e, os.Args[1:]))
 		} else {
 			fmt.Fprintln(os.Stderr, "syntra:", humanDiagnostic(e, os.Args[1:]))
+		}
+		if errors.Is(e, toolwatch.ErrAuthRevoked) {
+			if os.Getenv("SYNTRA_WATCH_LAUNCHD") == "1" {
+				// launchd cannot exclude exit codes under KeepAlive.SuccessfulExit=false;
+				// exit 0 so macOS stops retry-looping with a revoked credential.
+				os.Exit(0)
+			}
+			os.Exit(toolwatch.ExitAuthRevoked)
 		}
 		os.Exit(1)
 	}
@@ -63,6 +72,9 @@ func run(parent context.Context, args []string) error {
 	}
 	if command == "mcp" {
 		return runMCP(parent, args[1:])
+	}
+	if command == "watch" {
+		return runWatch(parent, args[1:])
 	}
 	if isContentCommand(command) {
 		return runContent(parent, args)

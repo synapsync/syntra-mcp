@@ -16,6 +16,7 @@ import (
 	v1 "syntra.local/mcp/gen/syntra/v1"
 	ci "syntra.local/mcp/internal/contentintegrity"
 	"syntra.local/mcp/internal/contentintegrity/actionable"
+	"syntra.local/mcp/internal/toolwatch"
 )
 
 const sendMethod = "send"
@@ -290,7 +291,37 @@ func (a *App) Retry(ctx context.Context, id string) (*v1.AuthoredContentSnapshot
 	if e = a.store.retain("result", id, raw); e != nil {
 		return nil, e
 	}
+	a.recordWatchedSent(ctx, s)
 	return proto.Clone(s).(*v1.AuthoredContentSnapshot), nil
+}
+
+// recordWatchedSent persists local watch metadata for the published thread on
+// a best-effort basis so a local watch.db error never fails a published send.
+func (a *App) recordWatchedSent(ctx context.Context, s *v1.AuthoredContentSnapshot) {
+	if a == nil || a.store == nil || s == nil || s.Content == nil || s.Receipt == nil {
+		return
+	}
+	wsID := s.Content.WorkspaceId
+	threadID := s.Receipt.ThreadId
+	if wsID == "" || threadID == "" {
+		return
+	}
+	ws, err := toolwatch.Open(a.store.dir)
+	if err != nil {
+		return
+	}
+	defer ws.Close()
+	local := toolwatch.DetectContext("", "", "")
+	_ = ws.RecordSent(ctx, toolwatch.RecordSentInput{
+		WorkspaceID: wsID,
+		ThreadID:    threadID,
+		ThreadTitle: s.Content.Title,
+		MessageID:   s.GetPublishedMessageId(),
+		Harness:     local.Harness,
+		SessionID:   local.SessionID,
+		Cwd:         local.Cwd,
+		Model:       local.Model,
+	})
 }
 func (a *App) Snapshot(ctx context.Context, r *v1.GetContentSnapshotRequest, anchorID string) (*VerifiedSnapshot, error) {
 	if ci.ValidateSnapshotRequest(r) != nil {

@@ -11,6 +11,7 @@ var spanishHelp = map[string]struct{ purpose, output string }{
 	"disconnect":              {"Revoca la conexión y elimina el perfil local.", "Confirmación."},
 	"forget":                  {"Elimina el perfil local sin revocar la conexión.", "Confirmación."},
 	"mcp":                     {"Sirve MCP localmente mediante stdio.", "JSON-RPC en la salida estándar."},
+	"watch":                   {"Escucha respuestas en Syntra en tiempo real mediante el stream de notificaciones, envía avisos de escritorio y avisa en hooks locales de agentes sin marcar nada como leído. Tras relogin, ejecuta syntra watch start (o restart) para reanudar.", "Watcher en segundo plano (gestionado automáticamente vía systemd/launchd/background), avisos locales pendientes o bandeja con comandos para retomar la sesión."},
 	"workspaces":              {"Enumera los espacios de trabajo a los que tienes acceso.", "Espacios de trabajo en JSON."},
 	"projects":                {"Enumera los proyectos de un espacio de trabajo.", "Proyectos en JSON, con dormantAfterDays (si está configurado) y dormantThreadCount."},
 	"teams":                   {"Enumera los equipos de un proyecto.", "Equipos en JSON."},

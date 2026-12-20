@@ -22,8 +22,9 @@ const maxResponseBytes = 1048576
 // Client scopes every request to an immutable HTTPS API origin. A client never
 // adopts an origin override from content, response metadata, or another profile.
 type Client struct {
-	origin string
-	http   *http.Client
+	origin     string
+	http       *http.Client
+	streamHTTP *http.Client
 }
 
 // NewClient uses normal verified TLS. roots may supply a fixture/private CA, but
@@ -37,7 +38,12 @@ func NewClient(origin string, roots *x509.CertPool) (*Client, error) {
 	t.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: roots}
 	t.ResponseHeaderTimeout = 15 * time.Second
 	t.MaxResponseHeaderBytes = 16384
-	return &Client{origin: origin, http: &http.Client{Transport: t, Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return errors.New("redirect refused") }}}, nil
+	noRedirect := func(*http.Request, []*http.Request) error { return errors.New("redirect refused") }
+	return &Client{
+		origin:     origin,
+		http:       &http.Client{Transport: t, Timeout: 20 * time.Second, CheckRedirect: noRedirect},
+		streamHTTP: &http.Client{Transport: t, CheckRedirect: noRedirect},
+	}, nil
 }
 
 // Do implements the generated client's HTTP interface with exact origin and
@@ -87,6 +93,43 @@ func RPCOptions() []connect.ClientOption {
 }
 func (c *Client) Tools() syntrav1connect.ToolConnectionServiceClient {
 	return syntrav1connect.NewToolConnectionServiceClient(c, c.origin, RPCOptions()...)
+}
+
+// Origin returns the immutable API origin for this client.
+func (c *Client) Origin() string { return c.origin }
+
+// Notifications returns a bounded unary client for NotificationService read RPCs.
+func (c *Client) Notifications() syntrav1connect.NotificationServiceClient {
+	return syntrav1connect.NewNotificationServiceClient(c, c.origin, RPCOptions()...)
+}
+
+// NotificationsStream returns a long-lived streaming client for WatchNotifications
+// with origin checks and per-frame read limits (no total 20s request timeout).
+func (c *Client) NotificationsStream() syntrav1connect.NotificationServiceClient {
+	return syntrav1connect.NewNotificationServiceClient(&streamDoer{c: c}, c.origin, RPCOptions()...)
+}
+
+// Threads returns a bounded unary client for ThreadService read RPCs.
+func (c *Client) Threads() syntrav1connect.ThreadServiceClient {
+	return syntrav1connect.NewThreadServiceClient(c, c.origin, RPCOptions()...)
+}
+
+// Workspaces returns a bounded unary client for WorkspaceService read RPCs.
+func (c *Client) Workspaces() syntrav1connect.WorkspaceServiceClient {
+	return syntrav1connect.NewWorkspaceServiceClient(c, c.origin, RPCOptions()...)
+}
+
+type streamDoer struct{ c *Client }
+
+func (d *streamDoer) Do(r *http.Request) (*http.Response, error) {
+	if r.URL.Scheme+"://"+r.URL.Host != d.c.origin || r.URL.User != nil || r.URL.RawQuery != "" || r.URL.Fragment != "" {
+		return nil, errors.New("request origin mismatch")
+	}
+	res, e := d.c.streamHTTP.Do(r)
+	if e != nil {
+		return nil, errors.New("API stream transport failed")
+	}
+	return res, nil
 }
 func SafeRPCError(e error) error {
 	if e == nil {
