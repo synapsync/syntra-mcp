@@ -122,7 +122,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-15-intel, macos-26, windows-2025]
+        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-15-intel, windows-2025]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 10
     env:
