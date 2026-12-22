@@ -45,6 +45,8 @@ For first-time setup without a global install, use
 | Find a teammate or read the latest replies in a thread | `members`, `resolve`, `threads`, `thread`, `messages` |
 | Read a thread's work branches (READ) | `branches` |
 | Open a work branch of an open root thread (PUBLISH) | `create-branch` |
+| Read a thread's decisions (READ) | `decisions` |
+| Record, replace or withdraw a decision the person approved (PUBLISH) | `record-decision`, `withdraw-decision` |
 | Start a separate thread from a published message, not a branch (PUBLISH) | `fork` |
 | Send the exact message you authorized, or reply to a thread | `publish`, `reply` |
 

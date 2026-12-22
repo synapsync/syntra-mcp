@@ -46,6 +46,8 @@ A draft is never stored on Syntra and cannot be edited there: change the text in
 
 When a recipient does not exist or is ambiguous, ask the user; a message needs a resolved recipient. Never invite, create a person, choose a different person or claim the named person received it.
 
+Decisions: `decisions` (READ) lists a thread's current, replaced and withdrawn decisions. `record-decision` (PUBLISH) records a decision taken in one published message of an open or closed thread where the person takes part, or replaces a current one with `replacedDecisionId`; `withdraw-decision` withdraws one that no longer applies, with a required reason. Show the exact statement, optional reason, source message and any decision it replaces or withdraws, and call with `approval: "reviewed"` only after the owner approves; use `skip-review` only if the owner explicitly asks. Pass the message revision you showed (`expectedMessageRevision`) and a fresh `requestId`. If the outcome is unknown, resend the same arguments and `requestId` (`retry` does not apply); never record again with a new one. Read `decisions` first to avoid a duplicate. A decision recorded by an agent is marked as such; it notifies the other participants and marks nothing read or reviewed.
+
 When the user asks for a branch ("rama") of a thread, use `create-branch` on the open root thread (PUBLISH; read existing ones with `branches`). It opens a work branch under the parent, sends no message and is integrated by people in the web app. `fork` is not a branch: it creates an independent thread with its own link and milestones.
 
 Fork from a published message with `fork` only when the user wants a new open

@@ -11,9 +11,13 @@ import (
 	"syntra.local/mcp/internal/toolclient"
 )
 
-var toolNames = []string{"identity", "workspaces", "projects", "teams", "members", "resolve", "threads", "thread", "messages", "ancestry", "branches", "references", "snapshot", "publish", "publish-milestone", "milestones", "complete-milestone-step", "reopen-milestone-step", "retry", "add-participant", "create-branch", "fork", "reply", "upload_attachment", "delete_staged_attachment", "download_attachment", "read_attachment_text", "queue-list", "queue-complete"}
+var toolNames = []string{"identity", "workspaces", "projects", "teams", "members", "resolve", "threads", "thread", "messages", "ancestry", "branches", "references", "snapshot", "publish", "publish-milestone", "milestones", "complete-milestone-step", "reopen-milestone-step", "retry", "add-participant", "create-branch", "fork", "reply", "decisions", "record-decision", "withdraw-decision", "upload_attachment", "delete_staged_attachment", "download_attachment", "read_attachment_text", "queue-list", "queue-complete"}
 
 func toolDefinition(name string) *mcp.Tool {
+	if name == "decisions" || toolclient.IsDecisionWrite(name) {
+		schema, description := decisionSchema(name)
+		return &mcp.Tool{Name: name, Description: description, InputSchema: schema, Annotations: &mcp.ToolAnnotations{ReadOnlyHint: readOnlyTool(name), IdempotentHint: true}}
+	}
 	if toolclient.IsQueueCommand(name) {
 		schema, description := queueSchema(name)
 		return &mcp.Tool{Name: name, Description: description, InputSchema: schema, Annotations: &mcp.ToolAnnotations{ReadOnlyHint: readOnlyTool(name), IdempotentHint: name != "queue-list"}}
@@ -276,11 +280,18 @@ func addLinkSchema(name string, schema map[string]any, routeKeys []string) strin
 	switch name {
 	case "fork":
 		route = "workspaceId, sourceThreadId and anchorMessageId"
+	case "decisions":
+		route = "workspaceId with exactly one of threadId and projectId"
+	case "record-decision":
+		route = "workspaceId, threadId and sourceMessageId"
 	case "reply":
 		route = "request.content.workspaceId and request.content.existingThreadId, with optional request.content.replyToMessageId"
 	}
 	help := "Provide link or " + route + ". The two forms are mutually exclusive. The link must match the profile's exact HTTPS browser origin. A short /s/ link from that origin also works."
-	if name == "fork" || name == "reply" {
+	if name == "record-decision" {
+		help += " Use a message link."
+	}
+	if name == "fork" || name == "reply" || name == "record-decision" {
 		link += "/m/" + message
 	}
 	if name == "fork" {

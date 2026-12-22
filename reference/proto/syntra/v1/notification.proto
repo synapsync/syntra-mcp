@@ -36,6 +36,9 @@ enum NotificationKind {
   // The actor mentioned the recipient as @username in a published message
   // (thread_id and message_id are set). It adds no participation or receipt.
   NOTIFICATION_KIND_MENTIONED = 12;
+  // The actor recorded, replaced or withdrew a decision in a thread of the recipient
+  // (thread_id and message_id, the decision's source, are set).
+  NOTIFICATION_KIND_DECISION_CHANGED = 13;
 }
 
 message NotificationItem {
