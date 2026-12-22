@@ -20,13 +20,16 @@ import (
 
 func isContentCommand(c string) bool {
 	switch c {
-	case "workspaces", "projects", "teams", "members", "resolve", "reply", "publish", "publish-milestone", "milestones", "complete-milestone-step", "reopen-milestone-step", "retry", "snapshot", "threads", "thread", "messages", "ancestry", "branches", "references", "edit-message", "close-thread", "add-participant", "create-branch", "fork", "upload-attachment", "delete-attachment", "download-attachment":
+	case "workspaces", "projects", "teams", "members", "resolve", "reply", "publish", "publish-milestone", "milestones", "complete-milestone-step", "reopen-milestone-step", "retry", "snapshot", "threads", "thread", "messages", "ancestry", "branches", "references", "edit-message", "close-thread", "add-participant", "create-branch", "fork", "decisions", "record-decision", "withdraw-decision", "upload-attachment", "delete-attachment", "download-attachment":
 		return true
 	}
 	return toolclient.IsQueueCommand(c)
 }
 
 func runContent(parent context.Context, args []string) error {
+	if args[0] == "decisions" && len(args) > 1 && args[1] == "instructions" {
+		return printDecisionInstructions(args[2:])
+	}
 	f := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	f.SetOutput(io.Discard)
 	dir := f.String("profile-dir", "", "private shared profile directory")
@@ -50,7 +53,7 @@ func runContent(parent context.Context, args []string) error {
 	asTeam := f.Bool("as-team", false, "resolve: address the whole selected --team")
 	thread := f.String("thread", "", "thread ID")
 	revision := f.String("revision", "", "exact revision of the target thread or published message")
-	reason := f.String("reason", "", "close-thread: reason for closure")
+	reason := f.String("reason", "", "close-thread, record-decision or withdraw-decision: reason")
 	link := f.String("link", "", "Syntra thread or message link")
 	format := f.String("format", "json", "threads or references: json (default) or text")
 	dormancy := f.String("dormancy", "", "threads: active, dormant or all")
@@ -74,9 +77,13 @@ func runContent(parent context.Context, args []string) error {
 		return nil
 	})
 	requestID := f.String("request-id", "", "fresh canonical UUID; resend it to retry")
-	state := f.String("state", "queued", "queue-list: queued, done or dismissed")
-	pageSize := f.Int("page-size", 0, "queue-list: page size up to 100 (default 25)")
-	pageToken := f.String("page-token", "", "queue-list: nextPageToken from the previous page")
+	statement := f.String("statement", "", "record-decision: the decision in one line")
+	decisionID := f.String("decision", "", "withdraw-decision: decision UUID")
+	replaces := f.String("replaces", "", "record-decision: UUID of the current decision it replaces")
+	query := f.String("query", "", "decisions: words to find in the statement or the reason")
+	state := f.String("state", "", "queue-list: queued, done or dismissed; decisions: current, replaced, withdrawn or all")
+	pageSize := f.Int("page-size", 0, "queue-list or decisions: page size up to 100")
+	pageToken := f.String("page-token", "", "queue-list or decisions: nextPageToken from the previous page")
 	itemID := f.String("item", "", "work queue item UUID")
 	outcome := f.String("outcome", "", "queue-complete: resolved, consulted or no_action")
 	attachmentID := f.String("attachment", "", "attachment UUID")
@@ -153,6 +160,18 @@ func runContent(parent context.Context, args []string) error {
 		for _, s := range []string{"workspace", "thread", "title", "member", "request-id"} {
 			allowed[s] = true
 		}
+	case "decisions":
+		for _, s := range []string{"workspace", "thread", "project", "state", "query", "page-size", "page-token"} {
+			allowed[s] = true
+		}
+	case "record-decision":
+		for _, s := range []string{"workspace", "thread", "message", "revision", "statement", "reason", "replaces", "request-id"} {
+			allowed[s] = true
+		}
+	case "withdraw-decision":
+		for _, s := range []string{"workspace", "thread", "decision", "reason", "request-id"} {
+			allowed[s] = true
+		}
 	case "edit-message":
 		for _, s := range []string{"workspace", "thread", "message", "context-file", "revision", "request-id"} {
 			allowed[s] = true
@@ -190,14 +209,14 @@ func runContent(parent context.Context, args []string) error {
 		allowed["base"] = true
 	}
 	switch args[0] {
-	case "thread", "messages", "ancestry", "branches", "references", "edit-message", "close-thread", "add-participant", "create-branch", "fork", "reply":
+	case "thread", "messages", "ancestry", "branches", "references", "edit-message", "close-thread", "add-participant", "create-branch", "fork", "reply", "decisions", "record-decision", "withdraw-decision":
 		allowed["link"] = true
 	}
 	requiresApproval := toolclient.OutboundApproval(args[0]) && *template == ""
 	if requiresApproval {
 		allowed["approval"] = true
 	}
-	invalid := ""
+	invalid, empty := "", ""
 	linkSet, idsSet := false, false
 	messageSet := false
 	limitSet, formatSet, directionSet, dormancySet := false, false, false, false
@@ -212,12 +231,19 @@ func runContent(parent context.Context, args []string) error {
 		if !allowed[x.Name] {
 			invalid = x.Name
 		}
+		// An unset shell variable must not turn a replacement into a new decision or widen a read.
+		if (args[0] == "decisions" || toolclient.IsDecisionWrite(args[0])) && x.Value.String() == "" {
+			empty = x.Name
+		}
 	})
 	if allowed["link"] && linkSet && idsSet {
 		return fmt.Errorf("--link is mutually exclusive with --workspace, --thread and --message. %s", usage(args[0]))
 	}
 	if invalid != "" {
 		return fmt.Errorf("option unavailable for this command: --%s. %s", invalid, usage(args[0]))
+	}
+	if empty != "" {
+		return optionError(args[0], fmt.Errorf("flag needs an argument: -%s", empty))
 	}
 	if args[0] == "threads" && *format != "json" && *format != "text" {
 		return errors.New("invalid --format: use json or text")
@@ -266,7 +292,7 @@ func runContent(parent context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	if messageSet && args[0] != "fork" {
+	if messageSet && args[0] != "fork" && args[0] != "record-decision" {
 		if args[0] == "publish" && *template != "reply" {
 			return errors.New("--message requires --template reply for publish; in a request file use content.replyToMessageId")
 		}
@@ -274,7 +300,28 @@ func runContent(parent context.Context, args []string) error {
 			return err
 		}
 	}
+	decisionQuery := func() toolclient.DecisionQuery {
+		return toolclient.DecisionQuery{WorkspaceID: *workspace, ThreadID: *thread, ProjectID: *project,
+			State: *state, Query: *query, PageSize: int32(*pageSize), PageToken: *pageToken}
+	}
 	switch args[0] {
+	case "decisions":
+		if *pageSize < 0 || *pageSize > toolclient.MaxDecisionPage || (linkSet && *project != "") || (!linkSet && *workspace == "") {
+			return optionError(args[0], nil)
+		}
+		if !linkSet {
+			if _, err := decisionQuery().Request(); err != nil {
+				return fmt.Errorf("%w. %s", err, usage(args[0]))
+			}
+		}
+	case "record-decision":
+		if (!linkSet && (*workspace == "" || *thread == "" || *messageID == "")) || *revision == "" || *statement == "" || *requestID == "" {
+			return optionError(args[0], nil)
+		}
+	case "withdraw-decision":
+		if (!linkSet && (*workspace == "" || *thread == "")) || *decisionID == "" || *reason == "" || *requestID == "" {
+			return optionError(args[0], nil)
+		}
 	case "edit-message":
 		if (!linkSet && (*workspace == "" || *thread == "" || *messageID == "")) || *revision == "" || *requestID == "" || *contextFile == "" {
 			return optionError(args[0], nil)
@@ -441,7 +488,7 @@ func runContent(parent context.Context, args []string) error {
 		if err != nil {
 			return fmt.Errorf("%w. %s", err, usage(args[0]))
 		}
-		if (args[0] == "fork" || args[0] == "edit-message") && ids.MessageID == "" {
+		if (args[0] == "fork" || args[0] == "edit-message" || args[0] == "record-decision") && ids.MessageID == "" {
 			return fmt.Errorf("%s requires a Syntra message link. %s", args[0], usage(args[0]))
 		}
 		*workspace, *thread, *messageID = ids.WorkspaceID, ids.ThreadID, ids.MessageID
@@ -576,6 +623,18 @@ func runContent(parent context.Context, args []string) error {
 		message, e = app.CreateBranch(ctx, *workspace, *thread, *title, *requestID, selection)
 	case "add-participant":
 		message, e = app.AddParticipant(ctx, *workspace, *thread, members[0], *requestID)
+	case "decisions":
+		message, e = app.Decisions(ctx, decisionQuery())
+	case "record-decision":
+		q := &v1.RecordDecisionRequest{WorkspaceId: *workspace, ThreadId: *thread, RequestId: *requestID, SourceMessageId: *messageID,
+			ExpectedMessageRevision: *revision, Statement: *statement, Reason: *reason, OutboundApproval: *approval}
+		if *replaces != "" {
+			q.ReplacedDecisionId = replaces
+		}
+		message, e = app.RecordDecision(ctx, q)
+	case "withdraw-decision":
+		message, e = app.WithdrawDecision(ctx, &v1.WithdrawDecisionRequest{WorkspaceId: *workspace, ThreadId: *thread, DecisionId: *decisionID,
+			RequestId: *requestID, Reason: *reason, OutboundApproval: *approval})
 	case "edit-message":
 		body, err := readReplyContext(ctx, *contextFile)
 		if err != nil {

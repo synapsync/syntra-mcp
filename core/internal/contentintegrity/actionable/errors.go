@@ -41,12 +41,23 @@ const (
 	MessageBodyRequired Reason = "MESSAGE_BODY_REQUIRED"
 )
 
+const (
+	DecisionNotCurrent        Reason = "DECISION_NOT_CURRENT"
+	DecisionSourceWithdrawn   Reason = "DECISION_SOURCE_WITHDRAWN"
+	DecisionReplaceScope      Reason = "DECISION_REPLACE_SCOPE"
+	DecisionReplaceVisibility Reason = "DECISION_REPLACE_VISIBILITY"
+)
+
 type guidance struct {
 	code connect.Code
 	text string
 }
 
 var reasons = map[Reason]guidance{
+	DecisionNotCurrent:         {connect.CodeFailedPrecondition, "This decision is no longer current. Read the decisions again before changing one."},
+	DecisionSourceWithdrawn:    {connect.CodeFailedPrecondition, "The source message was withdrawn. Choose another published message of the thread."},
+	DecisionReplaceScope:       {connect.CodeFailedPrecondition, "A decision can be replaced only from its own thread or from another thread of the same project."},
+	DecisionReplaceVisibility:  {connect.CodeFailedPrecondition, "A decision of a public thread cannot be replaced from a private thread."},
 	LegacyContentFormat:        {connect.CodeFailedPrecondition, "New writes require authored content format v3 without attachments or v4 with attachments. Upgrade your client and send the message again."},
 	MessageHasNoTitle:          {connect.CodeInvalidArgument, "Messages have no title. Put your text in contextMarkdown."},
 	MessageBodyRequired:        {connect.CodeInvalidArgument, "Enter a nonblank message body in contextMarkdown."},
@@ -97,6 +108,8 @@ func FromForkConnect(err error) *Error {
 		return nil
 	}
 }
+
+func (e *Error) Reason() Reason { return e.reason }
 
 func (e *Error) Error() string {
 	if e.forkRetry {

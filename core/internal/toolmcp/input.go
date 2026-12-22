@@ -92,17 +92,21 @@ func attachmentUploads(raw json.RawMessage) ([]toolclient.AttachmentDescriptor, 
 var errMissingLinkRoute = errors.New("provide link, or workspaceId and threadId (never both)")
 var errMissingForkRoute = errors.New("provide a message link, or workspaceId, sourceThreadId and anchorMessageId (never both)")
 var errMixedLinkRoute = errors.New("link is mutually exclusive with explicit workspace, thread and message IDs")
+var errMissingDecisionRoute = errors.New("provide a message link, or workspaceId, threadId and sourceMessageId (never both)")
+var errDecisionLink = errors.New("record-decision requires a Syntra message link")
 var errForkLink = errors.New("fork requires a Syntra message link")
 
 // linkRouteKeys lists the top-level routing keys. Reply keeps its routing IDs
 // inside the existing authored request.
 func linkRouteKeys(name string) []string {
 	switch name {
-	case "thread", "messages", "ancestry", "branches", "references", "add-participant", "create-branch":
+	case "thread", "messages", "ancestry", "branches", "references", "add-participant", "create-branch", "withdraw-decision":
 		return []string{"workspaceId", "threadId"}
+	case "record-decision":
+		return []string{"workspaceId", "threadId", "sourceMessageId"}
 	case "fork":
 		return []string{"workspaceId", "sourceThreadId", "anchorMessageId"}
-	case "reply":
+	case "reply", "decisions":
 		return []string{}
 	}
 	return nil
@@ -153,6 +157,11 @@ func (a *arguments) resolveLink(ctx context.Context, name string, client *toolcl
 		if ids.MessageID != "" {
 			q.Content.ReplyToMessageId = &ids.MessageID
 		}
+	case "record-decision":
+		if ids.MessageID == "" {
+			return errDecisionLink
+		}
+		a.workspace, a.thread, a.message = ids.WorkspaceID, ids.ThreadID, ids.MessageID
 	default:
 		a.workspace, a.thread = ids.WorkspaceID, ids.ThreadID
 		a.linkedMessageID = ids.MessageID

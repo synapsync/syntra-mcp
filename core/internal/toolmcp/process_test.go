@@ -98,6 +98,7 @@ type apiFixture struct {
 	getThread                      func(*v1.GetThreadRequest) (*connect.Response[v1.GetThreadResponse], error)
 	listProjects                   func(*v1.ListProjectsRequest) (*connect.Response[v1.ListProjectsResponse], error)
 	milestone                      http.Handler
+	decisions                      syntrav1connect.DecisionServiceHandler
 }
 
 func (f *apiFixture) ForkThread(_ context.Context, r *connect.Request[v1.ForkThreadRequest]) (*connect.Response[v1.ForkThreadResponse], error) {
@@ -544,6 +545,18 @@ func fixture(t *testing.T, attachments ...http.Handler) *setup {
 		}
 		handler.ServeHTTP(w, r)
 	}))
+	decisionPath, _ := syntrav1connect.NewDecisionServiceHandler(syntrav1connect.UnimplementedDecisionServiceHandler{})
+	mux.HandleFunc(decisionPath, func(w http.ResponseWriter, r *http.Request) {
+		f.mu.Lock()
+		service := f.decisions
+		f.mu.Unlock()
+		if service == nil {
+			http.NotFound(w, r)
+			return
+		}
+		_, handler := syntrav1connect.NewDecisionServiceHandler(service)
+		handler.ServeHTTP(w, r)
+	})
 	if len(attachments) > 0 {
 		mux.Handle("/attachments/", attachments[0])
 	}
@@ -1035,7 +1048,7 @@ func TestForkProcessCLIParity(t *testing.T) {
 }
 
 func TestMCPActualProcessCLIParity(t *testing.T) {
-	expectedTools := []string{"identity", "workspaces", "projects", "teams", "members", "resolve", "threads", "thread", "messages", "ancestry", "branches", "references", "snapshot", "publish", "publish-milestone", "milestones", "complete-milestone-step", "reopen-milestone-step", "retry", "add-participant", "create-branch", "fork", "reply", "upload_attachment", "delete_staged_attachment", "download_attachment", "read_attachment_text", "queue-list", "queue-complete"}
+	expectedTools := []string{"identity", "workspaces", "projects", "teams", "members", "resolve", "threads", "thread", "messages", "ancestry", "branches", "references", "snapshot", "publish", "publish-milestone", "milestones", "complete-milestone-step", "reopen-milestone-step", "retry", "add-participant", "create-branch", "fork", "reply", "decisions", "record-decision", "withdraw-decision", "upload_attachment", "delete_staged_attachment", "download_attachment", "read_attachment_text", "queue-list", "queue-complete"}
 	f := fixture(t)
 	p := spawn(t, f)
 	p.init(t)
@@ -1228,7 +1241,7 @@ func TestBrowserCLIRecoveryThenMCPProcess(t *testing.T) {
 	process.next++
 	process.send(t, []byte(fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"method":"tools/list","params":{}}`, process.next)))
 	listed := process.receive(t)
-	expectedTools := []string{"identity", "workspaces", "projects", "teams", "members", "resolve", "threads", "thread", "messages", "ancestry", "branches", "references", "snapshot", "publish", "publish-milestone", "milestones", "complete-milestone-step", "reopen-milestone-step", "retry", "add-participant", "create-branch", "fork", "reply", "upload_attachment", "delete_staged_attachment", "download_attachment", "read_attachment_text", "queue-list", "queue-complete"}
+	expectedTools := []string{"identity", "workspaces", "projects", "teams", "members", "resolve", "threads", "thread", "messages", "ancestry", "branches", "references", "snapshot", "publish", "publish-milestone", "milestones", "complete-milestone-step", "reopen-milestone-step", "retry", "add-participant", "create-branch", "fork", "reply", "decisions", "record-decision", "withdraw-decision", "upload_attachment", "delete_staged_attachment", "download_attachment", "read_attachment_text", "queue-list", "queue-complete"}
 	var catalog struct {
 		Tools []struct {
 			Name string `json:"name"`

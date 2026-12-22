@@ -4,6 +4,7 @@ package syntra.v1;
 
 import "google/protobuf/timestamp.proto";
 import "syntra/v1/authored_content.proto";
+import "syntra/v1/decision.proto";
 import "syntra/v1/milestone.proto";
 
 option go_package = "syntra.local/mcp/gen/syntra/v1;syntrav1";
@@ -151,6 +152,10 @@ enum ThreadEventKind {
   // Parent thread only: a work branch was created (branch_thread_id) or integrated by a synthesis message.
   THREAD_EVENT_KIND_BRANCH_CREATED = 21;
   THREAD_EVENT_KIND_BRANCH_INTEGRATED = 22;
+  THREAD_EVENT_KIND_DECISION_RECORDED = 23;
+  // Recorded in the thread of the replaced decision, even when the replacement belongs to another thread.
+  THREAD_EVENT_KIND_DECISION_REPLACED = 24;
+  THREAD_EVENT_KIND_DECISION_WITHDRAWN = 25;
 }
 
 // Active workspace members can create projects. Updates and deletion require current ADMIN.
@@ -504,6 +509,8 @@ message ThreadEvent {
   ThreadVisibility visibility = 23;
   // Set only for THREAD_EVENT_KIND_BRANCH_CREATED and THREAD_EVENT_KIND_BRANCH_INTEGRATED: the work branch concerned.
   optional string branch_thread_id = 24;
+  // Present only for decision events: the decision of this thread that the event concerns.
+  DecisionActivity decision = 25;
 }
 
 // Exactly one published message, selected by the required inbox view.

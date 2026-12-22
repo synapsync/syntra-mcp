@@ -1,0 +1,138 @@
+syntax = "proto3";
+
+package syntra.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "syntra.local/mcp/gen/syntra/v1;syntrav1";
+
+// A decision is a record that points to one published message of its thread. It is
+// not a message and changes no receipt, participant or thread state. It informs
+// people and agents; it never authorizes running commands, changing code or deploying.
+//
+// All IDs are canonical lowercase non-nil UUIDs scoped to the requested workspace.
+// Missing and unreadable threads, projects and decisions fail NotFound. Writes need
+// an active participant of the thread; administrators have no exception
+// (PermissionDenied). An exact retry of a request_id returns the decision as it is
+// now, without a second effect; other content under it fails FailedPrecondition.
+// Deleting a captured thread also deletes the request IDs of its decisions.
+service DecisionService {
+  // Web member, or a tool connection with READ. Newest first. Marks nothing read or reviewed.
+  rpc ListDecisions(ListDecisionsRequest) returns (ListDecisionsResponse);
+  // Web person, or a tool connection with PUBLISH and an explicit outbound_approval.
+  // Open and closed threads both accept decisions. Fails FailedPrecondition when the source message was withdrawn, or
+  // when the replaced decision is no longer current, belongs to another project, or
+  // is in a public thread while the new one is in a private thread.
+  rpc RecordDecision(RecordDecisionRequest) returns (RecordDecisionResponse);
+  // Same callers as RecordDecision. Fails FailedPrecondition unless the decision is current.
+  rpc WithdrawDecision(WithdrawDecisionRequest) returns (WithdrawDecisionResponse);
+}
+
+enum DecisionState {
+  DECISION_STATE_UNSPECIFIED = 0;
+  DECISION_STATE_CURRENT = 1;
+  DECISION_STATE_REPLACED = 2;
+  DECISION_STATE_WITHDRAWN = 3;
+}
+
+// Names another decision only when the caller can read its thread now.
+message DecisionLink {
+  string decision_id = 1;
+  string thread_id = 2;
+}
+
+message Decision {
+  string id = 1;
+  string workspace_id = 2;
+  string thread_id = 3;
+  string thread_title = 4;
+  // Empty when the thread has no project.
+  string project_id = 5;
+  string source_message_id = 6;
+  // Frozen when recorded. A correction is a replacement.
+  string statement = 7;
+  string reason = 8;
+  DecisionState state = 9;
+  string confirmed_by_user_id = 10;
+  google.protobuf.Timestamp confirmed_at = 11;
+  // True when it was sent through a tool connection of the person who confirmed it.
+  bool recorded_through_agent = 12;
+  // Absent on a replaced decision when the caller cannot read the replacement or it was deleted.
+  DecisionLink replaced_by = 13;
+  // The earlier decision this one replaced, under the same visibility rule.
+  DecisionLink replaces = 14;
+  // The next three are set only on a withdrawn decision.
+  string withdrawn_by_user_id = 15;
+  google.protobuf.Timestamp withdrawn_at = 16;
+  string withdrawal_reason = 17;
+  // True when the caller may withdraw this decision, or replace it from a thread allowed by RecordDecision.
+  bool can_change = 18;
+}
+
+message ListDecisionsRequest {
+  string workspace_id = 1;
+  // Required.
+  oneof scope {
+    string thread_id = 2;
+    // Every thread of the project that the caller can read.
+    string project_id = 3;
+  }
+  // Unspecified returns every state.
+  DecisionState state = 4;
+  // Optional, at most 120 scalars. Every word must occur in the statement or the reason, ignoring case and accents.
+  string query = 5;
+  // 0 selects the default of 50. At most 100.
+  int32 page_size = 6;
+  string page_token = 7;
+}
+
+message ListDecisionsResponse {
+  repeated Decision decisions = 1;
+  string next_page_token = 2;
+}
+
+message RecordDecisionRequest {
+  string workspace_id = 1;
+  string thread_id = 2;
+  string request_id = 3;
+  string source_message_id = 4;
+  // The revision of the source message the person reviewed. A stale one fails Aborted.
+  string expected_message_revision = 5;
+  // Single-line plain text, nonblank, 1..280 Unicode scalars (at most 1120 bytes).
+  string statement = 6;
+  // Optional multiline plain text, 0..1000 scalars (at most 4000 bytes).
+  string reason = 7;
+  // The current decision this one replaces, in this thread or another one of the same project.
+  optional string replaced_decision_id = 8;
+  // Tool connections: "reviewed" after the person approved the exact content, or "skip-review" only when the
+  // person explicitly asked to send without reviewing. Empty for the web.
+  string outbound_approval = 9;
+}
+
+message RecordDecisionResponse {
+  Decision decision = 1;
+}
+
+message WithdrawDecisionRequest {
+  string workspace_id = 1;
+  string thread_id = 2;
+  string decision_id = 3;
+  string request_id = 4;
+  // Nonblank multiline plain text, 1..1000 scalars (at most 4000 bytes).
+  string reason = 5;
+  // Same rule as RecordDecisionRequest.outbound_approval.
+  string outbound_approval = 6;
+}
+
+message WithdrawDecisionResponse {
+  Decision decision = 1;
+}
+
+// ThreadEvent payload. ThreadEvent carries the actor, the time and the causal sequence.
+message DecisionActivity {
+  string decision_id = 1;
+  string statement = 2;
+  // Set only on a withdrawal.
+  string withdrawal_reason = 3;
+  bool through_agent = 4;
+}
