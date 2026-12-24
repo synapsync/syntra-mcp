@@ -75,7 +75,7 @@
       "exportSha256": "78c1aa7989ab9ac8d74ea3b822537a74719fc204cbc42d88c2c929f7a9418fe6"
     }
   ],
-  "sourceCommit": "bd55eb264faed669000229b03748b212f303e9e9",
+  "sourceCommit": "6c005c7b2ac31f5a2704754254ebed23edf31e1c",
   "currentFiles": [
     {
       "destination": "core/fixtures/content-integrity-message-anchors.json",
@@ -107,7 +107,7 @@
     },
     {
       "destination": "core/gen/syntra/v1/collaboration.pb.go",
-      "exportSha256": "7b88a8cf902158b93ea36f84c2582a97632eafded39947fa6e95303f26205f0d"
+      "exportSha256": "36b645016f5cdc6d696efe1f0975b804dd777f683e70eb5c1f1d27f1120a5fee"
     },
     {
       "destination": "core/gen/syntra/v1/content_service.pb.go",
@@ -123,7 +123,7 @@
     },
     {
       "destination": "core/gen/syntra/v1/integration.pb.go",
-      "exportSha256": "dc2dfe2c89a0928ef7da67353befebd442f5c5b1563727475b260e2cbade6b2c"
+      "exportSha256": "b43a70ffc87be3518ad266b93f9c08116e41fddd583ce7c7deb94528483c9927"
     },
     {
       "destination": "core/gen/syntra/v1/milestone.pb.go",
@@ -171,7 +171,7 @@
     },
     {
       "destination": "core/gen/syntra/v1/syntrav1connect/integration.connect.go",
-      "exportSha256": "f934103533fd2afc09fe154b88bb0b12f7d6e7bb4d2843defe23237f1f02ba76"
+      "exportSha256": "6a37b43d50458bb0b3bea451eb8c6dbb795cb3e750235557e3d7aee0d69d427c"
     },
     {
       "destination": "core/gen/syntra/v1/syntrav1connect/milestone.connect.go",
@@ -231,7 +231,7 @@
     },
     {
       "destination": "reference/proto/syntra/v1/collaboration.proto",
-      "exportSha256": "edb7152aab2a2edea37f293c3361513a004882b22b678787e18889c7454f104a"
+      "exportSha256": "8f393b162dbd002d4c1ebdb30d25081e8fde34b9b4167f86ec8098093e349923"
     },
     {
       "destination": "reference/proto/syntra/v1/content_service.proto",
@@ -247,7 +247,7 @@
     },
     {
       "destination": "reference/proto/syntra/v1/integration.proto",
-      "exportSha256": "825bc91ec52ad08c1cacf9d74e2d2b655049e71a4952abacd1c0ea593a52ebfd"
+      "exportSha256": "838c5117285e687a02dd896ba520b6585d7a99d9ce33842150bbe0020f9eedb1"
     },
     {
       "destination": "reference/proto/syntra/v1/milestone.proto",
