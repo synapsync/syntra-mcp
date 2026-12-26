@@ -376,6 +376,14 @@ message PublishedMessage {
   repeated MessageReactionSummary reactions = 19;
   repeated AttachmentDescriptor attachments = 20;
   optional string reply_to_milestone_id = 21;
+  // Server-recorded channel the author wrote the message in. Unspecified for messages sent from Syntra.
+  MessageOriginChannel origin_channel = 22;
+}
+
+enum MessageOriginChannel {
+  MESSAGE_ORIGIN_CHANNEL_UNSPECIFIED = 0;
+  MESSAGE_ORIGIN_CHANNEL_SLACK = 1;
+  MESSAGE_ORIGIN_CHANNEL_GOOGLE_CHAT = 2;
 }
 
 enum MessageReactionEmoji {
