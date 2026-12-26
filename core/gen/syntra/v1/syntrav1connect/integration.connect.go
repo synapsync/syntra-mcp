@@ -45,18 +45,44 @@ const (
 	// IntegrationServiceListIntegrationEventsProcedure is the fully-qualified name of the
 	// IntegrationService's ListIntegrationEvents RPC.
 	IntegrationServiceListIntegrationEventsProcedure = "/syntra.v1.IntegrationService/ListIntegrationEvents"
+	// IntegrationServiceBeginSlackAuthorizationProcedure is the fully-qualified name of the
+	// IntegrationService's BeginSlackAuthorization RPC.
+	IntegrationServiceBeginSlackAuthorizationProcedure = "/syntra.v1.IntegrationService/BeginSlackAuthorization"
+	// IntegrationServiceCompleteSlackAuthorizationProcedure is the fully-qualified name of the
+	// IntegrationService's CompleteSlackAuthorization RPC.
+	IntegrationServiceCompleteSlackAuthorizationProcedure = "/syntra.v1.IntegrationService/CompleteSlackAuthorization"
+	// IntegrationServiceListSlackChannelsProcedure is the fully-qualified name of the
+	// IntegrationService's ListSlackChannels RPC.
+	IntegrationServiceListSlackChannelsProcedure = "/syntra.v1.IntegrationService/ListSlackChannels"
+	// IntegrationServiceSetSlackRepliesProcedure is the fully-qualified name of the
+	// IntegrationService's SetSlackReplies RPC.
+	IntegrationServiceSetSlackRepliesProcedure = "/syntra.v1.IntegrationService/SetSlackReplies"
+	// IntegrationServiceGetMySlackLinkProcedure is the fully-qualified name of the IntegrationService's
+	// GetMySlackLink RPC.
+	IntegrationServiceGetMySlackLinkProcedure = "/syntra.v1.IntegrationService/GetMySlackLink"
 )
 
 // IntegrationServiceClient is a client for the syntra.v1.IntegrationService service.
 type IntegrationServiceClient interface {
 	ListIntegrations(context.Context, *connect.Request[v1.ListIntegrationsRequest]) (*connect.Response[v1.ListIntegrationsResponse], error)
-	// Verifies the token and channel with the provider (the channel receives a short connection notice), stores the
-	// sealed token and leaves the integration disabled. Replacing the configuration disables a running integration.
+	// Verifies the target with the provider (it receives a short connection notice), stores the configuration and leaves
+	// the integration disabled. Replacing the configuration disables a running integration.
 	ConnectIntegration(context.Context, *connect.Request[v1.ConnectIntegrationRequest]) (*connect.Response[v1.ConnectIntegrationResponse], error)
 	// Enabling starts a new forward-only period at the current time; events during a pause or review are omitted.
 	SetIntegrationEnabled(context.Context, *connect.Request[v1.SetIntegrationEnabledRequest]) (*connect.Response[v1.SetIntegrationEnabledResponse], error)
 	// Newest first by per-integration sequence (bigint carried as a decimal string in JSON).
 	ListIntegrationEvents(context.Context, *connect.Request[v1.ListIntegrationEventsRequest]) (*connect.Response[v1.ListIntegrationEventsResponse], error)
+	// Returns the Slack page where the caller authorizes the app (CONNECT, administrators) or proves their own Slack
+	// identity (LINK, any member of a workspace connected to Slack). Slack returns a code and state to /slack/oauth.
+	BeginSlackAuthorization(context.Context, *connect.Request[v1.BeginSlackAuthorizationRequest]) (*connect.Response[v1.BeginSlackAuthorizationResponse], error)
+	// Finishes the authorization the same person started at most ten minutes earlier. A state works once.
+	CompleteSlackAuthorization(context.Context, *connect.Request[v1.CompleteSlackAuthorizationRequest]) (*connect.Response[v1.CompleteSlackAuthorizationResponse], error)
+	// Channels that the person who connected Slack belongs to and the app can see, by name.
+	ListSlackChannels(context.Context, *connect.Request[v1.ListSlackChannelsRequest]) (*connect.Response[v1.ListSlackChannelsResponse], error)
+	// Turns on or off recording thread replies and mentions written in the connected Slack channel.
+	SetSlackReplies(context.Context, *connect.Request[v1.SetSlackRepliesRequest]) (*connect.Response[v1.SetSlackRepliesResponse], error)
+	// Whether the caller's own Slack account is linked in this workspace. Any member.
+	GetMySlackLink(context.Context, *connect.Request[v1.GetMySlackLinkRequest]) (*connect.Response[v1.GetMySlackLinkResponse], error)
 }
 
 // NewIntegrationServiceClient constructs a client for the syntra.v1.IntegrationService service. By
@@ -94,15 +120,50 @@ func NewIntegrationServiceClient(httpClient connect.HTTPClient, baseURL string, 
 			connect.WithSchema(integrationServiceMethods.ByName("ListIntegrationEvents")),
 			connect.WithClientOptions(opts...),
 		),
+		beginSlackAuthorization: connect.NewClient[v1.BeginSlackAuthorizationRequest, v1.BeginSlackAuthorizationResponse](
+			httpClient,
+			baseURL+IntegrationServiceBeginSlackAuthorizationProcedure,
+			connect.WithSchema(integrationServiceMethods.ByName("BeginSlackAuthorization")),
+			connect.WithClientOptions(opts...),
+		),
+		completeSlackAuthorization: connect.NewClient[v1.CompleteSlackAuthorizationRequest, v1.CompleteSlackAuthorizationResponse](
+			httpClient,
+			baseURL+IntegrationServiceCompleteSlackAuthorizationProcedure,
+			connect.WithSchema(integrationServiceMethods.ByName("CompleteSlackAuthorization")),
+			connect.WithClientOptions(opts...),
+		),
+		listSlackChannels: connect.NewClient[v1.ListSlackChannelsRequest, v1.ListSlackChannelsResponse](
+			httpClient,
+			baseURL+IntegrationServiceListSlackChannelsProcedure,
+			connect.WithSchema(integrationServiceMethods.ByName("ListSlackChannels")),
+			connect.WithClientOptions(opts...),
+		),
+		setSlackReplies: connect.NewClient[v1.SetSlackRepliesRequest, v1.SetSlackRepliesResponse](
+			httpClient,
+			baseURL+IntegrationServiceSetSlackRepliesProcedure,
+			connect.WithSchema(integrationServiceMethods.ByName("SetSlackReplies")),
+			connect.WithClientOptions(opts...),
+		),
+		getMySlackLink: connect.NewClient[v1.GetMySlackLinkRequest, v1.GetMySlackLinkResponse](
+			httpClient,
+			baseURL+IntegrationServiceGetMySlackLinkProcedure,
+			connect.WithSchema(integrationServiceMethods.ByName("GetMySlackLink")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // integrationServiceClient implements IntegrationServiceClient.
 type integrationServiceClient struct {
-	listIntegrations      *connect.Client[v1.ListIntegrationsRequest, v1.ListIntegrationsResponse]
-	connectIntegration    *connect.Client[v1.ConnectIntegrationRequest, v1.ConnectIntegrationResponse]
-	setIntegrationEnabled *connect.Client[v1.SetIntegrationEnabledRequest, v1.SetIntegrationEnabledResponse]
-	listIntegrationEvents *connect.Client[v1.ListIntegrationEventsRequest, v1.ListIntegrationEventsResponse]
+	listIntegrations           *connect.Client[v1.ListIntegrationsRequest, v1.ListIntegrationsResponse]
+	connectIntegration         *connect.Client[v1.ConnectIntegrationRequest, v1.ConnectIntegrationResponse]
+	setIntegrationEnabled      *connect.Client[v1.SetIntegrationEnabledRequest, v1.SetIntegrationEnabledResponse]
+	listIntegrationEvents      *connect.Client[v1.ListIntegrationEventsRequest, v1.ListIntegrationEventsResponse]
+	beginSlackAuthorization    *connect.Client[v1.BeginSlackAuthorizationRequest, v1.BeginSlackAuthorizationResponse]
+	completeSlackAuthorization *connect.Client[v1.CompleteSlackAuthorizationRequest, v1.CompleteSlackAuthorizationResponse]
+	listSlackChannels          *connect.Client[v1.ListSlackChannelsRequest, v1.ListSlackChannelsResponse]
+	setSlackReplies            *connect.Client[v1.SetSlackRepliesRequest, v1.SetSlackRepliesResponse]
+	getMySlackLink             *connect.Client[v1.GetMySlackLinkRequest, v1.GetMySlackLinkResponse]
 }
 
 // ListIntegrations calls syntra.v1.IntegrationService.ListIntegrations.
@@ -125,16 +186,52 @@ func (c *integrationServiceClient) ListIntegrationEvents(ctx context.Context, re
 	return c.listIntegrationEvents.CallUnary(ctx, req)
 }
 
+// BeginSlackAuthorization calls syntra.v1.IntegrationService.BeginSlackAuthorization.
+func (c *integrationServiceClient) BeginSlackAuthorization(ctx context.Context, req *connect.Request[v1.BeginSlackAuthorizationRequest]) (*connect.Response[v1.BeginSlackAuthorizationResponse], error) {
+	return c.beginSlackAuthorization.CallUnary(ctx, req)
+}
+
+// CompleteSlackAuthorization calls syntra.v1.IntegrationService.CompleteSlackAuthorization.
+func (c *integrationServiceClient) CompleteSlackAuthorization(ctx context.Context, req *connect.Request[v1.CompleteSlackAuthorizationRequest]) (*connect.Response[v1.CompleteSlackAuthorizationResponse], error) {
+	return c.completeSlackAuthorization.CallUnary(ctx, req)
+}
+
+// ListSlackChannels calls syntra.v1.IntegrationService.ListSlackChannels.
+func (c *integrationServiceClient) ListSlackChannels(ctx context.Context, req *connect.Request[v1.ListSlackChannelsRequest]) (*connect.Response[v1.ListSlackChannelsResponse], error) {
+	return c.listSlackChannels.CallUnary(ctx, req)
+}
+
+// SetSlackReplies calls syntra.v1.IntegrationService.SetSlackReplies.
+func (c *integrationServiceClient) SetSlackReplies(ctx context.Context, req *connect.Request[v1.SetSlackRepliesRequest]) (*connect.Response[v1.SetSlackRepliesResponse], error) {
+	return c.setSlackReplies.CallUnary(ctx, req)
+}
+
+// GetMySlackLink calls syntra.v1.IntegrationService.GetMySlackLink.
+func (c *integrationServiceClient) GetMySlackLink(ctx context.Context, req *connect.Request[v1.GetMySlackLinkRequest]) (*connect.Response[v1.GetMySlackLinkResponse], error) {
+	return c.getMySlackLink.CallUnary(ctx, req)
+}
+
 // IntegrationServiceHandler is an implementation of the syntra.v1.IntegrationService service.
 type IntegrationServiceHandler interface {
 	ListIntegrations(context.Context, *connect.Request[v1.ListIntegrationsRequest]) (*connect.Response[v1.ListIntegrationsResponse], error)
-	// Verifies the token and channel with the provider (the channel receives a short connection notice), stores the
-	// sealed token and leaves the integration disabled. Replacing the configuration disables a running integration.
+	// Verifies the target with the provider (it receives a short connection notice), stores the configuration and leaves
+	// the integration disabled. Replacing the configuration disables a running integration.
 	ConnectIntegration(context.Context, *connect.Request[v1.ConnectIntegrationRequest]) (*connect.Response[v1.ConnectIntegrationResponse], error)
 	// Enabling starts a new forward-only period at the current time; events during a pause or review are omitted.
 	SetIntegrationEnabled(context.Context, *connect.Request[v1.SetIntegrationEnabledRequest]) (*connect.Response[v1.SetIntegrationEnabledResponse], error)
 	// Newest first by per-integration sequence (bigint carried as a decimal string in JSON).
 	ListIntegrationEvents(context.Context, *connect.Request[v1.ListIntegrationEventsRequest]) (*connect.Response[v1.ListIntegrationEventsResponse], error)
+	// Returns the Slack page where the caller authorizes the app (CONNECT, administrators) or proves their own Slack
+	// identity (LINK, any member of a workspace connected to Slack). Slack returns a code and state to /slack/oauth.
+	BeginSlackAuthorization(context.Context, *connect.Request[v1.BeginSlackAuthorizationRequest]) (*connect.Response[v1.BeginSlackAuthorizationResponse], error)
+	// Finishes the authorization the same person started at most ten minutes earlier. A state works once.
+	CompleteSlackAuthorization(context.Context, *connect.Request[v1.CompleteSlackAuthorizationRequest]) (*connect.Response[v1.CompleteSlackAuthorizationResponse], error)
+	// Channels that the person who connected Slack belongs to and the app can see, by name.
+	ListSlackChannels(context.Context, *connect.Request[v1.ListSlackChannelsRequest]) (*connect.Response[v1.ListSlackChannelsResponse], error)
+	// Turns on or off recording thread replies and mentions written in the connected Slack channel.
+	SetSlackReplies(context.Context, *connect.Request[v1.SetSlackRepliesRequest]) (*connect.Response[v1.SetSlackRepliesResponse], error)
+	// Whether the caller's own Slack account is linked in this workspace. Any member.
+	GetMySlackLink(context.Context, *connect.Request[v1.GetMySlackLinkRequest]) (*connect.Response[v1.GetMySlackLinkResponse], error)
 }
 
 // NewIntegrationServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -168,6 +265,36 @@ func NewIntegrationServiceHandler(svc IntegrationServiceHandler, opts ...connect
 		connect.WithSchema(integrationServiceMethods.ByName("ListIntegrationEvents")),
 		connect.WithHandlerOptions(opts...),
 	)
+	integrationServiceBeginSlackAuthorizationHandler := connect.NewUnaryHandler(
+		IntegrationServiceBeginSlackAuthorizationProcedure,
+		svc.BeginSlackAuthorization,
+		connect.WithSchema(integrationServiceMethods.ByName("BeginSlackAuthorization")),
+		connect.WithHandlerOptions(opts...),
+	)
+	integrationServiceCompleteSlackAuthorizationHandler := connect.NewUnaryHandler(
+		IntegrationServiceCompleteSlackAuthorizationProcedure,
+		svc.CompleteSlackAuthorization,
+		connect.WithSchema(integrationServiceMethods.ByName("CompleteSlackAuthorization")),
+		connect.WithHandlerOptions(opts...),
+	)
+	integrationServiceListSlackChannelsHandler := connect.NewUnaryHandler(
+		IntegrationServiceListSlackChannelsProcedure,
+		svc.ListSlackChannels,
+		connect.WithSchema(integrationServiceMethods.ByName("ListSlackChannels")),
+		connect.WithHandlerOptions(opts...),
+	)
+	integrationServiceSetSlackRepliesHandler := connect.NewUnaryHandler(
+		IntegrationServiceSetSlackRepliesProcedure,
+		svc.SetSlackReplies,
+		connect.WithSchema(integrationServiceMethods.ByName("SetSlackReplies")),
+		connect.WithHandlerOptions(opts...),
+	)
+	integrationServiceGetMySlackLinkHandler := connect.NewUnaryHandler(
+		IntegrationServiceGetMySlackLinkProcedure,
+		svc.GetMySlackLink,
+		connect.WithSchema(integrationServiceMethods.ByName("GetMySlackLink")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/syntra.v1.IntegrationService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case IntegrationServiceListIntegrationsProcedure:
@@ -178,6 +305,16 @@ func NewIntegrationServiceHandler(svc IntegrationServiceHandler, opts ...connect
 			integrationServiceSetIntegrationEnabledHandler.ServeHTTP(w, r)
 		case IntegrationServiceListIntegrationEventsProcedure:
 			integrationServiceListIntegrationEventsHandler.ServeHTTP(w, r)
+		case IntegrationServiceBeginSlackAuthorizationProcedure:
+			integrationServiceBeginSlackAuthorizationHandler.ServeHTTP(w, r)
+		case IntegrationServiceCompleteSlackAuthorizationProcedure:
+			integrationServiceCompleteSlackAuthorizationHandler.ServeHTTP(w, r)
+		case IntegrationServiceListSlackChannelsProcedure:
+			integrationServiceListSlackChannelsHandler.ServeHTTP(w, r)
+		case IntegrationServiceSetSlackRepliesProcedure:
+			integrationServiceSetSlackRepliesHandler.ServeHTTP(w, r)
+		case IntegrationServiceGetMySlackLinkProcedure:
+			integrationServiceGetMySlackLinkHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -201,4 +338,24 @@ func (UnimplementedIntegrationServiceHandler) SetIntegrationEnabled(context.Cont
 
 func (UnimplementedIntegrationServiceHandler) ListIntegrationEvents(context.Context, *connect.Request[v1.ListIntegrationEventsRequest]) (*connect.Response[v1.ListIntegrationEventsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.IntegrationService.ListIntegrationEvents is not implemented"))
+}
+
+func (UnimplementedIntegrationServiceHandler) BeginSlackAuthorization(context.Context, *connect.Request[v1.BeginSlackAuthorizationRequest]) (*connect.Response[v1.BeginSlackAuthorizationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.IntegrationService.BeginSlackAuthorization is not implemented"))
+}
+
+func (UnimplementedIntegrationServiceHandler) CompleteSlackAuthorization(context.Context, *connect.Request[v1.CompleteSlackAuthorizationRequest]) (*connect.Response[v1.CompleteSlackAuthorizationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.IntegrationService.CompleteSlackAuthorization is not implemented"))
+}
+
+func (UnimplementedIntegrationServiceHandler) ListSlackChannels(context.Context, *connect.Request[v1.ListSlackChannelsRequest]) (*connect.Response[v1.ListSlackChannelsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.IntegrationService.ListSlackChannels is not implemented"))
+}
+
+func (UnimplementedIntegrationServiceHandler) SetSlackReplies(context.Context, *connect.Request[v1.SetSlackRepliesRequest]) (*connect.Response[v1.SetSlackRepliesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.IntegrationService.SetSlackReplies is not implemented"))
+}
+
+func (UnimplementedIntegrationServiceHandler) GetMySlackLink(context.Context, *connect.Request[v1.GetMySlackLinkRequest]) (*connect.Response[v1.GetMySlackLinkResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("syntra.v1.IntegrationService.GetMySlackLink is not implemented"))
 }
