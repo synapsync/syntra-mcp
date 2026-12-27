@@ -272,6 +272,9 @@ message Thread {
   uint32 pending_milestone_step_count = 35;
   // GetThread and published ListThreads: count of open work-tree branches visible to the caller.
   uint32 open_branch_count = 36;
+  // GetThread only: how many attachments belong to non-deleted published messages in this thread.
+  // Zero everywhere else.
+  uint64 attachment_count = 37;
 }
 
 // Immutable external context, independent of published messages and receipts.
@@ -376,6 +379,14 @@ message PublishedMessage {
   repeated MessageReactionSummary reactions = 19;
   repeated AttachmentDescriptor attachments = 20;
   optional string reply_to_milestone_id = 21;
+  // Server-recorded channel the author wrote the message in. Unspecified for messages sent from Syntra.
+  MessageOriginChannel origin_channel = 22;
+}
+
+enum MessageOriginChannel {
+  MESSAGE_ORIGIN_CHANNEL_UNSPECIFIED = 0;
+  MESSAGE_ORIGIN_CHANNEL_SLACK = 1;
+  MESSAGE_ORIGIN_CHANNEL_GOOGLE_CHAT = 2;
 }
 
 enum MessageReactionEmoji {
