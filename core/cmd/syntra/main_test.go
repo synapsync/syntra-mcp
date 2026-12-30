@@ -195,17 +195,6 @@ func (f *cliFixture) Disconnect(_ context.Context, _ *connect.Request[v1.Disconn
 	return connect.NewResponse(&v1.DisconnectResponse{Connection: q}), nil
 }
 
-func buildCLI(t *testing.T) string {
-	t.Helper()
-	root := t.TempDir()
-	bin := root + "/syntra"
-	cmd := exec.Command("go", "build", "-o", bin, ".")
-	cmd.Env = append(fixtureEnvironment(), "XDG_CONFIG_HOME="+root)
-	if out, e := cmd.CombinedOutput(); e != nil {
-		t.Fatalf("CLI build failed: %v %s", e, out)
-	}
-	return bin
-}
 func (f *cliFixture) args() []string {
 	return []string{"login", "--method", "otp", "--profile-dir", f.dir, "--api", f.server.URL, "--lifetime-seconds", "300", "--timeout", "20s"}
 }
@@ -772,18 +761,6 @@ func TestCompiledCLIHumanTTYAndProcessRecovery(t *testing.T) {
 		}
 		assertRedacted(t, q.output, nil)
 	})
-}
-
-// Omit inherited HOME rather than reassigning a system variable. All app
-// profiles and Go caches/configuration are explicitly owned fixture paths.
-func fixtureEnvironment() []string {
-	var env []string
-	for _, value := range os.Environ() {
-		if !strings.HasPrefix(value, "HOME=") && !strings.HasPrefix(value, "XDG_CONFIG_HOME=") {
-			env = append(env, value)
-		}
-	}
-	return env
 }
 
 // This is an expected-failure harness probe, not a fabricated output slice. A

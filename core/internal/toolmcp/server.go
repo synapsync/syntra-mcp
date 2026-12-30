@@ -243,6 +243,8 @@ func handle(parent context.Context, cfg Config, name string, raw json.RawMessage
 			rawJSON, e = toolclient.MarshalReferencesJSON(page)
 			out = json.RawMessage(rawJSON)
 		}
+	case "catch_up":
+		out, e = app.GetThreadCatchUp(ctx, args.catchUp)
 	case "decisions":
 		out, e = app.Decisions(ctx, args.decisionQuery())
 	case "record-decision":
@@ -364,6 +366,7 @@ type arguments struct {
 	path                                                                       string
 	maxBytes                                                                   int
 	fork                                                                       *v1.ForkThreadRequest
+	catchUp                                                                    *v1.GetThreadCatchUpRequest
 	participants                                                               *v1.ForkParticipantSelection
 	title                                                                      string
 	workspace, project, team, recipient, thread, member, view, base, requestID string
@@ -404,6 +407,9 @@ func decodeArgs(name string, raw json.RawMessage) (arguments, error) {
 		// Routing is validated below.
 	case "references":
 		optional = []string{"direction", "limit", "cursor"}
+	case "catch_up":
+		required = []string{"workspace_id", "thread_id"}
+		optional = []string{"since_message_id"}
 	case "messages":
 		optional = []string{"view"}
 	case "publish", "reply":
@@ -508,6 +514,24 @@ func decodeArgs(name string, raw json.RawMessage) (arguments, error) {
 	m, e := object(raw, required, optional)
 	if e != nil {
 		return a, e
+	}
+	if name == "catch_up" {
+		q := &v1.GetThreadCatchUpRequest{}
+		for key, dest := range map[string]*string{"workspace_id": &q.WorkspaceId, "thread_id": &q.ThreadId} {
+			*dest, e = text(m, key, true)
+			if e != nil {
+				return a, e
+			}
+		}
+		if _, present := m["since_message_id"]; present {
+			since, err := text(m, "since_message_id", true)
+			if err != nil {
+				return a, err
+			}
+			q.SinceMessageId = &since
+		}
+		a.catchUp = q
+		return a, toolclient.ValidateCatchUpRequest(q)
 	}
 	if _, hasLink := m["link"]; hasLink {
 		a.link, e = text(m, "link", true)

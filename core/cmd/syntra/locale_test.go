@@ -69,7 +69,7 @@ func TestCompiledLocaleKeepsJSONErrorsEnglish(t *testing.T) {
 	}{
 		{[]string{"threads", "--bogus"}, "invalid or missing option"},
 		{[]string{"threads", "--help"}, "Uso:"},
-		{[]string{"login", "--method", "invalid"}, "El método"},
+		{[]string{"login", "--profile-dir", t.TempDir(), "--method", "invalid"}, "El método"},
 	} {
 		cmd := exec.Command(binary, tc.args...)
 		cmd.Env = append(fixtureEnvironment(), "SYNTRA_LOCALE=es", "XDG_CONFIG_HOME="+t.TempDir())

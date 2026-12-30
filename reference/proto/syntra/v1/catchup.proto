@@ -1,0 +1,88 @@
+syntax = "proto3";
+
+package syntra.v1;
+
+import "google/protobuf/timestamp.proto";
+import "syntra/v1/collaboration.proto";
+
+option go_package = "syntra.local/mcp/gen/syntra/v1;syntrav1";
+
+// All IDs are canonical lowercase non-nil UUIDs scoped to the workspace.
+// Missing and unreadable threads fail NotFound.
+service CatchUpService {
+  // Web member or tool connection with READ. Leaves receipts and activity unchanged.
+  rpc GetThreadCatchUp(GetThreadCatchUpRequest) returns (GetThreadCatchUpResponse);
+}
+
+message GetThreadCatchUpRequest {
+  string workspace_id = 1;
+  string thread_id = 2;
+  // Include this published message and later messages in the catch-up window.
+  // An anchor outside the requested thread fails NotFound.
+  optional string since_message_id = 3;
+}
+
+message GetThreadCatchUpResponse {
+  string thread_id = 1;
+  int32 unread_count = 2;
+  // Empty when the catch-up window has no unread messages.
+  string first_unread_message_id = 3;
+  bool recently_added = 4;
+  // True when unread_count is at least 10 or recently_added is true.
+  bool should_suggest = 5;
+  bool nothing_expected = 6;
+  repeated CatchUpExpectedItem expected_from_you = 7;
+  // At most four current decisions, with new decisions first and newest first within each group.
+  repeated CatchUpDecision decisions = 8;
+  int32 total_current_decisions = 9;
+  repeated CatchUpMilestone milestones = 10;
+  repeated CatchUpBranch branches = 11;
+}
+
+enum CatchUpExpectedKind {
+  CATCH_UP_EXPECTED_KIND_UNSPECIFIED = 0;
+  CATCH_UP_EXPECTED_KIND_PENDING_REVIEW = 1;
+  CATCH_UP_EXPECTED_KIND_MENTION = 2;
+  CATCH_UP_EXPECTED_KIND_WORK_BRANCH = 3;
+  CATCH_UP_EXPECTED_KIND_MILESTONE_STEP = 4;
+}
+
+message CatchUpExpectedItem {
+  CatchUpExpectedKind kind = 1;
+  string summary = 2;
+  string actor_user_id = 3;
+  google.protobuf.Timestamp created_at = 4;
+  oneof citation {
+    string message_id = 5;
+    string milestone_id = 6;
+    string branch_thread_id = 7;
+  }
+}
+
+message CatchUpDecision {
+  string decision_id = 1;
+  string statement = 2;
+  string confirmed_by_user_id = 3;
+  google.protobuf.Timestamp confirmed_at = 4;
+  string source_message_id = 5;
+  bool is_new = 6;
+}
+
+message CatchUpMilestone {
+  string milestone_id = 1;
+  string name = 2;
+  int32 completed_steps = 3;
+  int32 total_steps = 4;
+  string next_step_title = 5;
+  bool actionable_by_caller = 6;
+}
+
+message CatchUpBranch {
+  string branch_thread_id = 1;
+  string title = 2;
+  ThreadBranchState state = 3;
+  bool integrated = 4;
+  string synthesis = 5;
+  bool affects_caller_team = 6;
+  bool caller_participates = 7;
+}
