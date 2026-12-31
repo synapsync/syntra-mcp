@@ -37,7 +37,7 @@ const HANDOFF_TOOLS = Object.freeze([
 const EXPECTED_TOOLS = Object.freeze([
   ...HANDOFF_TOOLS, 'fork', 'ancestry', 'reply',
   'upload_attachment', 'download_attachment', 'read_attachment_text', 'delete_staged_attachment',
-  'queue-list', 'queue-complete',
+  'queue-list', 'queue-complete', 'catch_up',
   'references', 'branches', 'create-branch', 'decisions', 'record-decision', 'withdraw-decision', 'publish-milestone', 'milestones', 'complete-milestone-step', 'reopen-milestone-step',
 ]);
 const EXPECTED_EMPTY_PROFILE_ERROR = /No Syntra connection\. Run: syntra login/;
