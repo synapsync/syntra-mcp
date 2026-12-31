@@ -114,6 +114,11 @@ func (c *Client) Threads() syntrav1connect.ThreadServiceClient {
 	return syntrav1connect.NewThreadServiceClient(c, c.origin, RPCOptions()...)
 }
 
+// CatchUp returns a bounded unary client for the read-only CatchUpService.
+func (c *Client) CatchUp() syntrav1connect.CatchUpServiceClient {
+	return syntrav1connect.NewCatchUpServiceClient(c, c.origin, RPCOptions()...)
+}
+
 // Workspaces returns a bounded unary client for WorkspaceService read RPCs.
 func (c *Client) Workspaces() syntrav1connect.WorkspaceServiceClient {
 	return syntrav1connect.NewWorkspaceServiceClient(c, c.origin, RPCOptions()...)

@@ -3,17 +3,29 @@ package syntra.v1;
 import "google/protobuf/timestamp.proto";
 option go_package = "syntra.local/mcp/gen/syntra/v1;syntrav1";
 // Workspace administrators manage outbound integrations (kinds: a Slack mirror and a Google Chat mirror of published threads).
-// Human administration only: agents and tool connections have no access. The bot token is write-only: it is
-// accepted by ConnectIntegration and never returned by any call. A workspace has at most one integration per kind.
+// Human use only: agents and tool connections have no access. Everything needs a workspace administrator except linking
+// one's own Slack account. A Google Chat key is write-only: ConnectIntegration accepts it and no call returns it.
+// Slack takes no credential: the workspace authorizes the official Syntra app. At most one integration per kind.
 service IntegrationService {
   rpc ListIntegrations(ListIntegrationsRequest) returns (ListIntegrationsResponse);
-  // Verifies the token and channel with the provider (the channel receives a short connection notice), stores the
-  // sealed token and leaves the integration disabled. Replacing the configuration disables a running integration.
+  // Verifies the target with the provider (it receives a short connection notice), stores the configuration and leaves
+  // the integration disabled. Replacing the configuration disables a running integration.
   rpc ConnectIntegration(ConnectIntegrationRequest) returns (ConnectIntegrationResponse);
   // Enabling starts a new forward-only period at the current time; events during a pause or review are omitted.
   rpc SetIntegrationEnabled(SetIntegrationEnabledRequest) returns (SetIntegrationEnabledResponse);
   // Newest first by per-integration sequence (bigint carried as a decimal string in JSON).
   rpc ListIntegrationEvents(ListIntegrationEventsRequest) returns (ListIntegrationEventsResponse);
+  // Returns the Slack page where the caller authorizes the app (CONNECT, administrators) or proves their own Slack
+  // identity (LINK, any member of a workspace connected to Slack). Slack returns a code and state to /slack/oauth.
+  rpc BeginSlackAuthorization(BeginSlackAuthorizationRequest) returns (BeginSlackAuthorizationResponse);
+  // Finishes the authorization the same person started at most ten minutes earlier. A state works once.
+  rpc CompleteSlackAuthorization(CompleteSlackAuthorizationRequest) returns (CompleteSlackAuthorizationResponse);
+  // Channels that the person who connected Slack belongs to and the app can see, by name.
+  rpc ListSlackChannels(ListSlackChannelsRequest) returns (ListSlackChannelsResponse);
+  // Turns on or off recording thread replies and mentions written in the connected Slack channel.
+  rpc SetSlackReplies(SetSlackRepliesRequest) returns (SetSlackRepliesResponse);
+  // Whether the caller's own Slack account is linked in this workspace. Any member.
+  rpc GetMySlackLink(GetMySlackLinkRequest) returns (GetMySlackLinkResponse);
 }
 enum IntegrationKind { INTEGRATION_KIND_UNSPECIFIED = 0; INTEGRATION_KIND_SLACK = 1; INTEGRATION_KIND_GOOGLE_CHAT = 2; }
 enum IntegrationState { INTEGRATION_STATE_UNSPECIFIED = 0; INTEGRATION_STATE_ACTIVE = 1; INTEGRATION_STATE_NEEDS_REVIEW = 2; INTEGRATION_STATE_DISABLED = 3; }
@@ -23,15 +35,21 @@ message Integration {
   string channel_ref = 3;
   IntegrationState state = 4;
   google.protobuf.Timestamp activated_at = 5;
+  // The integration has a usable credential: its own sealed key, or a live authorization of the Slack app.
   bool token_set = 6;
   google.protobuf.Timestamp token_verified_at = 7;
   int64 revision = 8;
   google.protobuf.Timestamp created_at = 9;
   google.protobuf.Timestamp updated_at = 10;
+  // Slack only: the channel name when it was chosen, its Slack workspace, and whether replies are recorded.
+  string channel_name = 11;
+  string slack_team_name = 12;
+  bool replies_enabled = 13;
 }
 message IntegrationEvent {
   int64 sequence = 1;
-  // configured, token_replaced, enabled, disabled, review_required, delivery_sent, delivery_failed, delivery_dropped, gap.
+  // configured, token_replaced, enabled, disabled, review_required, delivery_sent, delivery_failed, delivery_dropped, gap,
+  // replies_enabled, replies_disabled.
   string kind = 2;
   string actor_user_id = 3;
   string event_id = 4;
@@ -47,9 +65,16 @@ message IntegrationEvent {
   bool initial_message = 11;
 }
 message ListIntegrationsRequest { string workspace_id = 1; }
-message ListIntegrationsResponse { repeated Integration integrations = 1; }
-// channel_ref is the provider target: a Slack channel id or a Google Chat space id. bot_token is the write-only
-// provider credential: a Slack bot token or the JSON content of a Google service-account key.
+// The Slack workspace this Syntra workspace authorized. active is false once the app was removed from Slack.
+message SlackConnection { string team_name = 1; bool active = 2; google.protobuf.Timestamp connected_at = 3; }
+message ListIntegrationsResponse {
+  repeated Integration integrations = 1;
+  // This server has the official Slack app configured.
+  bool slack_available = 2;
+  SlackConnection slack_connection = 3;
+}
+// channel_ref is the provider target: a channel id from ListSlackChannels or a Google Chat space id. bot_token is the
+// write-only JSON content of a Google service-account key, and must be empty for Slack.
 // expected_revision is 0 to create and the current revision to replace.
 message ConnectIntegrationRequest { string workspace_id = 1; IntegrationKind kind = 2; string channel_ref = 3; string bot_token = 4; int64 expected_revision = 5; }
 message ConnectIntegrationResponse { Integration integration = 1; }
@@ -57,3 +82,17 @@ message SetIntegrationEnabledRequest { string workspace_id = 1; string integrati
 message SetIntegrationEnabledResponse { Integration integration = 1; }
 message ListIntegrationEventsRequest { string workspace_id = 1; string integration_id = 2; int64 before_sequence = 3; int32 page_size = 4; }
 message ListIntegrationEventsResponse { repeated IntegrationEvent events = 1; int64 next_before_sequence = 2; }
+enum SlackAuthorizationPurpose { SLACK_AUTHORIZATION_PURPOSE_UNSPECIFIED = 0; SLACK_AUTHORIZATION_PURPOSE_CONNECT = 1; SLACK_AUTHORIZATION_PURPOSE_LINK = 2; }
+message BeginSlackAuthorizationRequest { string workspace_id = 1; SlackAuthorizationPurpose purpose = 2; }
+message BeginSlackAuthorizationResponse { string authorize_url = 1; }
+message CompleteSlackAuthorizationRequest { string code = 1; string state = 2; }
+// account_linked: the caller's Slack account is linked in this workspace after the call.
+message CompleteSlackAuthorizationResponse { string workspace_id = 1; SlackAuthorizationPurpose purpose = 2; string team_name = 3; bool account_linked = 4; }
+message SlackChannel { string id = 1; string name = 2; bool private = 3; }
+message ListSlackChannelsRequest { string workspace_id = 1; }
+message ListSlackChannelsResponse { repeated SlackChannel channels = 1; }
+message SetSlackRepliesRequest { string workspace_id = 1; string integration_id = 2; bool enabled = 3; int64 expected_revision = 4; }
+message SetSlackRepliesResponse { Integration integration = 1; }
+message GetMySlackLinkRequest { string workspace_id = 1; }
+// available: the workspace has a live Slack authorization, so linking can start.
+message GetMySlackLinkResponse { bool available = 1; bool linked = 2; string team_name = 3; }

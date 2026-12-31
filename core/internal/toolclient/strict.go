@@ -12,6 +12,16 @@ import (
 // accept duplicate keys, or erase null presence. Domain oneofs/known keys remain
 // the frozen content decoder's responsibility.
 func ValidateRawObject(raw []byte, maxBytes int) error {
+	return validateRawObject(raw, maxBytes, false)
+}
+
+// ValidateNullableRawObject preserves null tokens for callers that report them
+// as input errors after validating the enclosing object.
+func ValidateNullableRawObject(raw []byte, maxBytes int) error {
+	return validateRawObject(raw, maxBytes, true)
+}
+
+func validateRawObject(raw []byte, maxBytes int, allowNull bool) error {
 	if len(raw) > maxBytes || !utf8.Valid(raw) || !json.Valid(raw) || !validEscapedUnicode(raw) {
 		return ErrProfile
 	}
@@ -20,7 +30,7 @@ func ValidateRawObject(raw []byte, maxBytes int) error {
 		return ErrProfile
 	}
 	d := json.NewDecoder(bytes.NewReader(raw))
-	if uniqueJSON(d) != nil {
+	if uniqueJSONValue(d, allowNull) != nil {
 		return ErrProfile
 	}
 	if _, e := d.Token(); e != io.EOF {

@@ -123,20 +123,74 @@ func (IntegrationState) EnumDescriptor() ([]byte, []int) {
 	return file_syntra_v1_integration_proto_rawDescGZIP(), []int{1}
 }
 
+type SlackAuthorizationPurpose int32
+
+const (
+	SlackAuthorizationPurpose_SLACK_AUTHORIZATION_PURPOSE_UNSPECIFIED SlackAuthorizationPurpose = 0
+	SlackAuthorizationPurpose_SLACK_AUTHORIZATION_PURPOSE_CONNECT     SlackAuthorizationPurpose = 1
+	SlackAuthorizationPurpose_SLACK_AUTHORIZATION_PURPOSE_LINK        SlackAuthorizationPurpose = 2
+)
+
+// Enum value maps for SlackAuthorizationPurpose.
+var (
+	SlackAuthorizationPurpose_name = map[int32]string{
+		0: "SLACK_AUTHORIZATION_PURPOSE_UNSPECIFIED",
+		1: "SLACK_AUTHORIZATION_PURPOSE_CONNECT",
+		2: "SLACK_AUTHORIZATION_PURPOSE_LINK",
+	}
+	SlackAuthorizationPurpose_value = map[string]int32{
+		"SLACK_AUTHORIZATION_PURPOSE_UNSPECIFIED": 0,
+		"SLACK_AUTHORIZATION_PURPOSE_CONNECT":     1,
+		"SLACK_AUTHORIZATION_PURPOSE_LINK":        2,
+	}
+)
+
+func (x SlackAuthorizationPurpose) Enum() *SlackAuthorizationPurpose {
+	p := new(SlackAuthorizationPurpose)
+	*p = x
+	return p
+}
+
+func (x SlackAuthorizationPurpose) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (SlackAuthorizationPurpose) Descriptor() protoreflect.EnumDescriptor {
+	return file_syntra_v1_integration_proto_enumTypes[2].Descriptor()
+}
+
+func (SlackAuthorizationPurpose) Type() protoreflect.EnumType {
+	return &file_syntra_v1_integration_proto_enumTypes[2]
+}
+
+func (x SlackAuthorizationPurpose) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use SlackAuthorizationPurpose.Descriptor instead.
+func (SlackAuthorizationPurpose) EnumDescriptor() ([]byte, []int) {
+	return file_syntra_v1_integration_proto_rawDescGZIP(), []int{2}
+}
+
 type Integration struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	Id              string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Kind            IntegrationKind        `protobuf:"varint,2,opt,name=kind,proto3,enum=syntra.v1.IntegrationKind" json:"kind,omitempty"`
-	ChannelRef      string                 `protobuf:"bytes,3,opt,name=channel_ref,json=channelRef,proto3" json:"channel_ref,omitempty"`
-	State           IntegrationState       `protobuf:"varint,4,opt,name=state,proto3,enum=syntra.v1.IntegrationState" json:"state,omitempty"`
-	ActivatedAt     *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=activated_at,json=activatedAt,proto3" json:"activated_at,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Id          string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Kind        IntegrationKind        `protobuf:"varint,2,opt,name=kind,proto3,enum=syntra.v1.IntegrationKind" json:"kind,omitempty"`
+	ChannelRef  string                 `protobuf:"bytes,3,opt,name=channel_ref,json=channelRef,proto3" json:"channel_ref,omitempty"`
+	State       IntegrationState       `protobuf:"varint,4,opt,name=state,proto3,enum=syntra.v1.IntegrationState" json:"state,omitempty"`
+	ActivatedAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=activated_at,json=activatedAt,proto3" json:"activated_at,omitempty"`
+	// The integration has a usable credential: its own sealed key, or a live authorization of the Slack app.
 	TokenSet        bool                   `protobuf:"varint,6,opt,name=token_set,json=tokenSet,proto3" json:"token_set,omitempty"`
 	TokenVerifiedAt *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=token_verified_at,json=tokenVerifiedAt,proto3" json:"token_verified_at,omitempty"`
 	Revision        int64                  `protobuf:"varint,8,opt,name=revision,proto3" json:"revision,omitempty"`
 	CreatedAt       *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	UpdatedAt       *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Slack only: the channel name when it was chosen, its Slack workspace, and whether replies are recorded.
+	ChannelName    string `protobuf:"bytes,11,opt,name=channel_name,json=channelName,proto3" json:"channel_name,omitempty"`
+	SlackTeamName  string `protobuf:"bytes,12,opt,name=slack_team_name,json=slackTeamName,proto3" json:"slack_team_name,omitempty"`
+	RepliesEnabled bool   `protobuf:"varint,13,opt,name=replies_enabled,json=repliesEnabled,proto3" json:"replies_enabled,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *Integration) Reset() {
@@ -239,10 +293,32 @@ func (x *Integration) GetUpdatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *Integration) GetChannelName() string {
+	if x != nil {
+		return x.ChannelName
+	}
+	return ""
+}
+
+func (x *Integration) GetSlackTeamName() string {
+	if x != nil {
+		return x.SlackTeamName
+	}
+	return ""
+}
+
+func (x *Integration) GetRepliesEnabled() bool {
+	if x != nil {
+		return x.RepliesEnabled
+	}
+	return false
+}
+
 type IntegrationEvent struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Sequence int64                  `protobuf:"varint,1,opt,name=sequence,proto3" json:"sequence,omitempty"`
-	// configured, token_replaced, enabled, disabled, review_required, delivery_sent, delivery_failed, delivery_dropped, gap.
+	// configured, token_replaced, enabled, disabled, review_required, delivery_sent, delivery_failed, delivery_dropped, gap,
+	// replies_enabled, replies_disabled.
 	Kind        string                 `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
 	ActorUserId string                 `protobuf:"bytes,3,opt,name=actor_user_id,json=actorUserId,proto3" json:"actor_user_id,omitempty"`
 	EventId     string                 `protobuf:"bytes,4,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
@@ -411,16 +487,80 @@ func (x *ListIntegrationsRequest) GetWorkspaceId() string {
 	return ""
 }
 
-type ListIntegrationsResponse struct {
+// The Slack workspace this Syntra workspace authorized. active is false once the app was removed from Slack.
+type SlackConnection struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Integrations  []*Integration         `protobuf:"bytes,1,rep,name=integrations,proto3" json:"integrations,omitempty"`
+	TeamName      string                 `protobuf:"bytes,1,opt,name=team_name,json=teamName,proto3" json:"team_name,omitempty"`
+	Active        bool                   `protobuf:"varint,2,opt,name=active,proto3" json:"active,omitempty"`
+	ConnectedAt   *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=connected_at,json=connectedAt,proto3" json:"connected_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
+func (x *SlackConnection) Reset() {
+	*x = SlackConnection{}
+	mi := &file_syntra_v1_integration_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SlackConnection) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SlackConnection) ProtoMessage() {}
+
+func (x *SlackConnection) ProtoReflect() protoreflect.Message {
+	mi := &file_syntra_v1_integration_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SlackConnection.ProtoReflect.Descriptor instead.
+func (*SlackConnection) Descriptor() ([]byte, []int) {
+	return file_syntra_v1_integration_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *SlackConnection) GetTeamName() string {
+	if x != nil {
+		return x.TeamName
+	}
+	return ""
+}
+
+func (x *SlackConnection) GetActive() bool {
+	if x != nil {
+		return x.Active
+	}
+	return false
+}
+
+func (x *SlackConnection) GetConnectedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ConnectedAt
+	}
+	return nil
+}
+
+type ListIntegrationsResponse struct {
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	Integrations []*Integration         `protobuf:"bytes,1,rep,name=integrations,proto3" json:"integrations,omitempty"`
+	// This server has the official Slack app configured.
+	SlackAvailable  bool             `protobuf:"varint,2,opt,name=slack_available,json=slackAvailable,proto3" json:"slack_available,omitempty"`
+	SlackConnection *SlackConnection `protobuf:"bytes,3,opt,name=slack_connection,json=slackConnection,proto3" json:"slack_connection,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
 func (x *ListIntegrationsResponse) Reset() {
 	*x = ListIntegrationsResponse{}
-	mi := &file_syntra_v1_integration_proto_msgTypes[3]
+	mi := &file_syntra_v1_integration_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -432,7 +572,7 @@ func (x *ListIntegrationsResponse) String() string {
 func (*ListIntegrationsResponse) ProtoMessage() {}
 
 func (x *ListIntegrationsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_integration_proto_msgTypes[3]
+	mi := &file_syntra_v1_integration_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -445,7 +585,7 @@ func (x *ListIntegrationsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListIntegrationsResponse.ProtoReflect.Descriptor instead.
 func (*ListIntegrationsResponse) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_integration_proto_rawDescGZIP(), []int{3}
+	return file_syntra_v1_integration_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ListIntegrationsResponse) GetIntegrations() []*Integration {
@@ -455,8 +595,22 @@ func (x *ListIntegrationsResponse) GetIntegrations() []*Integration {
 	return nil
 }
 
-// channel_ref is the provider target: a Slack channel id or a Google Chat space id. bot_token is the write-only
-// provider credential: a Slack bot token or the JSON content of a Google service-account key.
+func (x *ListIntegrationsResponse) GetSlackAvailable() bool {
+	if x != nil {
+		return x.SlackAvailable
+	}
+	return false
+}
+
+func (x *ListIntegrationsResponse) GetSlackConnection() *SlackConnection {
+	if x != nil {
+		return x.SlackConnection
+	}
+	return nil
+}
+
+// channel_ref is the provider target: a channel id from ListSlackChannels or a Google Chat space id. bot_token is the
+// write-only JSON content of a Google service-account key, and must be empty for Slack.
 // expected_revision is 0 to create and the current revision to replace.
 type ConnectIntegrationRequest struct {
 	state            protoimpl.MessageState `protogen:"open.v1"`
@@ -471,7 +625,7 @@ type ConnectIntegrationRequest struct {
 
 func (x *ConnectIntegrationRequest) Reset() {
 	*x = ConnectIntegrationRequest{}
-	mi := &file_syntra_v1_integration_proto_msgTypes[4]
+	mi := &file_syntra_v1_integration_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -483,7 +637,7 @@ func (x *ConnectIntegrationRequest) String() string {
 func (*ConnectIntegrationRequest) ProtoMessage() {}
 
 func (x *ConnectIntegrationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_integration_proto_msgTypes[4]
+	mi := &file_syntra_v1_integration_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -496,7 +650,7 @@ func (x *ConnectIntegrationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConnectIntegrationRequest.ProtoReflect.Descriptor instead.
 func (*ConnectIntegrationRequest) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_integration_proto_rawDescGZIP(), []int{4}
+	return file_syntra_v1_integration_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ConnectIntegrationRequest) GetWorkspaceId() string {
@@ -543,7 +697,7 @@ type ConnectIntegrationResponse struct {
 
 func (x *ConnectIntegrationResponse) Reset() {
 	*x = ConnectIntegrationResponse{}
-	mi := &file_syntra_v1_integration_proto_msgTypes[5]
+	mi := &file_syntra_v1_integration_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -555,7 +709,7 @@ func (x *ConnectIntegrationResponse) String() string {
 func (*ConnectIntegrationResponse) ProtoMessage() {}
 
 func (x *ConnectIntegrationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_integration_proto_msgTypes[5]
+	mi := &file_syntra_v1_integration_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -568,7 +722,7 @@ func (x *ConnectIntegrationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConnectIntegrationResponse.ProtoReflect.Descriptor instead.
 func (*ConnectIntegrationResponse) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_integration_proto_rawDescGZIP(), []int{5}
+	return file_syntra_v1_integration_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ConnectIntegrationResponse) GetIntegration() *Integration {
@@ -590,7 +744,7 @@ type SetIntegrationEnabledRequest struct {
 
 func (x *SetIntegrationEnabledRequest) Reset() {
 	*x = SetIntegrationEnabledRequest{}
-	mi := &file_syntra_v1_integration_proto_msgTypes[6]
+	mi := &file_syntra_v1_integration_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -602,7 +756,7 @@ func (x *SetIntegrationEnabledRequest) String() string {
 func (*SetIntegrationEnabledRequest) ProtoMessage() {}
 
 func (x *SetIntegrationEnabledRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_integration_proto_msgTypes[6]
+	mi := &file_syntra_v1_integration_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -615,7 +769,7 @@ func (x *SetIntegrationEnabledRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetIntegrationEnabledRequest.ProtoReflect.Descriptor instead.
 func (*SetIntegrationEnabledRequest) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_integration_proto_rawDescGZIP(), []int{6}
+	return file_syntra_v1_integration_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *SetIntegrationEnabledRequest) GetWorkspaceId() string {
@@ -655,7 +809,7 @@ type SetIntegrationEnabledResponse struct {
 
 func (x *SetIntegrationEnabledResponse) Reset() {
 	*x = SetIntegrationEnabledResponse{}
-	mi := &file_syntra_v1_integration_proto_msgTypes[7]
+	mi := &file_syntra_v1_integration_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -667,7 +821,7 @@ func (x *SetIntegrationEnabledResponse) String() string {
 func (*SetIntegrationEnabledResponse) ProtoMessage() {}
 
 func (x *SetIntegrationEnabledResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_integration_proto_msgTypes[7]
+	mi := &file_syntra_v1_integration_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -680,7 +834,7 @@ func (x *SetIntegrationEnabledResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetIntegrationEnabledResponse.ProtoReflect.Descriptor instead.
 func (*SetIntegrationEnabledResponse) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_integration_proto_rawDescGZIP(), []int{7}
+	return file_syntra_v1_integration_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *SetIntegrationEnabledResponse) GetIntegration() *Integration {
@@ -702,7 +856,7 @@ type ListIntegrationEventsRequest struct {
 
 func (x *ListIntegrationEventsRequest) Reset() {
 	*x = ListIntegrationEventsRequest{}
-	mi := &file_syntra_v1_integration_proto_msgTypes[8]
+	mi := &file_syntra_v1_integration_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -714,7 +868,7 @@ func (x *ListIntegrationEventsRequest) String() string {
 func (*ListIntegrationEventsRequest) ProtoMessage() {}
 
 func (x *ListIntegrationEventsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_integration_proto_msgTypes[8]
+	mi := &file_syntra_v1_integration_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -727,7 +881,7 @@ func (x *ListIntegrationEventsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListIntegrationEventsRequest.ProtoReflect.Descriptor instead.
 func (*ListIntegrationEventsRequest) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_integration_proto_rawDescGZIP(), []int{8}
+	return file_syntra_v1_integration_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ListIntegrationEventsRequest) GetWorkspaceId() string {
@@ -768,7 +922,7 @@ type ListIntegrationEventsResponse struct {
 
 func (x *ListIntegrationEventsResponse) Reset() {
 	*x = ListIntegrationEventsResponse{}
-	mi := &file_syntra_v1_integration_proto_msgTypes[9]
+	mi := &file_syntra_v1_integration_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -780,7 +934,7 @@ func (x *ListIntegrationEventsResponse) String() string {
 func (*ListIntegrationEventsResponse) ProtoMessage() {}
 
 func (x *ListIntegrationEventsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_syntra_v1_integration_proto_msgTypes[9]
+	mi := &file_syntra_v1_integration_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -793,7 +947,7 @@ func (x *ListIntegrationEventsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListIntegrationEventsResponse.ProtoReflect.Descriptor instead.
 func (*ListIntegrationEventsResponse) Descriptor() ([]byte, []int) {
-	return file_syntra_v1_integration_proto_rawDescGZIP(), []int{9}
+	return file_syntra_v1_integration_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ListIntegrationEventsResponse) GetEvents() []*IntegrationEvent {
@@ -810,11 +964,593 @@ func (x *ListIntegrationEventsResponse) GetNextBeforeSequence() int64 {
 	return 0
 }
 
+type BeginSlackAuthorizationRequest struct {
+	state         protoimpl.MessageState    `protogen:"open.v1"`
+	WorkspaceId   string                    `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	Purpose       SlackAuthorizationPurpose `protobuf:"varint,2,opt,name=purpose,proto3,enum=syntra.v1.SlackAuthorizationPurpose" json:"purpose,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BeginSlackAuthorizationRequest) Reset() {
+	*x = BeginSlackAuthorizationRequest{}
+	mi := &file_syntra_v1_integration_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BeginSlackAuthorizationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BeginSlackAuthorizationRequest) ProtoMessage() {}
+
+func (x *BeginSlackAuthorizationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_syntra_v1_integration_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BeginSlackAuthorizationRequest.ProtoReflect.Descriptor instead.
+func (*BeginSlackAuthorizationRequest) Descriptor() ([]byte, []int) {
+	return file_syntra_v1_integration_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *BeginSlackAuthorizationRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *BeginSlackAuthorizationRequest) GetPurpose() SlackAuthorizationPurpose {
+	if x != nil {
+		return x.Purpose
+	}
+	return SlackAuthorizationPurpose_SLACK_AUTHORIZATION_PURPOSE_UNSPECIFIED
+}
+
+type BeginSlackAuthorizationResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AuthorizeUrl  string                 `protobuf:"bytes,1,opt,name=authorize_url,json=authorizeUrl,proto3" json:"authorize_url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BeginSlackAuthorizationResponse) Reset() {
+	*x = BeginSlackAuthorizationResponse{}
+	mi := &file_syntra_v1_integration_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BeginSlackAuthorizationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BeginSlackAuthorizationResponse) ProtoMessage() {}
+
+func (x *BeginSlackAuthorizationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_syntra_v1_integration_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BeginSlackAuthorizationResponse.ProtoReflect.Descriptor instead.
+func (*BeginSlackAuthorizationResponse) Descriptor() ([]byte, []int) {
+	return file_syntra_v1_integration_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *BeginSlackAuthorizationResponse) GetAuthorizeUrl() string {
+	if x != nil {
+		return x.AuthorizeUrl
+	}
+	return ""
+}
+
+type CompleteSlackAuthorizationRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Code          string                 `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
+	State         string                 `protobuf:"bytes,2,opt,name=state,proto3" json:"state,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CompleteSlackAuthorizationRequest) Reset() {
+	*x = CompleteSlackAuthorizationRequest{}
+	mi := &file_syntra_v1_integration_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CompleteSlackAuthorizationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CompleteSlackAuthorizationRequest) ProtoMessage() {}
+
+func (x *CompleteSlackAuthorizationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_syntra_v1_integration_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CompleteSlackAuthorizationRequest.ProtoReflect.Descriptor instead.
+func (*CompleteSlackAuthorizationRequest) Descriptor() ([]byte, []int) {
+	return file_syntra_v1_integration_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *CompleteSlackAuthorizationRequest) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+func (x *CompleteSlackAuthorizationRequest) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+// account_linked: the caller's Slack account is linked in this workspace after the call.
+type CompleteSlackAuthorizationResponse struct {
+	state         protoimpl.MessageState    `protogen:"open.v1"`
+	WorkspaceId   string                    `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	Purpose       SlackAuthorizationPurpose `protobuf:"varint,2,opt,name=purpose,proto3,enum=syntra.v1.SlackAuthorizationPurpose" json:"purpose,omitempty"`
+	TeamName      string                    `protobuf:"bytes,3,opt,name=team_name,json=teamName,proto3" json:"team_name,omitempty"`
+	AccountLinked bool                      `protobuf:"varint,4,opt,name=account_linked,json=accountLinked,proto3" json:"account_linked,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CompleteSlackAuthorizationResponse) Reset() {
+	*x = CompleteSlackAuthorizationResponse{}
+	mi := &file_syntra_v1_integration_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CompleteSlackAuthorizationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CompleteSlackAuthorizationResponse) ProtoMessage() {}
+
+func (x *CompleteSlackAuthorizationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_syntra_v1_integration_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CompleteSlackAuthorizationResponse.ProtoReflect.Descriptor instead.
+func (*CompleteSlackAuthorizationResponse) Descriptor() ([]byte, []int) {
+	return file_syntra_v1_integration_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *CompleteSlackAuthorizationResponse) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *CompleteSlackAuthorizationResponse) GetPurpose() SlackAuthorizationPurpose {
+	if x != nil {
+		return x.Purpose
+	}
+	return SlackAuthorizationPurpose_SLACK_AUTHORIZATION_PURPOSE_UNSPECIFIED
+}
+
+func (x *CompleteSlackAuthorizationResponse) GetTeamName() string {
+	if x != nil {
+		return x.TeamName
+	}
+	return ""
+}
+
+func (x *CompleteSlackAuthorizationResponse) GetAccountLinked() bool {
+	if x != nil {
+		return x.AccountLinked
+	}
+	return false
+}
+
+type SlackChannel struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Private       bool                   `protobuf:"varint,3,opt,name=private,proto3" json:"private,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SlackChannel) Reset() {
+	*x = SlackChannel{}
+	mi := &file_syntra_v1_integration_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SlackChannel) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SlackChannel) ProtoMessage() {}
+
+func (x *SlackChannel) ProtoReflect() protoreflect.Message {
+	mi := &file_syntra_v1_integration_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SlackChannel.ProtoReflect.Descriptor instead.
+func (*SlackChannel) Descriptor() ([]byte, []int) {
+	return file_syntra_v1_integration_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *SlackChannel) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SlackChannel) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *SlackChannel) GetPrivate() bool {
+	if x != nil {
+		return x.Private
+	}
+	return false
+}
+
+type ListSlackChannelsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSlackChannelsRequest) Reset() {
+	*x = ListSlackChannelsRequest{}
+	mi := &file_syntra_v1_integration_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSlackChannelsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSlackChannelsRequest) ProtoMessage() {}
+
+func (x *ListSlackChannelsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_syntra_v1_integration_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSlackChannelsRequest.ProtoReflect.Descriptor instead.
+func (*ListSlackChannelsRequest) Descriptor() ([]byte, []int) {
+	return file_syntra_v1_integration_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *ListSlackChannelsRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+type ListSlackChannelsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Channels      []*SlackChannel        `protobuf:"bytes,1,rep,name=channels,proto3" json:"channels,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSlackChannelsResponse) Reset() {
+	*x = ListSlackChannelsResponse{}
+	mi := &file_syntra_v1_integration_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSlackChannelsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSlackChannelsResponse) ProtoMessage() {}
+
+func (x *ListSlackChannelsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_syntra_v1_integration_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSlackChannelsResponse.ProtoReflect.Descriptor instead.
+func (*ListSlackChannelsResponse) Descriptor() ([]byte, []int) {
+	return file_syntra_v1_integration_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *ListSlackChannelsResponse) GetChannels() []*SlackChannel {
+	if x != nil {
+		return x.Channels
+	}
+	return nil
+}
+
+type SetSlackRepliesRequest struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId      string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	IntegrationId    string                 `protobuf:"bytes,2,opt,name=integration_id,json=integrationId,proto3" json:"integration_id,omitempty"`
+	Enabled          bool                   `protobuf:"varint,3,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	ExpectedRevision int64                  `protobuf:"varint,4,opt,name=expected_revision,json=expectedRevision,proto3" json:"expected_revision,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *SetSlackRepliesRequest) Reset() {
+	*x = SetSlackRepliesRequest{}
+	mi := &file_syntra_v1_integration_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetSlackRepliesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetSlackRepliesRequest) ProtoMessage() {}
+
+func (x *SetSlackRepliesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_syntra_v1_integration_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetSlackRepliesRequest.ProtoReflect.Descriptor instead.
+func (*SetSlackRepliesRequest) Descriptor() ([]byte, []int) {
+	return file_syntra_v1_integration_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *SetSlackRepliesRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *SetSlackRepliesRequest) GetIntegrationId() string {
+	if x != nil {
+		return x.IntegrationId
+	}
+	return ""
+}
+
+func (x *SetSlackRepliesRequest) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+func (x *SetSlackRepliesRequest) GetExpectedRevision() int64 {
+	if x != nil {
+		return x.ExpectedRevision
+	}
+	return 0
+}
+
+type SetSlackRepliesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Integration   *Integration           `protobuf:"bytes,1,opt,name=integration,proto3" json:"integration,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetSlackRepliesResponse) Reset() {
+	*x = SetSlackRepliesResponse{}
+	mi := &file_syntra_v1_integration_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetSlackRepliesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetSlackRepliesResponse) ProtoMessage() {}
+
+func (x *SetSlackRepliesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_syntra_v1_integration_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetSlackRepliesResponse.ProtoReflect.Descriptor instead.
+func (*SetSlackRepliesResponse) Descriptor() ([]byte, []int) {
+	return file_syntra_v1_integration_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *SetSlackRepliesResponse) GetIntegration() *Integration {
+	if x != nil {
+		return x.Integration
+	}
+	return nil
+}
+
+type GetMySlackLinkRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetMySlackLinkRequest) Reset() {
+	*x = GetMySlackLinkRequest{}
+	mi := &file_syntra_v1_integration_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetMySlackLinkRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetMySlackLinkRequest) ProtoMessage() {}
+
+func (x *GetMySlackLinkRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_syntra_v1_integration_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetMySlackLinkRequest.ProtoReflect.Descriptor instead.
+func (*GetMySlackLinkRequest) Descriptor() ([]byte, []int) {
+	return file_syntra_v1_integration_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *GetMySlackLinkRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+// available: the workspace has a live Slack authorization, so linking can start.
+type GetMySlackLinkResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Available     bool                   `protobuf:"varint,1,opt,name=available,proto3" json:"available,omitempty"`
+	Linked        bool                   `protobuf:"varint,2,opt,name=linked,proto3" json:"linked,omitempty"`
+	TeamName      string                 `protobuf:"bytes,3,opt,name=team_name,json=teamName,proto3" json:"team_name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetMySlackLinkResponse) Reset() {
+	*x = GetMySlackLinkResponse{}
+	mi := &file_syntra_v1_integration_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetMySlackLinkResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetMySlackLinkResponse) ProtoMessage() {}
+
+func (x *GetMySlackLinkResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_syntra_v1_integration_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetMySlackLinkResponse.ProtoReflect.Descriptor instead.
+func (*GetMySlackLinkResponse) Descriptor() ([]byte, []int) {
+	return file_syntra_v1_integration_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *GetMySlackLinkResponse) GetAvailable() bool {
+	if x != nil {
+		return x.Available
+	}
+	return false
+}
+
+func (x *GetMySlackLinkResponse) GetLinked() bool {
+	if x != nil {
+		return x.Linked
+	}
+	return false
+}
+
+func (x *GetMySlackLinkResponse) GetTeamName() string {
+	if x != nil {
+		return x.TeamName
+	}
+	return ""
+}
+
 var File_syntra_v1_integration_proto protoreflect.FileDescriptor
 
 const file_syntra_v1_integration_proto_rawDesc = "" +
 	"\n" +
-	"\x1bsyntra/v1/integration.proto\x12\tsyntra.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xd7\x03\n" +
+	"\x1bsyntra/v1/integration.proto\x12\tsyntra.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xcb\x04\n" +
 	"\vIntegration\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12.\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1a.syntra.v1.IntegrationKindR\x04kind\x12\x1f\n" +
@@ -829,7 +1565,10 @@ const file_syntra_v1_integration_proto_rawDesc = "" +
 	"created_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
 	"updated_at\x18\n" +
-	" \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xff\x02\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12!\n" +
+	"\fchannel_name\x18\v \x01(\tR\vchannelName\x12&\n" +
+	"\x0fslack_team_name\x18\f \x01(\tR\rslackTeamName\x12'\n" +
+	"\x0freplies_enabled\x18\r \x01(\bR\x0erepliesEnabled\"\xff\x02\n" +
 	"\x10IntegrationEvent\x12\x1a\n" +
 	"\bsequence\x18\x01 \x01(\x03R\bsequence\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\"\n" +
@@ -847,9 +1586,15 @@ const file_syntra_v1_integration_proto_rawDesc = "" +
 	" \x01(\tR\vthreadTitle\x12'\n" +
 	"\x0finitial_message\x18\v \x01(\bR\x0einitialMessage\"<\n" +
 	"\x17ListIntegrationsRequest\x12!\n" +
-	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\"V\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\"\x85\x01\n" +
+	"\x0fSlackConnection\x12\x1b\n" +
+	"\tteam_name\x18\x01 \x01(\tR\bteamName\x12\x16\n" +
+	"\x06active\x18\x02 \x01(\bR\x06active\x12=\n" +
+	"\fconnected_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\vconnectedAt\"\xc6\x01\n" +
 	"\x18ListIntegrationsResponse\x12:\n" +
-	"\fintegrations\x18\x01 \x03(\v2\x16.syntra.v1.IntegrationR\fintegrations\"\xd9\x01\n" +
+	"\fintegrations\x18\x01 \x03(\v2\x16.syntra.v1.IntegrationR\fintegrations\x12'\n" +
+	"\x0fslack_available\x18\x02 \x01(\bR\x0eslackAvailable\x12E\n" +
+	"\x10slack_connection\x18\x03 \x01(\v2\x1a.syntra.v1.SlackConnectionR\x0fslackConnection\"\xd9\x01\n" +
 	"\x19ConnectIntegrationRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12.\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1a.syntra.v1.IntegrationKindR\x04kind\x12\x1f\n" +
@@ -873,7 +1618,41 @@ const file_syntra_v1_integration_proto_rawDesc = "" +
 	"\tpage_size\x18\x04 \x01(\x05R\bpageSize\"\x86\x01\n" +
 	"\x1dListIntegrationEventsResponse\x123\n" +
 	"\x06events\x18\x01 \x03(\v2\x1b.syntra.v1.IntegrationEventR\x06events\x120\n" +
-	"\x14next_before_sequence\x18\x02 \x01(\x03R\x12nextBeforeSequence*q\n" +
+	"\x14next_before_sequence\x18\x02 \x01(\x03R\x12nextBeforeSequence\"\x83\x01\n" +
+	"\x1eBeginSlackAuthorizationRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12>\n" +
+	"\apurpose\x18\x02 \x01(\x0e2$.syntra.v1.SlackAuthorizationPurposeR\apurpose\"F\n" +
+	"\x1fBeginSlackAuthorizationResponse\x12#\n" +
+	"\rauthorize_url\x18\x01 \x01(\tR\fauthorizeUrl\"M\n" +
+	"!CompleteSlackAuthorizationRequest\x12\x12\n" +
+	"\x04code\x18\x01 \x01(\tR\x04code\x12\x14\n" +
+	"\x05state\x18\x02 \x01(\tR\x05state\"\xcb\x01\n" +
+	"\"CompleteSlackAuthorizationResponse\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12>\n" +
+	"\apurpose\x18\x02 \x01(\x0e2$.syntra.v1.SlackAuthorizationPurposeR\apurpose\x12\x1b\n" +
+	"\tteam_name\x18\x03 \x01(\tR\bteamName\x12%\n" +
+	"\x0eaccount_linked\x18\x04 \x01(\bR\raccountLinked\"L\n" +
+	"\fSlackChannel\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
+	"\aprivate\x18\x03 \x01(\bR\aprivate\"=\n" +
+	"\x18ListSlackChannelsRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\"P\n" +
+	"\x19ListSlackChannelsResponse\x123\n" +
+	"\bchannels\x18\x01 \x03(\v2\x17.syntra.v1.SlackChannelR\bchannels\"\xa9\x01\n" +
+	"\x16SetSlackRepliesRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12%\n" +
+	"\x0eintegration_id\x18\x02 \x01(\tR\rintegrationId\x12\x18\n" +
+	"\aenabled\x18\x03 \x01(\bR\aenabled\x12+\n" +
+	"\x11expected_revision\x18\x04 \x01(\x03R\x10expectedRevision\"S\n" +
+	"\x17SetSlackRepliesResponse\x128\n" +
+	"\vintegration\x18\x01 \x01(\v2\x16.syntra.v1.IntegrationR\vintegration\":\n" +
+	"\x15GetMySlackLinkRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\"k\n" +
+	"\x16GetMySlackLinkResponse\x12\x1c\n" +
+	"\tavailable\x18\x01 \x01(\bR\tavailable\x12\x16\n" +
+	"\x06linked\x18\x02 \x01(\bR\x06linked\x12\x1b\n" +
+	"\tteam_name\x18\x03 \x01(\tR\bteamName*q\n" +
 	"\x0fIntegrationKind\x12 \n" +
 	"\x1cINTEGRATION_KIND_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16INTEGRATION_KIND_SLACK\x10\x01\x12 \n" +
@@ -882,12 +1661,21 @@ const file_syntra_v1_integration_proto_rawDesc = "" +
 	"\x1dINTEGRATION_STATE_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18INTEGRATION_STATE_ACTIVE\x10\x01\x12\"\n" +
 	"\x1eINTEGRATION_STATE_NEEDS_REVIEW\x10\x02\x12\x1e\n" +
-	"\x1aINTEGRATION_STATE_DISABLED\x10\x032\xac\x03\n" +
+	"\x1aINTEGRATION_STATE_DISABLED\x10\x03*\x97\x01\n" +
+	"\x19SlackAuthorizationPurpose\x12+\n" +
+	"'SLACK_AUTHORIZATION_PURPOSE_UNSPECIFIED\x10\x00\x12'\n" +
+	"#SLACK_AUTHORIZATION_PURPOSE_CONNECT\x10\x01\x12$\n" +
+	" SLACK_AUTHORIZATION_PURPOSE_LINK\x10\x022\xaa\a\n" +
 	"\x12IntegrationService\x12[\n" +
 	"\x10ListIntegrations\x12\".syntra.v1.ListIntegrationsRequest\x1a#.syntra.v1.ListIntegrationsResponse\x12a\n" +
 	"\x12ConnectIntegration\x12$.syntra.v1.ConnectIntegrationRequest\x1a%.syntra.v1.ConnectIntegrationResponse\x12j\n" +
 	"\x15SetIntegrationEnabled\x12'.syntra.v1.SetIntegrationEnabledRequest\x1a(.syntra.v1.SetIntegrationEnabledResponse\x12j\n" +
-	"\x15ListIntegrationEvents\x12'.syntra.v1.ListIntegrationEventsRequest\x1a(.syntra.v1.ListIntegrationEventsResponseB)Z'syntra.local/mcp/gen/syntra/v1;syntrav1b\x06proto3"
+	"\x15ListIntegrationEvents\x12'.syntra.v1.ListIntegrationEventsRequest\x1a(.syntra.v1.ListIntegrationEventsResponse\x12p\n" +
+	"\x17BeginSlackAuthorization\x12).syntra.v1.BeginSlackAuthorizationRequest\x1a*.syntra.v1.BeginSlackAuthorizationResponse\x12y\n" +
+	"\x1aCompleteSlackAuthorization\x12,.syntra.v1.CompleteSlackAuthorizationRequest\x1a-.syntra.v1.CompleteSlackAuthorizationResponse\x12^\n" +
+	"\x11ListSlackChannels\x12#.syntra.v1.ListSlackChannelsRequest\x1a$.syntra.v1.ListSlackChannelsResponse\x12X\n" +
+	"\x0fSetSlackReplies\x12!.syntra.v1.SetSlackRepliesRequest\x1a\".syntra.v1.SetSlackRepliesResponse\x12U\n" +
+	"\x0eGetMySlackLink\x12 .syntra.v1.GetMySlackLinkRequest\x1a!.syntra.v1.GetMySlackLinkResponseB)Z'syntra.local/mcp/gen/syntra/v1;syntrav1b\x06proto3"
 
 var (
 	file_syntra_v1_integration_proto_rawDescOnce sync.Once
@@ -901,49 +1689,78 @@ func file_syntra_v1_integration_proto_rawDescGZIP() []byte {
 	return file_syntra_v1_integration_proto_rawDescData
 }
 
-var file_syntra_v1_integration_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_syntra_v1_integration_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_syntra_v1_integration_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_syntra_v1_integration_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
 var file_syntra_v1_integration_proto_goTypes = []any{
-	(IntegrationKind)(0),                  // 0: syntra.v1.IntegrationKind
-	(IntegrationState)(0),                 // 1: syntra.v1.IntegrationState
-	(*Integration)(nil),                   // 2: syntra.v1.Integration
-	(*IntegrationEvent)(nil),              // 3: syntra.v1.IntegrationEvent
-	(*ListIntegrationsRequest)(nil),       // 4: syntra.v1.ListIntegrationsRequest
-	(*ListIntegrationsResponse)(nil),      // 5: syntra.v1.ListIntegrationsResponse
-	(*ConnectIntegrationRequest)(nil),     // 6: syntra.v1.ConnectIntegrationRequest
-	(*ConnectIntegrationResponse)(nil),    // 7: syntra.v1.ConnectIntegrationResponse
-	(*SetIntegrationEnabledRequest)(nil),  // 8: syntra.v1.SetIntegrationEnabledRequest
-	(*SetIntegrationEnabledResponse)(nil), // 9: syntra.v1.SetIntegrationEnabledResponse
-	(*ListIntegrationEventsRequest)(nil),  // 10: syntra.v1.ListIntegrationEventsRequest
-	(*ListIntegrationEventsResponse)(nil), // 11: syntra.v1.ListIntegrationEventsResponse
-	(*timestamppb.Timestamp)(nil),         // 12: google.protobuf.Timestamp
+	(IntegrationKind)(0),                       // 0: syntra.v1.IntegrationKind
+	(IntegrationState)(0),                      // 1: syntra.v1.IntegrationState
+	(SlackAuthorizationPurpose)(0),             // 2: syntra.v1.SlackAuthorizationPurpose
+	(*Integration)(nil),                        // 3: syntra.v1.Integration
+	(*IntegrationEvent)(nil),                   // 4: syntra.v1.IntegrationEvent
+	(*ListIntegrationsRequest)(nil),            // 5: syntra.v1.ListIntegrationsRequest
+	(*SlackConnection)(nil),                    // 6: syntra.v1.SlackConnection
+	(*ListIntegrationsResponse)(nil),           // 7: syntra.v1.ListIntegrationsResponse
+	(*ConnectIntegrationRequest)(nil),          // 8: syntra.v1.ConnectIntegrationRequest
+	(*ConnectIntegrationResponse)(nil),         // 9: syntra.v1.ConnectIntegrationResponse
+	(*SetIntegrationEnabledRequest)(nil),       // 10: syntra.v1.SetIntegrationEnabledRequest
+	(*SetIntegrationEnabledResponse)(nil),      // 11: syntra.v1.SetIntegrationEnabledResponse
+	(*ListIntegrationEventsRequest)(nil),       // 12: syntra.v1.ListIntegrationEventsRequest
+	(*ListIntegrationEventsResponse)(nil),      // 13: syntra.v1.ListIntegrationEventsResponse
+	(*BeginSlackAuthorizationRequest)(nil),     // 14: syntra.v1.BeginSlackAuthorizationRequest
+	(*BeginSlackAuthorizationResponse)(nil),    // 15: syntra.v1.BeginSlackAuthorizationResponse
+	(*CompleteSlackAuthorizationRequest)(nil),  // 16: syntra.v1.CompleteSlackAuthorizationRequest
+	(*CompleteSlackAuthorizationResponse)(nil), // 17: syntra.v1.CompleteSlackAuthorizationResponse
+	(*SlackChannel)(nil),                       // 18: syntra.v1.SlackChannel
+	(*ListSlackChannelsRequest)(nil),           // 19: syntra.v1.ListSlackChannelsRequest
+	(*ListSlackChannelsResponse)(nil),          // 20: syntra.v1.ListSlackChannelsResponse
+	(*SetSlackRepliesRequest)(nil),             // 21: syntra.v1.SetSlackRepliesRequest
+	(*SetSlackRepliesResponse)(nil),            // 22: syntra.v1.SetSlackRepliesResponse
+	(*GetMySlackLinkRequest)(nil),              // 23: syntra.v1.GetMySlackLinkRequest
+	(*GetMySlackLinkResponse)(nil),             // 24: syntra.v1.GetMySlackLinkResponse
+	(*timestamppb.Timestamp)(nil),              // 25: google.protobuf.Timestamp
 }
 var file_syntra_v1_integration_proto_depIdxs = []int32{
 	0,  // 0: syntra.v1.Integration.kind:type_name -> syntra.v1.IntegrationKind
 	1,  // 1: syntra.v1.Integration.state:type_name -> syntra.v1.IntegrationState
-	12, // 2: syntra.v1.Integration.activated_at:type_name -> google.protobuf.Timestamp
-	12, // 3: syntra.v1.Integration.token_verified_at:type_name -> google.protobuf.Timestamp
-	12, // 4: syntra.v1.Integration.created_at:type_name -> google.protobuf.Timestamp
-	12, // 5: syntra.v1.Integration.updated_at:type_name -> google.protobuf.Timestamp
-	12, // 6: syntra.v1.IntegrationEvent.occurred_at:type_name -> google.protobuf.Timestamp
-	2,  // 7: syntra.v1.ListIntegrationsResponse.integrations:type_name -> syntra.v1.Integration
-	0,  // 8: syntra.v1.ConnectIntegrationRequest.kind:type_name -> syntra.v1.IntegrationKind
-	2,  // 9: syntra.v1.ConnectIntegrationResponse.integration:type_name -> syntra.v1.Integration
-	2,  // 10: syntra.v1.SetIntegrationEnabledResponse.integration:type_name -> syntra.v1.Integration
-	3,  // 11: syntra.v1.ListIntegrationEventsResponse.events:type_name -> syntra.v1.IntegrationEvent
-	4,  // 12: syntra.v1.IntegrationService.ListIntegrations:input_type -> syntra.v1.ListIntegrationsRequest
-	6,  // 13: syntra.v1.IntegrationService.ConnectIntegration:input_type -> syntra.v1.ConnectIntegrationRequest
-	8,  // 14: syntra.v1.IntegrationService.SetIntegrationEnabled:input_type -> syntra.v1.SetIntegrationEnabledRequest
-	10, // 15: syntra.v1.IntegrationService.ListIntegrationEvents:input_type -> syntra.v1.ListIntegrationEventsRequest
-	5,  // 16: syntra.v1.IntegrationService.ListIntegrations:output_type -> syntra.v1.ListIntegrationsResponse
-	7,  // 17: syntra.v1.IntegrationService.ConnectIntegration:output_type -> syntra.v1.ConnectIntegrationResponse
-	9,  // 18: syntra.v1.IntegrationService.SetIntegrationEnabled:output_type -> syntra.v1.SetIntegrationEnabledResponse
-	11, // 19: syntra.v1.IntegrationService.ListIntegrationEvents:output_type -> syntra.v1.ListIntegrationEventsResponse
-	16, // [16:20] is the sub-list for method output_type
-	12, // [12:16] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	25, // 2: syntra.v1.Integration.activated_at:type_name -> google.protobuf.Timestamp
+	25, // 3: syntra.v1.Integration.token_verified_at:type_name -> google.protobuf.Timestamp
+	25, // 4: syntra.v1.Integration.created_at:type_name -> google.protobuf.Timestamp
+	25, // 5: syntra.v1.Integration.updated_at:type_name -> google.protobuf.Timestamp
+	25, // 6: syntra.v1.IntegrationEvent.occurred_at:type_name -> google.protobuf.Timestamp
+	25, // 7: syntra.v1.SlackConnection.connected_at:type_name -> google.protobuf.Timestamp
+	3,  // 8: syntra.v1.ListIntegrationsResponse.integrations:type_name -> syntra.v1.Integration
+	6,  // 9: syntra.v1.ListIntegrationsResponse.slack_connection:type_name -> syntra.v1.SlackConnection
+	0,  // 10: syntra.v1.ConnectIntegrationRequest.kind:type_name -> syntra.v1.IntegrationKind
+	3,  // 11: syntra.v1.ConnectIntegrationResponse.integration:type_name -> syntra.v1.Integration
+	3,  // 12: syntra.v1.SetIntegrationEnabledResponse.integration:type_name -> syntra.v1.Integration
+	4,  // 13: syntra.v1.ListIntegrationEventsResponse.events:type_name -> syntra.v1.IntegrationEvent
+	2,  // 14: syntra.v1.BeginSlackAuthorizationRequest.purpose:type_name -> syntra.v1.SlackAuthorizationPurpose
+	2,  // 15: syntra.v1.CompleteSlackAuthorizationResponse.purpose:type_name -> syntra.v1.SlackAuthorizationPurpose
+	18, // 16: syntra.v1.ListSlackChannelsResponse.channels:type_name -> syntra.v1.SlackChannel
+	3,  // 17: syntra.v1.SetSlackRepliesResponse.integration:type_name -> syntra.v1.Integration
+	5,  // 18: syntra.v1.IntegrationService.ListIntegrations:input_type -> syntra.v1.ListIntegrationsRequest
+	8,  // 19: syntra.v1.IntegrationService.ConnectIntegration:input_type -> syntra.v1.ConnectIntegrationRequest
+	10, // 20: syntra.v1.IntegrationService.SetIntegrationEnabled:input_type -> syntra.v1.SetIntegrationEnabledRequest
+	12, // 21: syntra.v1.IntegrationService.ListIntegrationEvents:input_type -> syntra.v1.ListIntegrationEventsRequest
+	14, // 22: syntra.v1.IntegrationService.BeginSlackAuthorization:input_type -> syntra.v1.BeginSlackAuthorizationRequest
+	16, // 23: syntra.v1.IntegrationService.CompleteSlackAuthorization:input_type -> syntra.v1.CompleteSlackAuthorizationRequest
+	19, // 24: syntra.v1.IntegrationService.ListSlackChannels:input_type -> syntra.v1.ListSlackChannelsRequest
+	21, // 25: syntra.v1.IntegrationService.SetSlackReplies:input_type -> syntra.v1.SetSlackRepliesRequest
+	23, // 26: syntra.v1.IntegrationService.GetMySlackLink:input_type -> syntra.v1.GetMySlackLinkRequest
+	7,  // 27: syntra.v1.IntegrationService.ListIntegrations:output_type -> syntra.v1.ListIntegrationsResponse
+	9,  // 28: syntra.v1.IntegrationService.ConnectIntegration:output_type -> syntra.v1.ConnectIntegrationResponse
+	11, // 29: syntra.v1.IntegrationService.SetIntegrationEnabled:output_type -> syntra.v1.SetIntegrationEnabledResponse
+	13, // 30: syntra.v1.IntegrationService.ListIntegrationEvents:output_type -> syntra.v1.ListIntegrationEventsResponse
+	15, // 31: syntra.v1.IntegrationService.BeginSlackAuthorization:output_type -> syntra.v1.BeginSlackAuthorizationResponse
+	17, // 32: syntra.v1.IntegrationService.CompleteSlackAuthorization:output_type -> syntra.v1.CompleteSlackAuthorizationResponse
+	20, // 33: syntra.v1.IntegrationService.ListSlackChannels:output_type -> syntra.v1.ListSlackChannelsResponse
+	22, // 34: syntra.v1.IntegrationService.SetSlackReplies:output_type -> syntra.v1.SetSlackRepliesResponse
+	24, // 35: syntra.v1.IntegrationService.GetMySlackLink:output_type -> syntra.v1.GetMySlackLinkResponse
+	27, // [27:36] is the sub-list for method output_type
+	18, // [18:27] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_syntra_v1_integration_proto_init() }
@@ -956,8 +1773,8 @@ func file_syntra_v1_integration_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_syntra_v1_integration_proto_rawDesc), len(file_syntra_v1_integration_proto_rawDesc)),
-			NumEnums:      2,
-			NumMessages:   10,
+			NumEnums:      3,
+			NumMessages:   22,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

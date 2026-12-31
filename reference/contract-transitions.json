@@ -1148,6 +1148,51 @@
           "toSha256": "9d42d030d5af3fbff686b58256702d3548d168da5730067e58cd213d500c6e32"
         }
       ]
+    },
+    {
+      "sourceCommit": "0fe0ea83ed066b7b7165d81fecb8e440312b0d2e",
+      "files": [
+        {
+          "path": "core/gen/syntra/v1/catchup.pb.go",
+          "fromSha256": null,
+          "toSha256": "e87c4449c94344bdf21813e2d78a0ea4e1a6ce6cef97c3d303cf4609329d6f65"
+        },
+        {
+          "path": "core/gen/syntra/v1/collaboration.pb.go",
+          "fromSha256": "7b88a8cf902158b93ea36f84c2582a97632eafded39947fa6e95303f26205f0d",
+          "toSha256": "5e6ceee73b54b6fef74f228abf6af97e0e80b95c196818bf8c7d26f72ccd8fec"
+        },
+        {
+          "path": "core/gen/syntra/v1/integration.pb.go",
+          "fromSha256": "dc2dfe2c89a0928ef7da67353befebd442f5c5b1563727475b260e2cbade6b2c",
+          "toSha256": "b43a70ffc87be3518ad266b93f9c08116e41fddd583ce7c7deb94528483c9927"
+        },
+        {
+          "path": "core/gen/syntra/v1/syntrav1connect/catchup.connect.go",
+          "fromSha256": null,
+          "toSha256": "3d2d83cd423e830f8ea6e8e6d2d34741388f6bb2780d5c2bbbe5ff52e52eeed9"
+        },
+        {
+          "path": "core/gen/syntra/v1/syntrav1connect/integration.connect.go",
+          "fromSha256": "f934103533fd2afc09fe154b88bb0b12f7d6e7bb4d2843defe23237f1f02ba76",
+          "toSha256": "6a37b43d50458bb0b3bea451eb8c6dbb795cb3e750235557e3d7aee0d69d427c"
+        },
+        {
+          "path": "reference/proto/syntra/v1/catchup.proto",
+          "fromSha256": null,
+          "toSha256": "c779a1c7bd71d2699e214b65fc9667daface63c4806333082163f10065dcdd24"
+        },
+        {
+          "path": "reference/proto/syntra/v1/collaboration.proto",
+          "fromSha256": "edb7152aab2a2edea37f293c3361513a004882b22b678787e18889c7454f104a",
+          "toSha256": "62e8a850429bd7db2c696ace7c0d4fafc004354b185a8a1d1a0c46f60ff79957"
+        },
+        {
+          "path": "reference/proto/syntra/v1/integration.proto",
+          "fromSha256": "825bc91ec52ad08c1cacf9d74e2d2b655049e71a4952abacd1c0ea593a52ebfd",
+          "toSha256": "838c5117285e687a02dd896ba520b6585d7a99d9ce33842150bbe0020f9eedb1"
+        }
+      ]
     }
   ]
 }

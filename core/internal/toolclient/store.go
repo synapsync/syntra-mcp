@@ -186,11 +186,15 @@ func decodeProfile(raw []byte) (*Profile, error) {
 	}
 }
 func uniqueJSON(d *json.Decoder) error {
+	return uniqueJSONValue(d, false)
+}
+
+func uniqueJSONValue(d *json.Decoder, allowNull bool) error {
 	t, e := d.Token()
 	if e != nil {
 		return e
 	}
-	if t == nil {
+	if t == nil && !allowNull {
 		return ErrProfile
 	}
 	delim, ok := t.(json.Delim)
@@ -207,7 +211,7 @@ func uniqueJSON(d *json.Decoder) error {
 				return ErrProfile
 			}
 			seen[key] = true
-			if e = uniqueJSON(d); e != nil {
+			if e = uniqueJSONValue(d, allowNull); e != nil {
 				return e
 			}
 		}
@@ -217,7 +221,7 @@ func uniqueJSON(d *json.Decoder) error {
 		}
 	case '[':
 		for d.More() {
-			if e = uniqueJSON(d); e != nil {
+			if e = uniqueJSONValue(d, allowNull); e != nil {
 				return e
 			}
 		}

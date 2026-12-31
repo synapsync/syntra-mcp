@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"sync"
@@ -46,7 +47,7 @@ func (f *frameReader) Read(p []byte) (int, error) {
 			break
 		}
 		raw := bytes.TrimSpace(line)
-		if toolclient.ValidateRawObject(raw, MaxFrameBytes) != nil {
+		if toolclient.ValidateRawObject(raw, MaxFrameBytes) != nil && !nullableCatchUpCall(raw) {
 			return 0, errors.New("invalid MCP frame")
 		}
 		f.pending = append(raw, '\n')
@@ -55,6 +56,22 @@ func (f *frameReader) Read(p []byte) (int, error) {
 	f.pending = f.pending[n:]
 	return n, nil
 }
+
+// Let catch_up report null arguments as a normal tool error. The fallback
+// still validates the original bytes and rejects duplicate keys.
+func nullableCatchUpCall(raw []byte) bool {
+	if toolclient.ValidateNullableRawObject(raw, MaxFrameBytes) != nil {
+		return false
+	}
+	var call struct {
+		Method string `json:"method"`
+		Params struct {
+			Name string `json:"name"`
+		} `json:"params"`
+	}
+	return json.Unmarshal(raw, &call) == nil && call.Method == "tools/call" && call.Params.Name == "catch_up"
+}
+
 func (f *frameReader) Close() error { return f.source.Close() }
 
 type boundedTransport struct {

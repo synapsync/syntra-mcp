@@ -20,7 +20,7 @@ import (
 
 func isContentCommand(c string) bool {
 	switch c {
-	case "workspaces", "projects", "teams", "members", "resolve", "reply", "publish", "publish-milestone", "milestones", "complete-milestone-step", "reopen-milestone-step", "retry", "snapshot", "threads", "thread", "messages", "ancestry", "branches", "references", "edit-message", "close-thread", "add-participant", "create-branch", "fork", "decisions", "record-decision", "withdraw-decision", "upload-attachment", "delete-attachment", "download-attachment":
+	case "workspaces", "projects", "teams", "members", "resolve", "reply", "publish", "publish-milestone", "milestones", "complete-milestone-step", "reopen-milestone-step", "retry", "snapshot", "threads", "thread", "messages", "ancestry", "branches", "references", "catch-up", "edit-message", "close-thread", "add-participant", "create-branch", "fork", "decisions", "record-decision", "withdraw-decision", "upload-attachment", "delete-attachment", "download-attachment":
 		return true
 	}
 	return toolclient.IsQueueCommand(c)
@@ -60,7 +60,20 @@ func runContent(parent context.Context, args []string) error {
 	direction := f.String("direction", "incoming", "references: incoming (default) or outgoing")
 	limit := f.Int("limit", 0, "references: page size 1..100 (default 25)")
 	cursor := f.String("cursor", "", "references: opaque nextPageToken from the previous page")
-	jsonOutput := f.Bool("json", false, "references: emit structured JSON (default)")
+	jsonOutput := f.Bool("json", false, "emit structured JSON")
+	var catchUpThread string
+	var since *string
+	if args[0] == "catch-up" {
+		f.Func("since", "published message UUID to include as the start of the catch-up window", func(value string) error {
+			since = &value
+			return nil
+		})
+		// Accept the documented thread-first form and the usual flags-first form.
+		if len(args) > 1 && !strings.HasPrefix(args[1], "-") {
+			catchUpThread = args[1]
+			args = append([]string{args[0]}, args[2:]...)
+		}
+	}
 	var members, sourceMembers []string
 	noSource := f.Bool("no-source-members", false, "fork: select no source participants")
 	title := f.String("title", "", "fork: new thread title")
@@ -105,7 +118,12 @@ func runContent(parent context.Context, args []string) error {
 		}
 		return optionError(args[0], err)
 	}
-	if f.NArg() != 0 || *timeout <= 0 || *timeout > 10*time.Minute {
+	if args[0] == "catch-up" && catchUpThread == "" && f.NArg() == 1 {
+		catchUpThread = f.Arg(0)
+	} else if f.NArg() != 0 {
+		return optionError(args[0], nil)
+	}
+	if *timeout <= 0 || *timeout > 10*time.Minute {
 		return optionError(args[0], nil)
 	}
 	allowed := map[string]bool{"profile-dir": true, "api": true, "timeout": true}
@@ -140,6 +158,8 @@ func runContent(parent context.Context, args []string) error {
 		}
 		allowed["workspace"] = true
 		allowed["thread"] = true
+	case "catch-up":
+		allowed["workspace"], allowed["since"], allowed["json"] = true, true, true
 	case "resolve":
 		for _, s := range []string{"workspace", "project", "team", "recipient", "recipients", "as-team"} {
 			allowed[s] = true
@@ -298,6 +318,13 @@ func runContent(parent context.Context, args []string) error {
 		}
 		if err := toolclient.ValidateReplyAnchor("--message", *thread, *messageID); err != nil {
 			return err
+		}
+	}
+	var catchUpRequest *v1.GetThreadCatchUpRequest
+	if args[0] == "catch-up" {
+		catchUpRequest = &v1.GetThreadCatchUpRequest{WorkspaceId: *workspace, ThreadId: catchUpThread, SinceMessageId: since}
+		if err := toolclient.ValidateCatchUpRequest(catchUpRequest); err != nil {
+			return fmt.Errorf("%w. %s", err, usage(args[0]))
 		}
 	}
 	decisionQuery := func() toolclient.DecisionQuery {
@@ -578,6 +605,8 @@ func runContent(parent context.Context, args []string) error {
 	case "messages":
 		v := v1.MessageView_MESSAGE_VIEW_PUBLISHED
 		message, e = app.Messages(ctx, *workspace, *thread, v)
+	case "catch-up":
+		return showCatchUp(ctx, os.Stdout, app, catchUpRequest, *jsonOutput)
 	case "ancestry":
 		result, e = app.Ancestry(ctx, *workspace, *thread)
 	case "branches":
